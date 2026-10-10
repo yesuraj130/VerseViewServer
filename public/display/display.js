@@ -71,12 +71,24 @@ function renderDisplayState(state)
     linesContainer.style.fontFamily = `'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display)`;
   }
 
-  if (lines.length === 0)
+  const rawSlide = state.rawSlide || (Array.isArray(state.lines) ? state.lines.join('<BR>') : '');
+  const hasSlideTable = (typeof window.SlideTable !== 'undefined') && window.SlideTable.isTable(rawSlide);
+
+  if (hasSlideTable)
+  {
+    const tableStats = window.SlideTable.renderSlide(rawSlide, linesContainer, {
+      lineClassName: 'display-line',
+      gapClassName: 'display-line-gap'
+    });
+    adjustTableTypography(tableStats);
+  }
+  else if (lines.length === 0)
   {
     const emptyLine = document.createElement('div');
     emptyLine.className = 'display-line';
     emptyLine.innerHTML = '&nbsp;';
     linesContainer.appendChild(emptyLine);
+    adjustTypography(lines);
   }
   else
   {
@@ -96,6 +108,8 @@ function renderDisplayState(state)
       }
       linesContainer.appendChild(lineEl);
     });
+    // Adjust font scaling based on line count and max characters
+    adjustTypography(lines);
   }
 
   // Render Footer Reference
@@ -108,9 +122,53 @@ function renderDisplayState(state)
   {
     displayRef.style.display = 'none';
   }
+}
 
-  // Adjust font scaling based on line count and max characters
-  adjustTypography(lines);
+function adjustTableTypography(stats)
+{
+  const tableEl = linesContainer.querySelector('.slide-table');
+  const lineEls = linesContainer.querySelectorAll('.display-line');
+  if (!tableEl && lineEls.length === 0) return;
+
+  // Measure available dimensions inside viewport
+  const comp = window.getComputedStyle(viewport);
+  const padY = (parseFloat(comp.paddingTop) || 20) + (parseFloat(comp.paddingBottom) || 20);
+  const padX = (parseFloat(comp.paddingLeft) || 20) + (parseFloat(comp.paddingRight) || 20);
+  const refH = (displayRef && displayRef.style.display !== 'none') ? (displayRef.offsetHeight || 36) : 0;
+  
+  const maxH = Math.max(80, viewport.clientHeight - padY - refH - 12);
+  const maxW = Math.max(160, viewport.clientWidth - padX - 12);
+
+  let low = 10;
+  let high = 76;
+  let best = 14;
+
+  // Binary search for pixel-perfect font size guaranteeing single-slide fit
+  while (low <= high)
+  {
+    const mid = Math.floor((low + high) / 2);
+    linesContainer.style.fontSize = mid + 'px';
+    if (tableEl) tableEl.style.fontSize = mid + 'px';
+    lineEls.forEach((el) => { el.style.fontSize = mid + 'px'; });
+
+    const isOverflowH = linesContainer.scrollHeight > maxH;
+    const isOverflowW = (tableEl ? tableEl.scrollWidth > maxW : false) || (linesContainer.scrollWidth > maxW);
+
+    if (!isOverflowH && !isOverflowW)
+    {
+      best = mid;
+      low = mid + 1; // Fits comfortably, try larger
+    }
+    else
+    {
+      high = mid - 1; // Overflowed viewport, try smaller
+    }
+  }
+
+  // Set best guaranteed fit font size
+  linesContainer.style.fontSize = best + 'px';
+  if (tableEl) tableEl.style.fontSize = best + 'px';
+  lineEls.forEach((el) => { el.style.fontSize = best + 'px'; });
 }
 
 function adjustTypography(lines)

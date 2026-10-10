@@ -137,21 +137,27 @@ const CONFIG = {
 
     const comp = window.getComputedStyle(container);
     const padY = (parseFloat(comp.paddingTop) || 20) + (parseFloat(comp.paddingBottom) || 20);
+    const padX = (parseFloat(comp.paddingLeft) || 20) + (parseFloat(comp.paddingRight) || 20);
     const maxH = container.clientHeight - padY - 8;
+    const maxW = container.clientWidth - padX - 8;
     if (maxH <= 0) return;
 
-    let low = cfg.minFontSize;
+    const tableEl = content.querySelector && content.querySelector('.slide-table');
+    const hasTable = Boolean(tableEl);
+    let low = hasTable ? 10 : cfg.minFontSize;
     let high = cfg.maxFontSize;
-    let best = cfg.minFontSize;
+    let best = low;
 
     // Binary search for pixel-perfect font size
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
       content.style.fontSize = mid + 'px';
 
-      // Overflow occurs ONLY when text height exceeds available height
-      // or an unbroken word is wider than the content width
-      const isOverflow = (content.scrollHeight > maxH) || (content.scrollWidth > content.clientWidth);
+      // Overflow occurs when text height exceeds available height
+      // or unbroken width exceeds container width
+      const isOverflow = (content.scrollHeight > maxH) || 
+                         (tableEl ? tableEl.scrollWidth > maxW : false) ||
+                         (content.scrollWidth > container.clientWidth);
       if (!isOverflow) {
         best = mid;
         low = mid + 1; // Try larger
@@ -172,9 +178,10 @@ const CONFIG = {
     const maxH = window.innerHeight - 8;
     if (maxH <= 0) return;
 
-    let low = cfg.minFontSize;
+    const hasTable = content.querySelector && content.querySelector('.slide-table');
+    let low = hasTable ? 10 : cfg.minFontSize;
     let high = cfg.maxFontSize;
-    let best = cfg.minFontSize;
+    let best = low;
 
     // Binary search between minFontSize and maxFontSize
     while (low <= high) {
@@ -182,7 +189,7 @@ const CONFIG = {
       content.style.fontSize = mid + 'px';
 
       // Overflow occurs if text exceeds available window height or unbroken word exceeds width
-      const isOverflow = (card.scrollHeight > maxH) || (content.scrollWidth > content.clientWidth);
+      const isOverflow = (card.scrollHeight > maxH) || (content.scrollWidth > window.innerWidth - 32);
       if (!isOverflow) {
         best = mid;
         low = mid + 1; // Try larger font
@@ -305,10 +312,19 @@ function stateChanged(eventdata)
         });
         contentEl.appendChild(linesWrapper);
       } else {
-        // Song or other slide: ONLY slide text enough
+        // Song or other slide: Check for table or plain lines
+        const rawSlide = state.rawSlide || (Array.isArray(state.lines) ? state.lines.join('<BR>') : '');
+        const hasTable = (typeof window.SlideTable !== 'undefined') && window.SlideTable.isTable(rawSlide);
+
         const linesWrapper = document.createElement('div');
         linesWrapper.className = 'obs-lines';
-        if (lines.length === 0) {
+
+        if (hasTable) {
+          window.SlideTable.renderSlide(rawSlide, linesWrapper, {
+            lineClassName: 'obs-line',
+            gapClassName: 'obs-line-gap'
+          });
+        } else if (lines.length === 0) {
           const empty = document.createElement('div');
           empty.className = 'obs-line';
           empty.innerHTML = '&nbsp;';
@@ -353,15 +369,26 @@ function stateChanged(eventdata)
 
         contentEl.appendChild(p);
       } else {
-        // Song slide in bottom dock
+        // Song slide in bottom dock: Check for table or plain lines
+        const rawSlide = state.rawSlide || (Array.isArray(state.lines) ? state.lines.join('<BR>') : '');
+        const hasTable = (typeof window.SlideTable !== 'undefined') && window.SlideTable.isTable(rawSlide);
+
         const linesWrapper = document.createElement('div');
         linesWrapper.className = 'obs-lines obs-dock-song-lines';
-        lines.forEach(lineText => {
-          const lineEl = document.createElement('div');
-          lineEl.className = 'obs-line';
-          lineEl.textContent = lineText;
-          linesWrapper.appendChild(lineEl);
-        });
+
+        if (hasTable) {
+          window.SlideTable.renderSlide(rawSlide, linesWrapper, {
+            lineClassName: 'obs-line',
+            gapClassName: 'obs-line-gap'
+          });
+        } else {
+          lines.forEach(lineText => {
+            const lineEl = document.createElement('div');
+            lineEl.className = 'obs-line';
+            lineEl.textContent = lineText;
+            linesWrapper.appendChild(lineEl);
+          });
+        }
         contentEl.appendChild(linesWrapper);
       }
 

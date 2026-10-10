@@ -27,7 +27,11 @@ function lyricsToTextareaValue(lyricsStr)
   if (!lyricsStr) return '';
   const slides = lyricsStr.split('<slide>').filter(s => s.trim().length > 0);
   return slides.map(s => {
-    return s.replace(/<br\s*\/?>/gi, '\n').trim();
+    let text = s.replace(/<br\s*\/?>/gi, '\n').trim();
+    if (typeof window.SlideTable !== 'undefined' && window.SlideTable.formatHtmlTable) {
+      text = window.SlideTable.formatHtmlTable(text);
+    }
+    return text;
   }).join('\n\n\n');
 }
 
@@ -44,7 +48,15 @@ function textareaValueToLyrics(rawText)
       const lines = sec.split(/\r?\n/).map(l => l.trim());
       while (lines.length > 0 && !lines[0]) lines.shift();
       while (lines.length > 0 && !lines[lines.length - 1]) lines.pop();
-      return lines.join('<BR>');
+      let joined = lines.join('<BR>');
+      // Clean up rogue <BR> directly adjacent to table tags
+      if (typeof window.SlideTable !== 'undefined' && window.SlideTable.cleanTableWhitespaceAndBreaks) {
+        joined = window.SlideTable.cleanTableWhitespaceAndBreaks(joined);
+      } else {
+        joined = joined.replace(/(<\/?(?:table|thead|tbody|tr|th|td)[^>]*>)\s*<BR>/gi, '$1');
+        joined = joined.replace(/<BR>\s*(<\/?(?:table|thead|tbody|tr|th|td)[^>]*>)/gi, '$1');
+      }
+      return joined;
     })
     .filter(Boolean);
 
@@ -214,6 +226,40 @@ async function deleteSong(songId)
   }
 }
 
+function insertTableTemplate()
+{
+  const textarea = editSongLyricsTextarea || document.getElementById('edit-song-lyrics-textarea');
+  if (!textarea) return;
+
+  const templateStr = [
+    '<table>',
+    '  <tr>',
+    '    <th style="width: 30%;">Col 1</th>',
+    '    <th style="width: 35%;">Col 2</th>',
+    '    <th style="width: 35%;">Col 3</th>',
+    '  </tr>',
+    '  <tr>',
+    '    <td>Cell 1</td>',
+    '    <td>Cell 2</td>',
+    '    <td>Cell 3</td>',
+    '  </tr>',
+    '</table>'
+  ].join('\n');
+
+  const start = textarea.selectionStart || 0;
+  const end = textarea.selectionEnd || 0;
+  const val = textarea.value || '';
+
+  const prefix = (start > 0 && !val.substring(0, start).endsWith('\n')) ? '\n\n' : '';
+  const suffix = (end < val.length && !val.substring(end).startsWith('\n')) ? '\n\n' : '';
+
+  textarea.value = val.substring(0, start) + prefix + templateStr + suffix + val.substring(end);
+  const newPos = start + prefix.length + templateStr.length;
+  textarea.focus();
+  textarea.setSelectionRange(newPos, newPos);
+  updateEditSongSlideCount();
+}
+
 let isSongEditorEventsInitialized = false;
 
 function initSongEditorEvents()
@@ -235,6 +281,28 @@ function initSongEditorEvents()
   {
     editSongLyricsTextarea.addEventListener('input', updateEditSongSlideCount);
     editSongLyricsTextarea.addEventListener('keyup', updateEditSongSlideCount);
+  }
+
+  // 3-Column Table insertion with width 30% / 35% / 35%
+  const btn3Col = document.getElementById('btn-insert-table-3col');
+  if (btn3Col)
+  {
+    btn3Col.addEventListener('click', () => insertTableTemplate());
+  }
+
+  const btnFormatTable = document.getElementById('btn-format-table');
+  if (btnFormatTable)
+  {
+    btnFormatTable.addEventListener('click', () =>
+    {
+      const textarea = editSongLyricsTextarea || document.getElementById('edit-song-lyrics-textarea');
+      if (!textarea || !textarea.value) return;
+      if (typeof window.SlideTable !== 'undefined' && window.SlideTable.formatHtmlTable)
+      {
+        textarea.value = window.SlideTable.formatHtmlTable(textarea.value);
+        updateEditSongSlideCount();
+      }
+    });
   }
 
   buttonCloseEditSongDialog.addEventListener('click', closeEditSongDialog);

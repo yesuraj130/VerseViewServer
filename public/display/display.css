@@ -123,3 +123,82 @@
   background: rgba(255, 255, 255, 0.2);
   color: #ffffff;
 }
+
+/* ==========================================================================
+   Slide Table Styles (/display/)
+   ========================================================================== */
+.slide-table-wrapper
+{
+  display: block;
+  width: 100%;
+  max-width: 90vw;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.slide-table
+{
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  table-layout: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0 auto;
+  border: 1.5px solid currentColor;
+  border-radius: 8px;
+  overflow: hidden;
+  background: transparent;
+  font-size: inherit;
+  font-weight: 600;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.slide-table.equal-cols
+{
+  width: 100%;
+  table-layout: fixed;
+}
+
+.slide-table th
+{
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  padding: 0.28em 0.55em;
+  text-align: inherit;
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  letter-spacing: 0.02em;
+}
+
+.slide-table th:last-child
+{
+  border-right: none;
+}
+
+.slide-table td
+{
+  font-size: inherit;
+  background: transparent;
+  padding: 0.25em 0.55em;
+  border-bottom: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  color: inherit;
+  line-height: 1.35;
+  word-break: break-word;
+  vertical-align: top;
+}
+
+.slide-table td:last-child
+{
+  border-right: none;
+}
+
+.slide-table tr:last-child td
+{
+  border-bottom: none;
+}
+
+

@@ -19,6 +19,18 @@
     @keyframes vv-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .search-spinning-icon { animation: vv-spin 0.75s linear infinite !important; transform-origin: 50% 50%; }
   </style>
+  <script>
+    // Suppress benign browser ResizeObserver loop undelivered notifications
+    window.addEventListener('error', function (e) {
+      if (e && e.message && (
+        e.message.includes('ResizeObserver loop completed with undelivered notifications') ||
+        e.message.includes('ResizeObserver loop limit exceeded')
+      )) {
+        e.stopImmediatePropagation();
+        if (e.preventDefault) e.preventDefault();
+      }
+    });
+  </script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/config.js?v=6"></script>
   <script src="/js/pwa.js?v=6"></script>
@@ -328,6 +340,11 @@
             </div>
             <span style="font-size: 11px; color: var(--color-font-muted);">Separate slides with <strong>2 blank lines</strong> (two empty lines)</span>
           </div>
+          <div class="song-editor-table-toolbar" style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+            <span style="font-size: 11px; color: var(--color-font-muted); margin-right: 2px;">Insert Table:</span>
+            <button type="button" class="btn-toolbar-table" id="btn-insert-table-3col" title="Insert 3-column table (30% / 35% / 35%)">+ 3 Columns</button>
+            <button type="button" class="btn-toolbar-table" id="btn-format-table" title="Format & indent HTML table for editing" style="margin-left: auto;">Format Table</button>
+          </div>
           <textarea id="edit-song-lyrics-textarea" class="editsong-textbox" style="flex-grow: 1; min-height: 240px; font-size: 13px; line-height: 1.5; outline: none; resize: vertical;" placeholder="Slide 1 line 1&#10;Slide 1 line 2&#10;&#10;&#10;Slide 2 line 1&#10;Slide 2 line 2"></textarea>
         </div>
       </form>
@@ -341,6 +358,7 @@
 
   <!-- Modular Presenter JavaScript -->
   <script src="/js/status-tooltip.js?v=1"></script>
+  <script src="/js/slide-table.js?v=1"></script>
   <script src="/presenter/js/state.js?v=10"></script>
   <script type="module" src="/presenter/js/tamilPhonetic.js?v=9"></script>
   <script src="/presenter/js/songs.js?v=10"></script>

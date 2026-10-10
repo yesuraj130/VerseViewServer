@@ -2010,3 +2010,94 @@ mark.search-match-hl
   cursor: not-allowed;
 }
 
+/* ==========================================================================
+   Song Editor Table Toolbar & Deck Miniature Tables
+   ========================================================================== */
+.btn-toolbar-table
+{
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  user-select: none;
+}
+
+.btn-toolbar-table:hover
+{
+  background: rgba(59, 130, 246, 0.25);
+  border-color: rgba(59, 130, 246, 0.5);
+  color: #ffffff;
+}
+
+.btn-toolbar-table:active
+{
+  transform: scale(0.97);
+}
+
+/* Presenter Slide Deck Card Tables */
+.slide-card .slide-table-wrapper
+{
+  width: 100%;
+  margin: 2px 0;
+  overflow-x: auto;
+}
+
+.slide-card .slide-table
+{
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+
+.slide-card .slide-table.equal-cols
+{
+  table-layout: fixed;
+}
+
+.slide-card .slide-table th
+{
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  padding: 2px 5px;
+  text-align: inherit;
+  border-bottom: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+}
+
+.slide-card .slide-table th:last-child
+{
+  border-right: none;
+}
+
+.slide-card .slide-table td
+{
+  background: transparent;
+  padding: 2px 5px;
+  border-bottom: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  color: inherit;
+}
+
+.slide-card .slide-table td:last-child
+{
+  border-right: none;
+}
+
+.slide-card .slide-table tr:last-child td
+{
+  border-bottom: none;
+}
+
+
+

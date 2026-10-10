@@ -446,12 +446,17 @@ function initVirtualSongListEvents()
 
   if (window.ResizeObserver)
   {
+    let resizeRafId = null;
     const songListResizeObserver = new ResizeObserver(() =>
     {
-      if (songListContainer && songListContainer.clientHeight > 0)
+      if (resizeRafId) cancelAnimationFrame(resizeRafId);
+      resizeRafId = requestAnimationFrame(() =>
       {
-        updateVirtualSongList(true);
-      }
+        if (songListContainer && songListContainer.clientHeight > 0)
+        {
+          updateVirtualSongList(true);
+        }
+      });
     });
     songListResizeObserver.observe(songListContainer);
   }
@@ -596,23 +601,40 @@ function renderSongSlides(song)
       card.classList.add('live');
     }
 
-    const lines = slide.lines;
-    const linesHtml = lines.map(line => {
-      const trimmed = line ? line.trim() : '';
-      if (!trimmed) return `<div class="slide-line-gap">&nbsp;</div>`;
-      
-      // Highlight matched search characters on slides if in content search mode or query active
-      const highlightedLine = (currentSearchQuery && window.TamilPhonetic)
-        ? window.TamilPhonetic.highlightMatchedCharacters(line, currentSearchQuery)
-        : escapeHtml(line);
+    const rawSlide = slide.rawSlide || slide.cleanSlide || (Array.isArray(slide.lines) ? slide.lines.join('<BR>') : '');
+    const hasTable = (typeof window.SlideTable !== 'undefined') && window.SlideTable.isTable(rawSlide);
 
-      return `<div>${highlightedLine}</div>`;
-    }).join('');
+    let cardContentHtml = '';
+    if (hasTable)
+    {
+      const tempDiv = document.createElement('div');
+      window.SlideTable.renderSlide(rawSlide, tempDiv, {
+        lineClassName: 'slide-line',
+        gapClassName: 'slide-line-gap',
+        searchQuery: currentSearchQuery
+      });
+      cardContentHtml = tempDiv.innerHTML;
+    }
+    else
+    {
+      const lines = slide.lines || [];
+      cardContentHtml = lines.map(line => {
+        const trimmed = line ? line.trim() : '';
+        if (!trimmed) return `<div class="slide-line-gap">&nbsp;</div>`;
+        
+        // Highlight matched search characters on slides if in content search mode or query active
+        const highlightedLine = (currentSearchQuery && window.TamilPhonetic)
+          ? window.TamilPhonetic.highlightMatchedCharacters(line, currentSearchQuery)
+          : escapeHtml(line);
+
+        return `<div>${highlightedLine}</div>`;
+      }).join('');
+    }
 
     card.innerHTML = `
       <span class="slide-card-badge" style="display: ${isThisSlideLive ? 'inline-block' : 'none'};">LIVE</span>
       <div class="slide-card-content" style="font-family: ${songFontFamily};">
-        ${linesHtml}
+        ${cardContentHtml}
       </div>
     `;
 
