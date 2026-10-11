@@ -305,6 +305,10 @@ body.obs-mode-3 {
   display: block;
   margin: 0 auto;
   box-sizing: border-box;
+  filter:
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 0 14px rgba(0, 0, 0, 0.85))
+    drop-shadow(0 0 2px rgba(0, 0, 0, 1));
 }
 
 .obs-dock-content .slide-table-wrapper
@@ -313,6 +317,10 @@ body.obs-mode-3 {
   display: block;
   margin: 0 auto;
   box-sizing: border-box;
+  filter:
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.95))
+    drop-shadow(0 0 14px rgba(0, 0, 0, 0.85))
+    drop-shadow(0 0 2px rgba(0, 0, 0, 1));
 }
 
 .slide-table
@@ -324,13 +332,14 @@ body.obs-mode-3 {
   border-collapse: separate;
   border-spacing: 0;
   margin: 0 auto;
-  border: 1.5px solid currentColor;
+  border: 2px solid #ffffff;
   border-radius: 8px;
   overflow: hidden;
   background: transparent;
   font-size: inherit;
   font-weight: 700;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 1);
+  color: #ffffff;
+  text-shadow: none;
 }
 
 .slide-table.equal-cols
@@ -343,11 +352,14 @@ body.obs-mode-3 {
 {
   background: transparent;
   color: inherit;
+  font-size: inherit;
+  font-weight: 700;
   padding: 0.3em 0.7em;
   text-align: inherit;
-  border-bottom: 1.5px solid currentColor;
-  border-right: 1.5px solid currentColor;
+  border-bottom: 2px solid #ffffff;
+  border-right: 2px solid #ffffff;
   letter-spacing: 0.02em;
+  text-shadow: none !important;
 }
 
 .slide-table th:last-child
@@ -358,13 +370,15 @@ body.obs-mode-3 {
 .slide-table td
 {
   background: transparent;
+  font-size: inherit;
   padding: 0.3em 0.7em;
-  border-bottom: 1px solid currentColor;
-  border-right: 1px solid currentColor;
+  border-bottom: 2px solid #ffffff;
+  border-right: 2px solid #ffffff;
   color: inherit;
   line-height: var(--obs-line-height, 1.35);
   word-break: break-word;
   vertical-align: top;
+  text-shadow: none !important;
 }
 
 .slide-table td:last-child

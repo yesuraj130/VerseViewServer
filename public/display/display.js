@@ -130,20 +130,17 @@ function adjustTableTypography(stats)
   const lineEls = linesContainer.querySelectorAll('.display-line');
   if (!tableEl && lineEls.length === 0) return;
 
-  // Measure available dimensions inside viewport
+  // Measure available vertical space inside viewport
   const comp = window.getComputedStyle(viewport);
   const padY = (parseFloat(comp.paddingTop) || 20) + (parseFloat(comp.paddingBottom) || 20);
-  const padX = (parseFloat(comp.paddingLeft) || 20) + (parseFloat(comp.paddingRight) || 20);
   const refH = (displayRef && displayRef.style.display !== 'none') ? (displayRef.offsetHeight || 36) : 0;
-  
-  const maxH = Math.max(80, viewport.clientHeight - padY - refH - 12);
-  const maxW = Math.max(160, viewport.clientWidth - padX - 12);
+  const maxH = Math.max(80, viewport.clientHeight - padY - refH - 16);
 
-  let low = 10;
+  let low = 14;
   let high = 76;
-  let best = 14;
+  let best = 24;
 
-  // Binary search for pixel-perfect font size guaranteeing single-slide fit
+  // Binary search for maximum font size that fits without clipping or overflowing
   while (low <= high)
   {
     const mid = Math.floor((low + high) / 2);
@@ -151,21 +148,26 @@ function adjustTableTypography(stats)
     if (tableEl) tableEl.style.fontSize = mid + 'px';
     lineEls.forEach((el) => { el.style.fontSize = mid + 'px'; });
 
-    const isOverflowH = linesContainer.scrollHeight > maxH;
-    const isOverflowW = (tableEl ? tableEl.scrollWidth > maxW : false) || (linesContainer.scrollWidth > maxW);
+    // Vertical overflow: total content height exceeds available height
+    const isOverflowH = (contentContainer ? contentContainer.scrollHeight : linesContainer.scrollHeight) > maxH;
+
+    // Horizontal overflow: content cells exceed table's allocated width
+    const isOverflowW = tableEl
+      ? (tableEl.scrollWidth > tableEl.clientWidth + 2)
+      : (linesContainer.scrollWidth > linesContainer.clientWidth + 2);
 
     if (!isOverflowH && !isOverflowW)
     {
       best = mid;
-      low = mid + 1; // Fits comfortably, try larger
+      low = mid + 1; // Fits comfortably, try larger font
     }
     else
     {
-      high = mid - 1; // Overflowed viewport, try smaller
+      high = mid - 1; // Overflowed, try smaller font
     }
   }
 
-  // Set best guaranteed fit font size
+  // Apply maximum fitted font size
   linesContainer.style.fontSize = best + 'px';
   if (tableEl) tableEl.style.fontSize = best + 'px';
   lineEls.forEach((el) => { el.style.fontSize = best + 'px'; });

@@ -136,28 +136,49 @@ const CONFIG = {
     const cfg = CONFIG.fullScreen;
 
     const comp = window.getComputedStyle(container);
-    const padY = (parseFloat(comp.paddingTop) || 20) + (parseFloat(comp.paddingBottom) || 20);
-    const padX = (parseFloat(comp.paddingLeft) || 20) + (parseFloat(comp.paddingRight) || 20);
-    const maxH = container.clientHeight - padY - 8;
-    const maxW = container.clientWidth - padX - 8;
-    if (maxH <= 0) return;
+    const padY = (parseFloat(comp.paddingTop) || 0) + (parseFloat(comp.paddingBottom) || 0);
+    const padX = (parseFloat(comp.paddingLeft) || 0) + (parseFloat(comp.paddingRight) || 0);
+    const maxH = Math.max(60, container.clientHeight - padY);
+    const maxW = Math.max(100, container.clientWidth - padX);
+    if (maxH <= 0 || maxW <= 0) return;
 
     const tableEl = content.querySelector && content.querySelector('.slide-table');
+    const lineEls = content.querySelectorAll ? content.querySelectorAll('.obs-line') : [];
     const hasTable = Boolean(tableEl);
-    let low = hasTable ? 10 : cfg.minFontSize;
-    let high = cfg.maxFontSize;
-    let best = low;
+
+    // For tables, cap maxFontSize at 76px (matching Display output screen)
+    // so table cells don't expand excessively, while allowing full range for normal lyrics
+    const minSize = hasTable ? 10 : cfg.minFontSize;
+    const maxSize = hasTable ? Math.min(cfg.maxFontSize, 76) : cfg.maxFontSize;
+
+    let low = minSize;
+    let high = maxSize;
+    let best = minSize;
+
+    function applyFontSize(sizePx) {
+      const s = sizePx + 'px';
+      content.style.fontSize = s;
+      if (tableEl) tableEl.style.fontSize = s;
+      lineEls.forEach(el => { el.style.fontSize = s; });
+    }
 
     // Binary search for pixel-perfect font size
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
-      content.style.fontSize = mid + 'px';
+      applyFontSize(mid);
 
-      // Overflow occurs when text height exceeds available height
-      // or unbroken width exceeds container width
-      const isOverflow = (content.scrollHeight > maxH) || 
-                         (tableEl ? tableEl.scrollWidth > maxW : false) ||
-                         (content.scrollWidth > container.clientWidth);
+      // Check overflow:
+      // Vertical: content exceeds available height, or container has vertical overflow
+      const isOverflowH = (content.scrollHeight > maxH + 1) || (container.scrollHeight > container.clientHeight + 1);
+
+      // Horizontal: content or table exceeds available content width, or container has horizontal overflow
+      // Allow +2px tolerance for browser subpixel rounding
+      const isOverflowW = (content.scrollWidth > maxW + 2) || 
+                         (tableEl ? tableEl.scrollWidth > maxW + 2 : false) ||
+                         (container.scrollWidth > container.clientWidth + 2);
+
+      const isOverflow = isOverflowH || isOverflowW;
+
       if (!isOverflow) {
         best = mid;
         low = mid + 1; // Try larger
@@ -166,7 +187,7 @@ const CONFIG = {
       }
     }
 
-    content.style.fontSize = best + 'px';
+    applyFontSize(best);
   }
 
   // Auto-fit for Mode 2 (Lower Third / Bottom Dock)
@@ -178,15 +199,24 @@ const CONFIG = {
     const maxH = window.innerHeight - 8;
     if (maxH <= 0) return;
 
-    const hasTable = content.querySelector && content.querySelector('.slide-table');
+    const tableEl = content.querySelector && content.querySelector('.slide-table');
+    const lineEls = content.querySelectorAll ? content.querySelectorAll('.obs-line') : [];
+    const hasTable = Boolean(tableEl);
     let low = hasTable ? 10 : cfg.minFontSize;
     let high = cfg.maxFontSize;
     let best = low;
 
+    function applyFontSize(sizePx) {
+      const s = sizePx + 'px';
+      content.style.fontSize = s;
+      if (tableEl) tableEl.style.fontSize = s;
+      lineEls.forEach(el => { el.style.fontSize = s; });
+    }
+
     // Binary search between minFontSize and maxFontSize
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
-      content.style.fontSize = mid + 'px';
+      applyFontSize(mid);
 
       // Overflow occurs if text exceeds available window height or unbroken word exceeds width
       const isOverflow = (card.scrollHeight > maxH) || (content.scrollWidth > window.innerWidth - 32);
@@ -198,7 +228,7 @@ const CONFIG = {
       }
     }
 
-    content.style.fontSize = best + 'px';
+    applyFontSize(best);
   }
   
 
@@ -284,6 +314,12 @@ function stateChanged(eventdata)
 
     const lines = extractLines(state);
     contentEl.innerHTML = '';
+
+    if (state.font) {
+      contentEl.style.fontFamily = `"${state.font}", var(--font-obs)`;
+    } else {
+      contentEl.style.fontFamily = 'var(--font-obs)';
+    }
 
     // 3. Render according to Mode and Type
     if (mode === 1 || mode === 3) {
