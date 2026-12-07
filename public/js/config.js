@@ -125,15 +125,8 @@ function getEffectiveBibleFont(versionId)
 }
 
 // ---------------------------------------------------------------------------
-// App Config (/api/appconfig) & Per-Client Presenter Tab Preferences
+// App Config (/api/appconfig) & Per-Client External Tab Preferences
 // ---------------------------------------------------------------------------
-const BUILTIN_TABS = [
-  { id: 'songs', name: 'Songs', enabledByDefault: true },
-  { id: 'bible', name: 'Bible', enabledByDefault: true },
-  { id: 'biblesearch', name: 'Bible Search', enabledByDefault: true },
-  { id: 'recents', name: 'Recents', enabledByDefault: true }
-];
-
 const APP_CONFIG_STORAGE_KEY = 'vv_app_config';
 const TAB_PREFS_STORAGE_KEY = 'vv_presenter_tabs_prefs';
 
@@ -199,7 +192,7 @@ async function fetchAppConfig()
 
 function getClientTabPrefs()
 {
-  const empty = { builtin: {}, external: {}, customTabs: [] };
+  const empty = { external: {}, customTabs: [] };
   if (typeof localStorage === 'undefined') return empty;
   try
   {
@@ -208,7 +201,6 @@ function getClientTabPrefs()
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return empty;
     return {
-      builtin: (parsed.builtin && typeof parsed.builtin === 'object') ? parsed.builtin : {},
       external: (parsed.external && typeof parsed.external === 'object') ? parsed.external : {},
       customTabs: Array.isArray(parsed.customTabs) ? parsed.customTabs : []
     };
@@ -266,18 +258,6 @@ function getEffectivePresenterTabs(appConfigOverride)
   const appCfg = appConfigOverride || REMOTE_APP_CONFIG || { externalTabs: [] };
   const prefs = getClientTabPrefs();
 
-  const builtin = BUILTIN_TABS.map((t) =>
-  {
-    const hasPref = Object.prototype.hasOwnProperty.call(prefs.builtin, t.id);
-    const enabled = hasPref ? Boolean(prefs.builtin[t.id]) : t.enabledByDefault;
-    return {
-      id: t.id,
-      name: t.name,
-      enabledByDefault: t.enabledByDefault,
-      enabled
-    };
-  });
-
   const configuredExternal = (Array.isArray(appCfg.externalTabs) ? appCfg.externalTabs : []).map((t) =>
   {
     const pref = prefs.external[t.id] || {};
@@ -321,7 +301,6 @@ function getEffectivePresenterTabs(appConfigOverride)
     });
 
   return {
-    builtin,
     external: [...configuredExternal, ...customExternal]
   };
 }
@@ -330,7 +309,6 @@ if (typeof window !== 'undefined')
 {
   window.APP_CONFIG = APP_CONFIG;
   window.APP_SETTINGS = APP_SETTINGS;
-  window.BUILTIN_TABS = BUILTIN_TABS;
   window.REMOTE_APP_CONFIG = REMOTE_APP_CONFIG;
   window.getEffectiveSongFont = getEffectiveSongFont;
   window.getEffectiveBibleFont = getEffectiveBibleFont;

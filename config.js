@@ -13,11 +13,17 @@
 
 export default {
   externalTabs: [
-    // {
-    //   id: 'obs',
-    //   name: 'OBS',
-    //   url: 'http://{host}:3001',
-    //   enabledByDefault: true
-    // }
+    {
+      id: 'display',
+      name: 'Display',
+      url: '/display/',
+      enabledByDefault: true
+    },
+    {
+      id: 'example',
+      name: 'Example',
+      url: 'https://example.com',
+      enabledByDefault: false
+    }
   ]
 };

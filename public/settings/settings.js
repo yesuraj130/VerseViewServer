@@ -1,5 +1,5 @@
 // ===========================================================================
-// Verse View Server — Settings Controller (Presenter Tabs & Font Mapper)
+// Verse View Server — Settings Controller (External Tab & Font Mapper)
 // ===========================================================================
 
 document.addEventListener('DOMContentLoaded', () =>
@@ -55,6 +55,7 @@ let alertHideTimer = null;
 async function initSettingsPage()
 {
   initSettingsSections();
+  initAddTabModal();
 
   // Font settings buttons
   const btnSaveTop = document.getElementById('btn-save-settings-top');
@@ -67,17 +68,11 @@ async function initSettingsPage()
   if (btnReset) btnReset.addEventListener('click', resetSettingsToDefaults);
   if (btnAddSongOverride) btnAddSongOverride.addEventListener('click', () => addSongOverrideRow('', ''));
 
-  // Presenter tab settings controls
+  // External tab reset button
   const btnResetTabPrefs = document.getElementById('btn-reset-tab-prefs');
   if (btnResetTabPrefs)
   {
     btnResetTabPrefs.addEventListener('click', handleResetTabPrefs);
-  }
-
-  const customTabForm = document.getElementById('custom-tab-add-form');
-  if (customTabForm)
-  {
-    customTabForm.addEventListener('submit', handleAddCustomTab);
   }
 
   // Render immediately from cached config + localStorage, then fetch fresh server data in parallel
@@ -85,7 +80,7 @@ async function initSettingsPage()
   {
     currentAppConfig = window.getCachedAppConfig();
   }
-  renderPresenterTabSettings();
+  renderExternalTabsList();
 
   await Promise.all([
     loadAppConfigForSettings(),
@@ -129,7 +124,7 @@ function initSettingsSections()
 }
 
 // ---------------------------------------------------------------------------
-// 1. Presenter Tabs Settings (This Device — localStorage + /api/appconfig)
+// 1. External Tab Settings (This Device — localStorage + /api/appconfig)
 // ---------------------------------------------------------------------------
 async function loadAppConfigForSettings()
 {
@@ -152,312 +147,186 @@ async function loadAppConfigForSettings()
   {
     console.error('Error loading /api/appconfig:', err);
   }
-  renderPresenterTabSettings();
+  renderExternalTabsList();
 }
 
-function countEnabledTabs(effective)
+function renderExternalTabsList()
 {
-  const builtinOn = effective.builtin.filter(t => t.enabled).length;
-  const externalOn = effective.external.filter(t => t.enabled && t.resolvedUrl).length;
-  return builtinOn + externalOn;
-}
+  const container = document.getElementById('external-tabs-list');
+  if (!container || typeof window.getEffectivePresenterTabs !== 'function') return;
 
-function renderPresenterTabSettings()
-{
-  if (typeof window.getEffectivePresenterTabs !== 'function') return;
   const effective = window.getEffectivePresenterTabs(currentAppConfig);
-
-  renderBuiltinTabsList(effective);
-  renderConfiguredExternalTabsList(effective);
-  renderCustomTabsList(effective);
-}
-
-function renderBuiltinTabsList(effective)
-{
-  const container = document.getElementById('builtin-tabs-list');
-  if (!container) return;
+  const allTabs = effective.external || [];
   container.innerHTML = '';
 
-  effective.builtin.forEach((tab) =>
-  {
-    const row = document.createElement('div');
-    row.className = 'builtin-tab-item';
-    row.innerHTML = `
-      <div class="builtin-tab-info">
-        <span class="builtin-tab-name">${escapeHtml(tab.name)}</span>
-        <span class="builtin-tab-meta">${tab.enabled ? 'Visible in Presenter' : 'Hidden on this device'}</span>
-      </div>
-      <label class="toggle-switch" aria-label="Toggle ${escapeHtml(tab.name)} tab">
-        <input type="checkbox" ${tab.enabled ? 'checked' : ''}>
-        <span class="toggle-slider"></span>
-      </label>
-    `;
-
-    const checkbox = row.querySelector('input[type="checkbox"]');
-    checkbox.addEventListener('change', () =>
-    {
-      const nextEnabled = checkbox.checked;
-      if (!nextEnabled && countEnabledTabs(window.getEffectivePresenterTabs(currentAppConfig)) <= 1)
-      {
-        checkbox.checked = true;
-        showAlert('At least one Presenter tab must remain enabled.', 'warn');
-        return;
-      }
-
-      const prefs = window.getClientTabPrefs();
-      prefs.builtin[tab.id] = nextEnabled;
-      window.saveClientTabPrefs(prefs);
-      renderPresenterTabSettings();
-      showAlert(`${tab.name} tab ${nextEnabled ? 'enabled' : 'hidden'} on this device.`);
-    });
-
-    container.appendChild(row);
-  });
-}
-
-function renderConfiguredExternalTabsList(effective)
-{
-  const container = document.getElementById('configured-external-tabs-list');
-  if (!container) return;
-  container.innerHTML = '';
-
-  const configuredTabs = effective.external.filter(t => t.source === 'config');
-
-  if (configuredTabs.length === 0)
-  {
-    container.innerHTML = `
-      <div class="settings-empty-box">
-        No external tabs configured in root <code>config.js</code> yet.<br>
-        Add items to <code>externalTabs</code> in <code>config.js</code> (e.g. <code>{ id: 'obs', name: 'OBS', url: 'http://{host}:3001', enabledByDefault: true }</code>) or add a Custom Tab below.
-      </div>
-    `;
-    return;
-  }
-
-  configuredTabs.forEach((tab) =>
+  allTabs.forEach((tab) =>
   {
     const row = document.createElement('div');
     row.className = 'external-tab-row';
-    const hasCustomOverride = Boolean(tab.customUrl);
+    const isConfigTab = tab.source === 'config';
 
     row.innerHTML = `
-      <div class="external-tab-row-top">
-        <div class="external-tab-title-group">
-          <span class="external-tab-name">${escapeHtml(tab.name)}</span>
-          <span class="tab-id-chip">${escapeHtml(tab.id)}</span>
-          <span class="tab-default-chip">Default: ${tab.enabledByDefault ? 'On' : 'Off'}</span>
-        </div>
-        <div class="external-tab-controls">
-          <label class="toggle-switch" aria-label="Toggle ${escapeHtml(tab.name)} tab">
-            <input type="checkbox" class="cfg-ext-toggle" ${tab.enabled ? 'checked' : ''}>
-            <span class="toggle-slider"></span>
-          </label>
-        </div>
+      <div class="external-tab-name-col" title="${escapeHtml(tab.name)}">${escapeHtml(tab.name)}</div>
+      <div class="external-tab-controls">
+        <label class="toggle-switch" aria-label="Toggle ${escapeHtml(tab.name)}">
+          <input type="checkbox" class="ext-tab-toggle" ${tab.enabled ? 'checked' : ''}>
+          <span class="toggle-slider"></span>
+        </label>
+        <button
+          type="button"
+          class="btn-row-edit ext-tab-edit"
+          title="${isConfigTab ? 'Configured in config.js' : 'Edit ' + escapeHtml(tab.name)}"
+          aria-label="Edit ${escapeHtml(tab.name)}"
+          ${isConfigTab ? 'disabled' : ''}
+        >
+          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </button>
       </div>
-      <div class="external-tab-url-bar">
-        <input
-          type="text"
-          class="settings-input cfg-ext-url-input"
-          value="${escapeHtml(tab.customUrl)}"
-          placeholder="Default URL: ${escapeHtml(tab.defaultUrl)}"
-          aria-label="Custom URL override for ${escapeHtml(tab.name)}"
-        />
-        ${hasCustomOverride ? '<button type="button" class="btn-secondary settings-compact-btn cfg-ext-reset-url">Reset URL</button>' : ''}
-      </div>
-      <div class="external-tab-resolved-hint">Active URL: ${escapeHtml(tab.resolvedUrl || '(invalid URL)')}</div>
     `;
 
-    const toggle = row.querySelector('.cfg-ext-toggle');
-    const urlInput = row.querySelector('.cfg-ext-url-input');
-    const resetBtn = row.querySelector('.cfg-ext-reset-url');
+    const toggle = row.querySelector('.ext-tab-toggle');
+    const editBtn = row.querySelector('.ext-tab-edit');
 
     toggle.addEventListener('change', () =>
     {
-      const nextEnabled = toggle.checked;
-      if (!nextEnabled && countEnabledTabs(window.getEffectivePresenterTabs(currentAppConfig)) <= 1)
-      {
-        toggle.checked = true;
-        showAlert('At least one Presenter tab must remain enabled.', 'warn');
-        return;
-      }
-
       const prefs = window.getClientTabPrefs();
-      if (!prefs.external[tab.id]) prefs.external[tab.id] = {};
-      prefs.external[tab.id].enabled = nextEnabled;
-      window.saveClientTabPrefs(prefs);
-      renderPresenterTabSettings();
-      showAlert(`${tab.name} tab ${nextEnabled ? 'enabled' : 'hidden'} on this device.`);
-    });
-
-    const saveUrlOverride = () =>
-    {
-      const val = urlInput.value.trim();
-      const prefs = window.getClientTabPrefs();
-      if (!prefs.external[tab.id]) prefs.external[tab.id] = {};
-      if (val)
+      if (isConfigTab)
       {
-        prefs.external[tab.id].customUrl = val;
+        if (!prefs.external[tab.id]) prefs.external[tab.id] = {};
+        prefs.external[tab.id].enabled = toggle.checked;
       }
       else
       {
-        delete prefs.external[tab.id].customUrl;
+        const target = prefs.customTabs.find(c => c && c.id === tab.id);
+        if (target) target.enabled = toggle.checked;
       }
       window.saveClientTabPrefs(prefs);
-      renderPresenterTabSettings();
-      showAlert(`Updated URL for ${tab.name} on this device.`);
-    };
-
-    urlInput.addEventListener('change', saveUrlOverride);
-    urlInput.addEventListener('keydown', (e) =>
-    {
-      if (e.key === 'Enter')
-      {
-        e.preventDefault();
-        urlInput.blur();
-      }
+      renderExternalTabsList();
     });
 
-    if (resetBtn)
+    if (!isConfigTab && editBtn)
     {
-      resetBtn.addEventListener('click', () =>
-      {
-        const prefs = window.getClientTabPrefs();
-        if (prefs.external[tab.id])
-        {
-          delete prefs.external[tab.id].customUrl;
-        }
-        window.saveClientTabPrefs(prefs);
-        renderPresenterTabSettings();
-        showAlert(`Restored default URL for ${tab.name}.`);
-      });
+      editBtn.addEventListener('click', () => openEditTabModal(tab));
     }
 
     container.appendChild(row);
   });
+
+  // Last row: Add Tab button (opens popup)
+  const addRowBtn = document.createElement('button');
+  addRowBtn.type = 'button';
+  addRowBtn.className = 'external-tab-add-row';
+  addRowBtn.id = 'btn-open-add-tab-modal';
+  addRowBtn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+    <span>Add Tab</span>
+  `;
+  addRowBtn.addEventListener('click', openAddTabModal);
+  container.appendChild(addRowBtn);
 }
 
-function renderCustomTabsList(effective)
+// ---------------------------------------------------------------------------
+// 1b. Add / Edit External Tab Popup Modal
+// ---------------------------------------------------------------------------
+function initAddTabModal()
 {
-  const container = document.getElementById('custom-tabs-list');
-  if (!container) return;
-  container.innerHTML = '';
+  const modal = document.getElementById('add-tab-modal');
+  const form = document.getElementById('add-tab-modal-form');
+  const btnClose = document.getElementById('btn-close-add-tab-modal');
+  const btnCancel = document.getElementById('btn-cancel-add-tab-modal');
+  const btnDelete = document.getElementById('btn-delete-tab-modal');
 
-  const customTabs = effective.external.filter(t => t.source === 'custom');
+  if (btnClose) btnClose.addEventListener('click', closeAddTabModal);
+  if (btnCancel) btnCancel.addEventListener('click', closeAddTabModal);
+  if (btnDelete) btnDelete.addEventListener('click', handleDeleteCustomTab);
 
-  if (customTabs.length === 0)
+  if (modal)
   {
-    container.innerHTML = '<div class="settings-empty-box">No custom tabs added on this device.</div>';
-    return;
+    modal.addEventListener('click', (e) =>
+    {
+      if (e.target === modal) closeAddTabModal();
+    });
   }
 
-  customTabs.forEach((tab) =>
+  document.addEventListener('keydown', (e) =>
   {
-    const row = document.createElement('div');
-    row.className = 'external-tab-row';
-    row.innerHTML = `
-      <div class="external-tab-row-top">
-        <div class="external-tab-title-group">
-          <span class="external-tab-name">${escapeHtml(tab.name)}</span>
-          <span class="tab-id-chip">Custom</span>
-        </div>
-        <div class="external-tab-controls">
-          <label class="toggle-switch" aria-label="Toggle ${escapeHtml(tab.name)} tab">
-            <input type="checkbox" class="custom-tab-toggle" ${tab.enabled ? 'checked' : ''}>
-            <span class="toggle-slider"></span>
-          </label>
-          <button type="button" class="btn-row-danger custom-tab-delete" title="Remove custom tab" aria-label="Remove ${escapeHtml(tab.name)}">
-            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-      </div>
-      <div class="custom-tab-edit-grid">
-        <input type="text" class="settings-input custom-tab-name-edit" value="${escapeHtml(tab.name)}" placeholder="Tab Name" aria-label="Tab name">
-        <input type="text" class="settings-input custom-tab-url-edit" value="${escapeHtml(tab.url)}" placeholder="Website URL" aria-label="Website URL">
-      </div>
-      <div class="external-tab-resolved-hint">Active URL: ${escapeHtml(tab.resolvedUrl || '(invalid URL)')}</div>
-    `;
-
-    const toggle = row.querySelector('.custom-tab-toggle');
-    const nameInput = row.querySelector('.custom-tab-name-edit');
-    const urlInput = row.querySelector('.custom-tab-url-edit');
-    const deleteBtn = row.querySelector('.custom-tab-delete');
-
-    toggle.addEventListener('change', () =>
+    if (e.key === 'Escape' && modal && modal.style.display !== 'none')
     {
-      const nextEnabled = toggle.checked;
-      if (!nextEnabled && countEnabledTabs(window.getEffectivePresenterTabs(currentAppConfig)) <= 1)
-      {
-        toggle.checked = true;
-        showAlert('At least one Presenter tab must remain enabled.', 'warn');
-        return;
-      }
-
-      const prefs = window.getClientTabPrefs();
-      const target = prefs.customTabs.find(c => c && c.id === tab.id);
-      if (target)
-      {
-        target.enabled = nextEnabled;
-        window.saveClientTabPrefs(prefs);
-        renderPresenterTabSettings();
-        showAlert(`${tab.name} tab ${nextEnabled ? 'enabled' : 'hidden'} on this device.`);
-      }
-    });
-
-    const saveCustomEdit = () =>
-    {
-      const newName = nameInput.value.trim();
-      const newUrl = urlInput.value.trim();
-      if (!newName || !newUrl)
-      {
-        showAlert('Custom tab name and URL cannot be empty.', 'warn');
-        renderPresenterTabSettings();
-        return;
-      }
-      if (!window.resolveExternalTabUrl(newUrl))
-      {
-        showAlert('Please enter a valid http:// or https:// URL.', 'error');
-        renderPresenterTabSettings();
-        return;
-      }
-
-      const prefs = window.getClientTabPrefs();
-      const target = prefs.customTabs.find(c => c && c.id === tab.id);
-      if (target)
-      {
-        target.name = newName;
-        target.url = newUrl;
-        window.saveClientTabPrefs(prefs);
-        renderPresenterTabSettings();
-        showAlert(`Saved custom tab "${newName}".`);
-      }
-    };
-
-    nameInput.addEventListener('change', saveCustomEdit);
-    urlInput.addEventListener('change', saveCustomEdit);
-
-    deleteBtn.addEventListener('click', () =>
-    {
-      const prefs = window.getClientTabPrefs();
-      prefs.customTabs = prefs.customTabs.filter(c => c && c.id !== tab.id);
-      window.saveClientTabPrefs(prefs);
-      renderPresenterTabSettings();
-      showAlert(`Removed custom tab "${tab.name}".`);
-    });
-
-    container.appendChild(row);
+      closeAddTabModal();
+    }
   });
+
+  if (form)
+  {
+    form.addEventListener('submit', handleAddOrEditCustomTabSubmit);
+  }
 }
 
-function handleAddCustomTab(e)
+function openAddTabModal()
+{
+  const modal = document.getElementById('add-tab-modal');
+  const titleEl = document.getElementById('add-tab-modal-title');
+  const idInput = document.getElementById('modal-tab-id-input');
+  const nameInput = document.getElementById('modal-tab-name-input');
+  const urlInput = document.getElementById('modal-tab-url-input');
+  const deleteBtn = document.getElementById('btn-delete-tab-modal');
+  const submitBtn = document.getElementById('btn-submit-tab-modal');
+  if (!modal) return;
+
+  if (titleEl) titleEl.textContent = 'Add Tab';
+  if (idInput) idInput.value = '';
+  if (nameInput) nameInput.value = '';
+  if (urlInput) urlInput.value = '';
+  if (deleteBtn) deleteBtn.style.display = 'none';
+  if (submitBtn) submitBtn.textContent = 'Add Tab';
+
+  modal.style.display = 'flex';
+  if (nameInput) nameInput.focus();
+}
+
+function openEditTabModal(tab)
+{
+  const modal = document.getElementById('add-tab-modal');
+  const titleEl = document.getElementById('add-tab-modal-title');
+  const idInput = document.getElementById('modal-tab-id-input');
+  const nameInput = document.getElementById('modal-tab-name-input');
+  const urlInput = document.getElementById('modal-tab-url-input');
+  const deleteBtn = document.getElementById('btn-delete-tab-modal');
+  const submitBtn = document.getElementById('btn-submit-tab-modal');
+  if (!modal || !tab) return;
+
+  if (titleEl) titleEl.textContent = 'Edit Tab';
+  if (idInput) idInput.value = tab.id || '';
+  if (nameInput) nameInput.value = tab.name || '';
+  if (urlInput) urlInput.value = tab.url || '';
+  if (deleteBtn) deleteBtn.style.display = 'inline-flex';
+  if (submitBtn) submitBtn.textContent = 'Save';
+
+  modal.style.display = 'flex';
+  if (nameInput) nameInput.focus();
+}
+
+function closeAddTabModal()
+{
+  const modal = document.getElementById('add-tab-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+function handleAddOrEditCustomTabSubmit(e)
 {
   e.preventDefault();
-  const nameInput = document.getElementById('custom-tab-name-input');
-  const urlInput = document.getElementById('custom-tab-url-input');
+  const idInput = document.getElementById('modal-tab-id-input');
+  const nameInput = document.getElementById('modal-tab-name-input');
+  const urlInput = document.getElementById('modal-tab-url-input');
   if (!nameInput || !urlInput) return;
 
+  const editId = idInput ? idInput.value.trim() : '';
   const name = nameInput.value.trim();
   const rawUrl = urlInput.value.trim();
 
@@ -467,34 +336,64 @@ function handleAddCustomTab(e)
     return;
   }
 
-  const resolved = window.resolveExternalTabUrl(rawUrl);
-  if (!resolved)
+  if (!window.resolveExternalTabUrl(rawUrl))
   {
     showAlert('Please enter a valid http:// or https:// URL.', 'error');
     return;
   }
 
   const prefs = window.getClientTabPrefs();
-  const id = `u${Date.now().toString(36)}`;
-  prefs.customTabs.push({
-    id,
-    name,
-    url: rawUrl,
-    enabled: true
-  });
+  if (editId)
+  {
+    const target = prefs.customTabs.find(c => c && c.id === editId);
+    if (target)
+    {
+      target.name = name;
+      target.url = rawUrl;
+    }
+    window.saveClientTabPrefs(prefs);
+    closeAddTabModal();
+    renderExternalTabsList();
+    showAlert(`Saved "${name}" tab.`);
+  }
+  else
+  {
+    const id = `u${Date.now().toString(36)}`;
+    prefs.customTabs.push({
+      id,
+      name,
+      url: rawUrl,
+      enabled: true
+    });
+    window.saveClientTabPrefs(prefs);
+    closeAddTabModal();
+    renderExternalTabsList();
+    showAlert(`Added "${name}" tab.`);
+  }
+}
+
+function handleDeleteCustomTab()
+{
+  const idInput = document.getElementById('modal-tab-id-input');
+  const editId = idInput ? idInput.value.trim() : '';
+  if (!editId) return;
+
+  const prefs = window.getClientTabPrefs();
+  const target = prefs.customTabs.find(c => c && c.id === editId);
+  const removedName = target ? target.name : 'Tab';
+  prefs.customTabs = prefs.customTabs.filter(c => c && c.id !== editId);
   window.saveClientTabPrefs(prefs);
 
-  nameInput.value = '';
-  urlInput.value = '';
-  renderPresenterTabSettings();
-  showAlert(`Added custom tab "${name}" for this device.`);
+  closeAddTabModal();
+  renderExternalTabsList();
+  showAlert(`Deleted "${removedName}" tab.`);
 }
 
 function handleResetTabPrefs()
 {
   window.resetClientTabPrefs();
-  renderPresenterTabSettings();
-  showAlert('Presenter tab preferences reset to defaults for this device.');
+  renderExternalTabsList();
+  showAlert('External tab preferences reset to defaults.');
 }
 
 // ---------------------------------------------------------------------------

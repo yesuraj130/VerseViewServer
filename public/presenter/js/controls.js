@@ -145,25 +145,10 @@ function getAllTabButtons()
   return document.querySelectorAll('#tabs-bar .tab-button');
 }
 
-function getFirstEnabledTabId()
-{
-  const btns = getAllTabButtons();
-  for (let i = 0; i < btns.length; i++)
-  {
-    const btn = btns[i];
-    if (btn.style.display !== 'none' && btn.getAttribute('data-disabled') !== 'true')
-    {
-      return btn.getAttribute('data-tab');
-    }
-  }
-  return 'songs';
-}
-
-function isTabEnabledInDom(tabId)
+function isTabPresentInDom(tabId)
 {
   if (!tabId) return false;
-  const btn = document.querySelector(`#tabs-bar .tab-button[data-tab="${CSS.escape(tabId)}"]`);
-  return Boolean(btn && btn.style.display !== 'none' && btn.getAttribute('data-disabled') !== 'true');
+  return Boolean(document.querySelector(`#tabs-bar .tab-button[data-tab="${CSS.escape(tabId)}"]`));
 }
 
 function reloadExternalTab(tabKey, reloadBtnEl)
@@ -196,37 +181,11 @@ function applyPresenterTabsConfig(appConfigOverride)
 
   const effective = (typeof window.getEffectivePresenterTabs === 'function')
     ? window.getEffectivePresenterTabs(appConfigOverride)
-    : {
-        builtin: [
-          { id: 'songs', enabled: true },
-          { id: 'bible', enabled: true },
-          { id: 'biblesearch', enabled: true },
-          { id: 'recents', enabled: true }
-        ],
-        external: []
-      };
+    : { external: [] };
 
-  const enabledExternal = effective.external.filter(t => t.enabled && t.resolvedUrl);
-  const enabledBuiltinCount = effective.builtin.filter(t => t.enabled).length;
+  const enabledExternal = (effective.external || []).filter(t => t.enabled && t.resolvedUrl);
 
-  // Ensure at least one tab remains accessible if every tab was toggled off
-  if (enabledBuiltinCount === 0 && enabledExternal.length === 0 && effective.builtin.length > 0)
-  {
-    effective.builtin[0].enabled = true;
-  }
-
-  // 1. Apply built-in tab visibility
-  effective.builtin.forEach((tab) =>
-  {
-    const btn = document.getElementById(`tab-btn-${tab.id}`);
-    if (btn)
-    {
-      btn.style.display = tab.enabled ? '' : 'none';
-      btn.setAttribute('data-disabled', tab.enabled ? 'false' : 'true');
-    }
-  });
-
-  // 2. Sync external tab buttons & edge-to-edge iframe panes (preserving live iframes when URL unchanged)
+  // Sync external tab buttons & edge-to-edge iframe panes (preserving live iframes when URL unchanged)
   const desiredKeys = new Set(enabledExternal.map(t => t.tabKey));
 
   // Remove stale external buttons and panes
@@ -339,7 +298,7 @@ function applyPresenterTabsConfig(appConfigOverride)
     }
   });
 
-  // 3. Re-validate active tab (fallback to first enabled tab if current was hidden/removed)
+  // Re-validate active tab (fallback to Songs if an external tab was disabled/removed)
   let targetTab = currentActiveTabId;
   if (!targetTab)
   {
@@ -350,9 +309,9 @@ function applyPresenterTabsConfig(appConfigOverride)
     catch (e) {}
   }
 
-  if (!isTabEnabledInDom(targetTab))
+  if (!isTabPresentInDom(targetTab))
   {
-    targetTab = getFirstEnabledTabId();
+    targetTab = 'songs';
   }
 
   switchTab(targetTab);
@@ -398,7 +357,7 @@ function getChildAt(parent, index)
 
 function switchTab(tabId)
 {
-  if (!tabId) tabId = getFirstEnabledTabId();
+  if (!tabId) tabId = 'songs';
   currentActiveTabId = tabId;
 
   getAllTabButtons().forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tabId));

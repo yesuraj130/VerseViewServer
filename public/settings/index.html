@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Verse View Server — Settings</title>
-  <meta name="description" content="Configure Presenter tabs, custom external URLs, and font mappings for Verse View Server">
+  <meta name="description" content="Configure external tabs and font mappings for Verse View Server">
   <meta name="theme-color" content="#0b1120">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -63,7 +63,7 @@
               <line x1="3" y1="9" x2="21" y2="9"></line>
               <line x1="9" y1="9" x2="9" y2="21"></line>
             </svg>
-            <span>Presenter Tabs</span>
+            <span>External Tab</span>
             <span class="settings-scope-badge scope-device">This Device</span>
           </button>
           <button type="button" class="settings-tab-btn" data-section="fonts" id="settings-tab-fonts">
@@ -85,67 +85,15 @@
         <span id="settings-alert-text"></span>
       </div>
 
-      <!-- ==================== SECTION 1: PRESENTER TABS (THIS DEVICE) ==================== -->
+      <!-- ==================== SECTION 1: EXTERNAL TAB (THIS DEVICE) ==================== -->
       <div class="settings-section active" id="section-tabs">
-        <div class="settings-section-intro">
-          <div>
-            <h2 class="section-heading">Presenter Tabs</h2>
-            <p class="section-subheading">Choose which tabs appear in the Presenter console on this device. Changes save automatically to this browser.</p>
-          </div>
-          <button type="button" id="btn-reset-tab-prefs" class="btn-secondary settings-compact-btn">Reset Tab Defaults</button>
-        </div>
-
-        <!-- Card 1A: Built-in Tabs -->
         <section class="settings-card">
-          <div class="settings-card-header">
-            <div>
-              <h3 class="settings-card-title">Built-in Tabs</h3>
-              <p class="settings-card-desc">Show or hide standard Presenter workspace tabs on this device.</p>
-            </div>
+          <div class="settings-card-header settings-card-header-compact">
+            <h2 class="settings-card-title">External Tab</h2>
+            <button type="button" id="btn-reset-tab-prefs" class="btn-secondary settings-compact-btn">Reset Defaults</button>
           </div>
-          <div class="builtin-tabs-grid" id="builtin-tabs-list">
-            <!-- Populated dynamically -->
-          </div>
-        </section>
-
-        <!-- Card 1B: Configured External Tabs (from root config.js) -->
-        <section class="settings-card">
-          <div class="settings-card-header">
-            <div>
-              <h3 class="settings-card-title">Configured External Tabs</h3>
-              <p class="settings-card-desc">Tabs loaded from root <code>config.js</code> via <code>/api/appconfig</code>. Toggle visibility or set a custom URL override for this device.</p>
-            </div>
-          </div>
-          <div class="external-tabs-list" id="configured-external-tabs-list">
-            <div class="settings-empty-box">Loading configured tabs...</div>
-          </div>
-        </section>
-
-        <!-- Card 1C: Custom Tabs (This Device) -->
-        <section class="settings-card">
-          <div class="settings-card-header">
-            <div>
-              <h3 class="settings-card-title">Custom Tabs</h3>
-              <p class="settings-card-desc">Add your own website tabs (e.g. OBS Blade, mixer, stream monitor) for this device only.</p>
-            </div>
-          </div>
-
-          <form id="custom-tab-add-form" class="custom-tab-form" autocomplete="off">
-            <div class="custom-tab-field field-name">
-              <label class="field-label" for="custom-tab-name-input">Tab Name</label>
-              <input type="text" id="custom-tab-name-input" class="settings-input" placeholder="e.g. OBS" required>
-            </div>
-            <div class="custom-tab-field field-url">
-              <label class="field-label" for="custom-tab-url-input">Website URL</label>
-              <input type="text" id="custom-tab-url-input" class="settings-input" placeholder="e.g. http://{host}:3001 or http://192.168.1.10:3001" required>
-            </div>
-            <div class="custom-tab-field field-action">
-              <button type="submit" class="btn-primary settings-add-btn">Add Tab</button>
-            </div>
-          </form>
-
-          <div class="external-tabs-list" id="custom-tabs-list">
-            <!-- Populated dynamically -->
+          <div class="external-tabs-list" id="external-tabs-list">
+            <!-- Populated dynamically with configured + user tabs and Add Tab last row -->
           </div>
         </section>
       </div>
@@ -225,6 +173,32 @@
         </div>
       </div>
     </main>
+  </div>
+
+  <!-- Add / Edit External Tab Popup Modal -->
+  <div class="settings-modal-backdrop" id="add-tab-modal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="add-tab-modal-title">
+    <div class="settings-modal-dialog">
+      <div class="settings-modal-header">
+        <h3 id="add-tab-modal-title">Add Tab</h3>
+        <button type="button" class="settings-modal-close" id="btn-close-add-tab-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="add-tab-modal-form" class="settings-modal-body" autocomplete="off">
+        <input type="hidden" id="modal-tab-id-input" value="">
+        <div class="settings-modal-field">
+          <label class="field-label" for="modal-tab-name-input">Tab Name</label>
+          <input type="text" id="modal-tab-name-input" class="settings-input" placeholder="e.g. OBS" required>
+        </div>
+        <div class="settings-modal-field">
+          <label class="field-label" for="modal-tab-url-input">URL</label>
+          <input type="text" id="modal-tab-url-input" class="settings-input" placeholder="e.g. http://192.168.1.10:3001" required>
+        </div>
+        <div class="settings-modal-footer">
+          <button type="button" class="btn-danger" id="btn-delete-tab-modal" style="display: none; margin-right: auto;">Delete</button>
+          <button type="button" class="btn-secondary" id="btn-cancel-add-tab-modal">Cancel</button>
+          <button type="submit" class="btn-primary" id="btn-submit-tab-modal">Add Tab</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <script src="/settings/settings.js"></script>
