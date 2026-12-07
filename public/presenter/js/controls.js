@@ -136,11 +136,231 @@ async function jumpToLiveSlide()
 
 
 // ---------------------------------------------------------------------------
-// 2. Tab Navigation System
+// 2. Tab Navigation System (Built-in + Configurable External Iframe Tabs)
 // ---------------------------------------------------------------------------
+let currentActiveTabId = null;
+
+function getAllTabButtons()
+{
+  return document.querySelectorAll('#tabs-bar .tab-button');
+}
+
+function getFirstEnabledTabId()
+{
+  const btns = getAllTabButtons();
+  for (let i = 0; i < btns.length; i++)
+  {
+    const btn = btns[i];
+    if (btn.style.display !== 'none' && btn.getAttribute('data-disabled') !== 'true')
+    {
+      return btn.getAttribute('data-tab');
+    }
+  }
+  return 'songs';
+}
+
+function isTabEnabledInDom(tabId)
+{
+  if (!tabId) return false;
+  const btn = document.querySelector(`#tabs-bar .tab-button[data-tab="${CSS.escape(tabId)}"]`);
+  return Boolean(btn && btn.style.display !== 'none' && btn.getAttribute('data-disabled') !== 'true');
+}
+
+function reloadExternalTab(tabKey, reloadBtnEl)
+{
+  const pane = document.getElementById(`workspace-${tabKey}`);
+  if (!pane) return;
+  const iframe = pane.querySelector('iframe.external-tab-iframe');
+  const targetUrl = pane.getAttribute('data-external-url') || '';
+  if (!iframe || !targetUrl) return;
+
+  if (reloadBtnEl)
+  {
+    reloadBtnEl.classList.add('reloading');
+    const clearSpin = () =>
+    {
+      reloadBtnEl.classList.remove('reloading');
+    };
+    iframe.addEventListener('load', clearSpin, { once: true });
+    setTimeout(clearSpin, 1800);
+  }
+
+  iframe.src = targetUrl;
+}
+
+function applyPresenterTabsConfig(appConfigOverride)
+{
+  const tabsContainer = document.querySelector('#tabs-bar .tabs-button-container');
+  const workspace = document.getElementById('presenter-workspace');
+  if (!tabsContainer || !workspace) return;
+
+  const effective = (typeof window.getEffectivePresenterTabs === 'function')
+    ? window.getEffectivePresenterTabs(appConfigOverride)
+    : {
+        builtin: [
+          { id: 'songs', enabled: true },
+          { id: 'bible', enabled: true },
+          { id: 'biblesearch', enabled: true },
+          { id: 'recents', enabled: true }
+        ],
+        external: []
+      };
+
+  const enabledExternal = effective.external.filter(t => t.enabled && t.resolvedUrl);
+  const enabledBuiltinCount = effective.builtin.filter(t => t.enabled).length;
+
+  // Ensure at least one tab remains accessible if every tab was toggled off
+  if (enabledBuiltinCount === 0 && enabledExternal.length === 0 && effective.builtin.length > 0)
+  {
+    effective.builtin[0].enabled = true;
+  }
+
+  // 1. Apply built-in tab visibility
+  effective.builtin.forEach((tab) =>
+  {
+    const btn = document.getElementById(`tab-btn-${tab.id}`);
+    if (btn)
+    {
+      btn.style.display = tab.enabled ? '' : 'none';
+      btn.setAttribute('data-disabled', tab.enabled ? 'false' : 'true');
+    }
+  });
+
+  // 2. Sync external tab buttons & edge-to-edge iframe panes (preserving live iframes when URL unchanged)
+  const desiredKeys = new Set(enabledExternal.map(t => t.tabKey));
+
+  // Remove stale external buttons and panes
+  tabsContainer.querySelectorAll('.tab-button[data-external-tab="true"]').forEach((btn) =>
+  {
+    const key = btn.getAttribute('data-tab');
+    if (!desiredKeys.has(key))
+    {
+      btn.remove();
+    }
+  });
+
+  workspace.querySelectorAll('.tab-item-external').forEach((pane) =>
+  {
+    const key = pane.getAttribute('data-external-tab-key');
+    if (!desiredKeys.has(key))
+    {
+      pane.remove();
+    }
+  });
+
+  // Create or update enabled external tabs in order after Recents
+  enabledExternal.forEach((tab) =>
+  {
+    let btn = tabsContainer.querySelector(`.tab-button[data-tab="${CSS.escape(tab.tabKey)}"]`);
+    if (!btn)
+    {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tab-button tab-button-external';
+      btn.setAttribute('data-tab', tab.tabKey);
+      btn.setAttribute('data-external-tab', 'true');
+      btn.innerHTML = `
+        <span class="tab-button-label">${escapeHtml(tab.name)}</span>
+        <span class="tab-reload-btn" role="button" tabindex="0" title="Reload ${escapeHtml(tab.name)}" aria-label="Reload ${escapeHtml(tab.name)}">
+          <svg class="vv-icon" viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>
+        </span>
+      `;
+
+      const reloadBtn = btn.querySelector('.tab-reload-btn');
+      if (reloadBtn)
+      {
+        const handleReload = (e) =>
+        {
+          e.stopPropagation();
+          e.preventDefault();
+          reloadExternalTab(tab.tabKey, reloadBtn);
+        };
+        reloadBtn.addEventListener('click', handleReload);
+        reloadBtn.addEventListener('keydown', (e) =>
+        {
+          if (e.key === 'Enter' || e.key === ' ')
+          {
+            handleReload(e);
+          }
+        });
+      }
+
+      btn.addEventListener('click', () =>
+      {
+        switchTab(tab.tabKey);
+      });
+    }
+    else
+    {
+      const labelEl = btn.querySelector('.tab-button-label');
+      if (labelEl) labelEl.textContent = tab.name;
+      const reloadBtn = btn.querySelector('.tab-reload-btn');
+      if (reloadBtn)
+      {
+        reloadBtn.title = `Reload ${tab.name}`;
+        reloadBtn.setAttribute('aria-label', `Reload ${tab.name}`);
+      }
+    }
+    tabsContainer.appendChild(btn);
+
+    let pane = document.getElementById(`workspace-${tab.tabKey}`);
+    if (!pane)
+    {
+      pane = document.createElement('div');
+      pane.className = 'tab-item tab-item-external';
+      pane.id = `workspace-${tab.tabKey}`;
+      pane.setAttribute('data-external-tab-key', tab.tabKey);
+      pane.setAttribute('data-external-url', tab.resolvedUrl);
+
+      const iframe = document.createElement('iframe');
+      iframe.className = 'external-tab-iframe';
+      iframe.title = tab.name;
+      iframe.setAttribute('allow', 'fullscreen; clipboard-read; clipboard-write; autoplay');
+      iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+      pane.appendChild(iframe);
+      workspace.appendChild(pane);
+    }
+    else
+    {
+      const prevUrl = pane.getAttribute('data-external-url') || '';
+      pane.setAttribute('data-external-url', tab.resolvedUrl);
+      const iframe = pane.querySelector('iframe.external-tab-iframe');
+      if (iframe)
+      {
+        iframe.title = tab.name;
+        if (prevUrl !== tab.resolvedUrl && iframe.getAttribute('src'))
+        {
+          iframe.src = tab.resolvedUrl;
+        }
+      }
+    }
+  });
+
+  // 3. Re-validate active tab (fallback to first enabled tab if current was hidden/removed)
+  let targetTab = currentActiveTabId;
+  if (!targetTab)
+  {
+    try
+    {
+      targetTab = localStorage.getItem('presenter_active_tab');
+    }
+    catch (e) {}
+  }
+
+  if (!isTabEnabledInDom(targetTab))
+  {
+    targetTab = getFirstEnabledTabId();
+  }
+
+  switchTab(targetTab);
+}
+
 function initTabNavigation()
 {
-  tabButtons.forEach((btn) =>
+  getAllTabButtons().forEach((btn) =>
   {
     btn.addEventListener('click', () =>
     {
@@ -149,18 +369,26 @@ function initTabNavigation()
     });
   });
 
-  let initialTab = 'songs';
-  try
-  {
-    const savedTab = localStorage.getItem('presenter_active_tab');
-    if (savedTab && ['songs', 'bible', 'biblesearch', 'recents'].includes(savedTab))
-    {
-      initialTab = savedTab;
-    }
-  }
-  catch (e) {}
+  // Render immediately from cached /api/appconfig + localStorage tab preferences
+  applyPresenterTabsConfig();
 
-  switchTab(initialTab);
+  // Fetch latest /api/appconfig from root config.js
+  if (typeof window.fetchAppConfig === 'function')
+  {
+    window.fetchAppConfig().then((cfg) =>
+    {
+      applyPresenterTabsConfig(cfg);
+    }).catch(() => {});
+  }
+
+  // Live-sync if user changes tab preferences in /settings/ from another tab
+  window.addEventListener('storage', (e) =>
+  {
+    if (e && (e.key === 'vv_presenter_tabs_prefs' || e.key === 'vv_app_config'))
+    {
+      applyPresenterTabsConfig();
+    }
+  });
 }
 
 function getChildAt(parent, index)
@@ -170,10 +398,25 @@ function getChildAt(parent, index)
 
 function switchTab(tabId)
 {
-  tabButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tabId));
+  if (!tabId) tabId = getFirstEnabledTabId();
+  currentActiveTabId = tabId;
+
+  getAllTabButtons().forEach(b => b.classList.toggle('active', b.getAttribute('data-tab') === tabId));
   
   const workspaceViews = document.querySelectorAll('.tab-item, .workspace-tab-view');
   workspaceViews.forEach(v => v.classList.toggle('active', v.id === `workspace-${tabId}`));
+
+  // Lazy-load external iframe on first activation, then keep mounted across switches
+  const activePane = document.getElementById(`workspace-${tabId}`);
+  if (activePane && activePane.classList.contains('tab-item-external'))
+  {
+    const iframe = activePane.querySelector('iframe.external-tab-iframe');
+    const url = activePane.getAttribute('data-external-url') || '';
+    if (iframe && url && !iframe.getAttribute('src'))
+    {
+      iframe.src = url;
+    }
+  }
 
   const buttonAddSong = document.getElementById('btn-open-add-song');
   if (buttonAddSong)

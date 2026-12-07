@@ -124,14 +124,225 @@ function getEffectiveBibleFont(versionId)
   return 'Baloo Thambi 2';
 }
 
+// ---------------------------------------------------------------------------
+// App Config (/api/appconfig) & Per-Client Presenter Tab Preferences
+// ---------------------------------------------------------------------------
+const BUILTIN_TABS = [
+  { id: 'songs', name: 'Songs', enabledByDefault: true },
+  { id: 'bible', name: 'Bible', enabledByDefault: true },
+  { id: 'biblesearch', name: 'Bible Search', enabledByDefault: true },
+  { id: 'recents', name: 'Recents', enabledByDefault: true }
+];
+
+const APP_CONFIG_STORAGE_KEY = 'vv_app_config';
+const TAB_PREFS_STORAGE_KEY = 'vv_presenter_tabs_prefs';
+
+let REMOTE_APP_CONFIG = {
+  externalTabs: []
+};
+
+if (typeof window !== 'undefined' && typeof localStorage !== 'undefined')
+{
+  try
+  {
+    const cachedApp = localStorage.getItem(APP_CONFIG_STORAGE_KEY);
+    if (cachedApp)
+    {
+      const parsedApp = JSON.parse(cachedApp);
+      if (parsedApp && typeof parsedApp === 'object')
+      {
+        REMOTE_APP_CONFIG = {
+          ...parsedApp,
+          externalTabs: Array.isArray(parsedApp.externalTabs) ? parsedApp.externalTabs : []
+        };
+      }
+    }
+  }
+  catch (e) {}
+}
+
+function getCachedAppConfig()
+{
+  return REMOTE_APP_CONFIG;
+}
+
+async function fetchAppConfig()
+{
+  try
+  {
+    const res = await fetch('/api/appconfig', { cache: 'no-store' });
+    if (!res.ok) return REMOTE_APP_CONFIG;
+    const data = await res.json();
+    if (data && typeof data === 'object')
+    {
+      REMOTE_APP_CONFIG = {
+        ...data,
+        externalTabs: Array.isArray(data.externalTabs) ? data.externalTabs : []
+      };
+      if (typeof window !== 'undefined')
+      {
+        window.REMOTE_APP_CONFIG = REMOTE_APP_CONFIG;
+      }
+      if (typeof localStorage !== 'undefined')
+      {
+        try
+        {
+          localStorage.setItem(APP_CONFIG_STORAGE_KEY, JSON.stringify(REMOTE_APP_CONFIG));
+        }
+        catch (e) {}
+      }
+    }
+  }
+  catch (e) {}
+  return REMOTE_APP_CONFIG;
+}
+
+function getClientTabPrefs()
+{
+  const empty = { builtin: {}, external: {}, customTabs: [] };
+  if (typeof localStorage === 'undefined') return empty;
+  try
+  {
+    const raw = localStorage.getItem(TAB_PREFS_STORAGE_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return empty;
+    return {
+      builtin: (parsed.builtin && typeof parsed.builtin === 'object') ? parsed.builtin : {},
+      external: (parsed.external && typeof parsed.external === 'object') ? parsed.external : {},
+      customTabs: Array.isArray(parsed.customTabs) ? parsed.customTabs : []
+    };
+  }
+  catch (e)
+  {
+    return empty;
+  }
+}
+
+function saveClientTabPrefs(prefs)
+{
+  if (typeof localStorage === 'undefined') return;
+  try
+  {
+    localStorage.setItem(TAB_PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  }
+  catch (e) {}
+}
+
+function resetClientTabPrefs()
+{
+  if (typeof localStorage === 'undefined') return;
+  try
+  {
+    localStorage.removeItem(TAB_PREFS_STORAGE_KEY);
+  }
+  catch (e) {}
+}
+
+function resolveExternalTabUrl(rawUrl)
+{
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  let trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (typeof window !== 'undefined' && window.location && window.location.hostname)
+  {
+    trimmed = trimmed.replace(/\{host\}/gi, window.location.hostname);
+  }
+  // Allow only http(s) or relative root paths
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/'))
+  {
+    return trimmed;
+  }
+  // Prepend http:// if user entered host:port without protocol (e.g. 192.168.1.10:3001)
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed))
+  {
+    return `http://${trimmed}`;
+  }
+  return '';
+}
+
+function getEffectivePresenterTabs(appConfigOverride)
+{
+  const appCfg = appConfigOverride || REMOTE_APP_CONFIG || { externalTabs: [] };
+  const prefs = getClientTabPrefs();
+
+  const builtin = BUILTIN_TABS.map((t) =>
+  {
+    const hasPref = Object.prototype.hasOwnProperty.call(prefs.builtin, t.id);
+    const enabled = hasPref ? Boolean(prefs.builtin[t.id]) : t.enabledByDefault;
+    return {
+      id: t.id,
+      name: t.name,
+      enabledByDefault: t.enabledByDefault,
+      enabled
+    };
+  });
+
+  const configuredExternal = (Array.isArray(appCfg.externalTabs) ? appCfg.externalTabs : []).map((t) =>
+  {
+    const pref = prefs.external[t.id] || {};
+    const enabled = Object.prototype.hasOwnProperty.call(pref, 'enabled')
+      ? Boolean(pref.enabled)
+      : (t.enabledByDefault !== false);
+    const customUrl = typeof pref.customUrl === 'string' ? pref.customUrl.trim() : '';
+    const effectiveUrl = customUrl || t.url || '';
+    return {
+      id: t.id,
+      tabKey: `ext-${t.id}`,
+      name: t.name,
+      defaultUrl: t.url || '',
+      customUrl,
+      url: effectiveUrl,
+      resolvedUrl: resolveExternalTabUrl(effectiveUrl),
+      enabledByDefault: t.enabledByDefault !== false,
+      enabled,
+      source: 'config'
+    };
+  });
+
+  const customExternal = (Array.isArray(prefs.customTabs) ? prefs.customTabs : [])
+    .filter(t => t && typeof t === 'object' && typeof t.name === 'string' && t.name.trim() && typeof t.url === 'string' && t.url.trim())
+    .map((t, idx) =>
+    {
+      const id = (typeof t.id === 'string' && t.id.trim()) ? t.id.trim() : `custom-${idx + 1}`;
+      const rawUrl = t.url.trim();
+      return {
+        id,
+        tabKey: `custom-${id}`,
+        name: t.name.trim(),
+        defaultUrl: '',
+        customUrl: rawUrl,
+        url: rawUrl,
+        resolvedUrl: resolveExternalTabUrl(rawUrl),
+        enabledByDefault: true,
+        enabled: t.enabled !== false,
+        source: 'custom'
+      };
+    });
+
+  return {
+    builtin,
+    external: [...configuredExternal, ...customExternal]
+  };
+}
+
 if (typeof window !== 'undefined')
 {
   window.APP_CONFIG = APP_CONFIG;
   window.APP_SETTINGS = APP_SETTINGS;
+  window.BUILTIN_TABS = BUILTIN_TABS;
+  window.REMOTE_APP_CONFIG = REMOTE_APP_CONFIG;
   window.getEffectiveSongFont = getEffectiveSongFont;
   window.getEffectiveBibleFont = getEffectiveBibleFont;
   window.applyAppSettings = applyAppSettings;
   window.refreshAppSettings = refreshAppSettings;
+  window.getCachedAppConfig = getCachedAppConfig;
+  window.fetchAppConfig = fetchAppConfig;
+  window.getClientTabPrefs = getClientTabPrefs;
+  window.saveClientTabPrefs = saveClientTabPrefs;
+  window.resetClientTabPrefs = resetClientTabPrefs;
+  window.resolveExternalTabUrl = resolveExternalTabUrl;
+  window.getEffectivePresenterTabs = getEffectivePresenterTabs;
 
   // Trigger non-blocking settings refresh on startup
   refreshAppSettings();

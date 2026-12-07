@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-  <title>Verse View Server — Settings &amp; Font Mapper</title>
-  <meta name="description" content="Configure Bible version fonts and song font overrides for Verse View Server">
+  <title>Verse View Server — Settings</title>
+  <meta name="description" content="Configure Presenter tabs, custom external URLs, and font mappings for Verse View Server">
   <meta name="theme-color" content="#0b1120">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,123 +13,218 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/css/hub.css">
   <link rel="stylesheet" href="/settings/settings.css">
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/config.js"></script>
   <script src="/js/pwa.js"></script>
 </head>
 <body class="settings-body">
-  <div class="settings-container">
+  <div class="settings-shell">
     <!-- Top Header -->
-    <header class="settings-header">
-      <div class="settings-brand">
-        <a href="/" class="settings-back-link" title="Return to Server Hub">&larr; Back to Hub</a>
-        <div style="display: flex; align-items: center; gap: 12px; margin-top: 8px;">
-          <div class="settings-icon-badge">⚙️</div>
-          <div>
-            <h1 class="settings-title">Application Settings</h1>
-            <p class="settings-subtitle">Configure typography mappings and font overrides saved in <code>data/config.json</code></p>
+    <header class="settings-topbar">
+      <div class="settings-topbar-inner">
+        <div class="settings-topbar-left">
+          <a href="/" class="settings-icon-btn" title="Back to Hub" aria-label="Back to Hub">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </a>
+          <div class="settings-brand-text">
+            <h1 class="settings-title">Settings</h1>
+            <span class="settings-app-name" data-app-title>Verse View Server</span>
           </div>
         </div>
+        <div class="settings-topbar-actions">
+          <a href="/presenter/" class="btn-secondary settings-nav-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+              <line x1="8" y1="21" x2="16" y2="21"></line>
+              <line x1="12" y1="17" x2="12" y2="21"></line>
+            </svg>
+            <span>Presenter</span>
+          </a>
+          <a href="/display/" target="_blank" class="btn-secondary settings-nav-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+            <span>Display</span>
+          </a>
+        </div>
       </div>
-      <div class="settings-header-actions">
-        <a href="/presenter/" class="btn-secondary" style="text-decoration: none; font-size: 13px;">Presenter &rarr;</a>
-        <a href="/display/" target="_blank" class="btn-secondary" style="text-decoration: none; font-size: 13px;">Display Screen &nearr;</a>
-        <button type="button" id="btn-save-settings-top" class="btn-primary" style="font-size: 13px; padding: 7px 16px;">
-          💾 Save Settings
-        </button>
-      </div>
+
+      <!-- Settings Section Tabs -->
+      <nav class="settings-tabs-bar" aria-label="Settings sections">
+        <div class="settings-tabs-inner">
+          <button type="button" class="settings-tab-btn active" data-section="tabs" id="settings-tab-tabs">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+              <line x1="9" y1="9" x2="9" y2="21"></line>
+            </svg>
+            <span>Presenter Tabs</span>
+            <span class="settings-scope-badge scope-device">This Device</span>
+          </button>
+          <button type="button" class="settings-tab-btn" data-section="fonts" id="settings-tab-fonts">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="4 7 4 4 20 4 20 7"></polyline>
+              <line x1="9" y1="20" x2="15" y2="20"></line>
+              <line x1="12" y1="4" x2="12" y2="20"></line>
+            </svg>
+            <span>Fonts &amp; Typography</span>
+            <span class="settings-scope-badge scope-server">Server</span>
+          </button>
+        </div>
+      </nav>
     </header>
 
-    <!-- Notification Alert Bar -->
-    <div id="settings-alert" class="settings-alert" style="display: none;">
-      <span id="settings-alert-icon">✅</span>
-      <span id="settings-alert-text">Settings saved successfully to data/config.json</span>
-    </div>
+    <main class="settings-container">
+      <!-- Status Toast / Alert Bar -->
+      <div id="settings-alert" class="settings-alert" style="display: none;" role="status" aria-live="polite">
+        <span id="settings-alert-text"></span>
+      </div>
 
-    <!-- Main Settings Form Grid -->
-    <div class="settings-content">
-      <!-- Section 1: Bible Versions Font Mapper -->
-      <section class="settings-card" id="section-bible-fonts">
-        <div class="settings-card-header">
-          <div class="settings-card-title-group">
-            <span class="settings-card-tag tag-bible">Bible Scriptures</span>
-            <h2 class="settings-card-title">📖 Bible Versions Font Mapper</h2>
-            <p class="settings-card-desc">
-              Assign specific font families for each installed Bible version. Presenter slides and Projector displays will render verses in the selected font.
-            </p>
+      <!-- ==================== SECTION 1: PRESENTER TABS (THIS DEVICE) ==================== -->
+      <div class="settings-section active" id="section-tabs">
+        <div class="settings-section-intro">
+          <div>
+            <h2 class="section-heading">Presenter Tabs</h2>
+            <p class="section-subheading">Choose which tabs appear in the Presenter console on this device. Changes save automatically to this browser.</p>
+          </div>
+          <button type="button" id="btn-reset-tab-prefs" class="btn-secondary settings-compact-btn">Reset Tab Defaults</button>
+        </div>
+
+        <!-- Card 1A: Built-in Tabs -->
+        <section class="settings-card">
+          <div class="settings-card-header">
+            <div>
+              <h3 class="settings-card-title">Built-in Tabs</h3>
+              <p class="settings-card-desc">Show or hide standard Presenter workspace tabs on this device.</p>
+            </div>
+          </div>
+          <div class="builtin-tabs-grid" id="builtin-tabs-list">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- Card 1B: Configured External Tabs (from root config.js) -->
+        <section class="settings-card">
+          <div class="settings-card-header">
+            <div>
+              <h3 class="settings-card-title">Configured External Tabs</h3>
+              <p class="settings-card-desc">Tabs loaded from root <code>config.js</code> via <code>/api/appconfig</code>. Toggle visibility or set a custom URL override for this device.</p>
+            </div>
+          </div>
+          <div class="external-tabs-list" id="configured-external-tabs-list">
+            <div class="settings-empty-box">Loading configured tabs...</div>
+          </div>
+        </section>
+
+        <!-- Card 1C: Custom Tabs (This Device) -->
+        <section class="settings-card">
+          <div class="settings-card-header">
+            <div>
+              <h3 class="settings-card-title">Custom Tabs</h3>
+              <p class="settings-card-desc">Add your own website tabs (e.g. OBS Blade, mixer, stream monitor) for this device only.</p>
+            </div>
+          </div>
+
+          <form id="custom-tab-add-form" class="custom-tab-form" autocomplete="off">
+            <div class="custom-tab-field field-name">
+              <label class="field-label" for="custom-tab-name-input">Tab Name</label>
+              <input type="text" id="custom-tab-name-input" class="settings-input" placeholder="e.g. OBS" required>
+            </div>
+            <div class="custom-tab-field field-url">
+              <label class="field-label" for="custom-tab-url-input">Website URL</label>
+              <input type="text" id="custom-tab-url-input" class="settings-input" placeholder="e.g. http://{host}:3001 or http://192.168.1.10:3001" required>
+            </div>
+            <div class="custom-tab-field field-action">
+              <button type="submit" class="btn-primary settings-add-btn">Add Tab</button>
+            </div>
+          </form>
+
+          <div class="external-tabs-list" id="custom-tabs-list">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== SECTION 2: FONTS & TYPOGRAPHY (SERVER) ==================== -->
+      <div class="settings-section" id="section-fonts">
+        <div class="settings-section-intro">
+          <div>
+            <h2 class="section-heading">Fonts &amp; Typography</h2>
+            <p class="section-subheading">Server-wide font mappings saved to <code>data/config.json</code> and broadcast to all connected clients.</p>
+          </div>
+          <div class="section-intro-actions">
+            <button type="button" id="btn-reset-settings" class="btn-secondary settings-compact-btn">Reset Fonts</button>
+            <button type="button" id="btn-save-settings-top" class="btn-primary settings-compact-btn">Save Font Settings</button>
           </div>
         </div>
 
-        <div class="settings-card-body">
+        <!-- Card 2A: Bible Versions Font Mapper -->
+        <section class="settings-card" id="section-bible-fonts">
+          <div class="settings-card-header">
+            <div>
+              <h3 class="settings-card-title">Bible Versions Font Mapper</h3>
+              <p class="settings-card-desc">Assign font families for each installed Bible database across Presenter and Projector displays.</p>
+            </div>
+          </div>
+
           <div class="bible-fonts-table-wrapper">
             <table class="settings-table" id="bible-versions-table">
               <thead>
                 <tr>
-                  <th style="width: 28%;">Bible Version</th>
+                  <th style="width: 24%;">Bible Version</th>
                   <th style="width: 16%;">Database</th>
                   <th style="width: 26%;">Assigned Font</th>
-                  <th style="width: 30%;">Live Script Preview</th>
+                  <th style="width: 34%;">Live Preview</th>
                 </tr>
               </thead>
               <tbody id="bible-versions-tbody">
                 <tr>
-                  <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 24px;">
-                    Loading Bible versions...
-                  </td>
+                  <td colspan="4" class="table-loading-cell">Loading Bible versions...</td>
                 </tr>
               </tbody>
             </table>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- Section 2: Song Font Override Mapper -->
-      <section class="settings-card" id="section-song-fonts">
-        <div class="settings-card-header">
-          <div class="settings-card-title-group">
-            <span class="settings-card-tag tag-songs">Song Presentations</span>
-            <h2 class="settings-card-title">🎵 Song Font Override Mapper</h2>
-            <p class="settings-card-desc">
-              Override song fonts configured in <code>songs.db</code> without editing songs individually. For example, mapping <code>Baloo Thambi</code> &rarr; <code>Latha</code> will render all songs tagged with <em>Baloo Thambi</em> using <em>Latha</em> in Presenter and Display upon reload.
-            </p>
+        <!-- Card 2B: Song Font Override Mapper -->
+        <section class="settings-card" id="section-song-fonts">
+          <div class="settings-card-header">
+            <div>
+              <h3 class="settings-card-title">Song Font Overrides</h3>
+              <p class="settings-card-desc">Override song fonts stored in <code>songs.db</code> without editing individual songs (e.g. <code>Baloo Thambi</code> &rarr; <code>Latha</code>).</p>
+            </div>
+            <button type="button" id="btn-add-song-override" class="btn-secondary settings-compact-btn">+ Add Override</button>
           </div>
-          <button type="button" id="btn-add-song-override" class="btn-secondary" style="font-size: 12px; padding: 6px 12px;">
-            + Add Override Rule
-          </button>
-        </div>
 
-        <div class="settings-card-body">
           <div id="song-overrides-container" class="song-overrides-list">
             <!-- Dynamically populated override rows -->
           </div>
 
           <div class="detected-fonts-box">
-            <div class="detected-fonts-title">Fonts detected in your Songs Database (<code>songs.db</code>):</div>
+            <div class="detected-fonts-title">Detected fonts in <code>songs.db</code> (click to add override):</div>
             <div class="detected-fonts-chips" id="detected-fonts-chips">
-              <span style="font-size: 12px; color: var(--text-muted);">Scanning songs database...</span>
+              <span class="muted-inline">Scanning songs database...</span>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- Bottom Sticky Actions Bar -->
-      <div class="settings-footer-bar">
-        <div class="settings-footer-info">
-          <span class="config-file-badge">📁 data/config.json</span>
-          <span id="config-sync-status" class="config-sync-text">Changes will apply on page reload</span>
-        </div>
-        <div class="settings-footer-buttons">
-          <button type="button" id="btn-reset-settings" class="btn-secondary" style="font-size: 13px;">
-            ↺ Reset to Defaults
-          </button>
-          <button type="button" id="btn-save-settings" class="btn-primary" style="font-size: 13px; padding: 9px 20px;">
-            💾 Save Settings
-          </button>
+        <!-- Bottom Action Bar for Font Settings -->
+        <div class="settings-footer-bar">
+          <div class="settings-footer-info">
+            <span class="config-file-badge">data/config.json</span>
+            <span class="config-sync-text">Synced live across Presenter &amp; Display clients</span>
+          </div>
+          <div class="settings-footer-buttons">
+            <button type="button" id="btn-save-settings" class="btn-primary">Save Font Settings</button>
+          </div>
         </div>
       </div>
-    </div>
+    </main>
   </div>
 
   <script src="/settings/settings.js"></script>

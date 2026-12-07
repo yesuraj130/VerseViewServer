@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 import compression from 'compression';
@@ -3055,6 +3055,102 @@ app.get('/api/fonts/songs-detected', (req, res) =>
   }
   catch (err)
   {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 6d. Root Application Configuration API (config.js -> GET /api/appconfig)
+// ---------------------------------------------------------------------------
+const appConfigFilePath = path.join(__dirname, 'config.js');
+let cachedAppConfig = null;
+let cachedAppConfigMtime = 0;
+
+function normalizeExternalTabs(rawTabs)
+{
+  if (!Array.isArray(rawTabs)) return [];
+  const seenIds = new Set();
+  const normalized = [];
+
+  for (let i = 0; i < rawTabs.length; i++)
+  {
+    const item = rawTabs[i];
+    if (!item || typeof item !== 'object') continue;
+    const name = typeof item.name === 'string' ? item.name.trim() : '';
+    const url = typeof item.url === 'string' ? item.url.trim() : '';
+    if (!name || !url) continue;
+
+    let id = typeof item.id === 'string' ? item.id.trim() : '';
+    if (!id)
+    {
+      id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `tab-${i + 1}`;
+    }
+    // Ensure unique id
+    let uniqueId = id;
+    let suffix = 2;
+    while (seenIds.has(uniqueId))
+    {
+      uniqueId = `${id}-${suffix++}`;
+    }
+    seenIds.add(uniqueId);
+
+    normalized.push({
+      id: uniqueId,
+      name,
+      url,
+      enabledByDefault: item.enabledByDefault !== false
+    });
+  }
+
+  return normalized;
+}
+
+async function loadAppConfig()
+{
+  try
+  {
+    if (!fs.existsSync(appConfigFilePath))
+    {
+      cachedAppConfig = { externalTabs: [] };
+      cachedAppConfigMtime = 0;
+      return cachedAppConfig;
+    }
+
+    const stat = fs.statSync(appConfigFilePath);
+    if (cachedAppConfig && stat.mtimeMs === cachedAppConfigMtime)
+    {
+      return cachedAppConfig;
+    }
+
+    const moduleUrl = `${pathToFileURL(appConfigFilePath).href}?t=${stat.mtimeMs}`;
+    const mod = await import(moduleUrl);
+    const raw = (mod && mod.default && typeof mod.default === 'object') ? mod.default : {};
+
+    cachedAppConfig = {
+      ...raw,
+      externalTabs: normalizeExternalTabs(raw.externalTabs)
+    };
+    cachedAppConfigMtime = stat.mtimeMs;
+    return cachedAppConfig;
+  }
+  catch (err)
+  {
+    console.error('Error loading root config.js:', err);
+    return cachedAppConfig || { externalTabs: [] };
+  }
+}
+
+app.get('/api/appconfig', async (req, res) =>
+{
+  try
+  {
+    const appConfig = await loadAppConfig();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(appConfig);
+  }
+  catch (err)
+  {
+    console.error('Error serving /api/appconfig:', err);
     res.status(500).json({ error: err.message });
   }
 });
