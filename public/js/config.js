@@ -43,6 +43,24 @@ if (typeof window !== 'undefined' && typeof localStorage !== 'undefined')
   catch (e) {}
 }
 
+function applyAppSettings(config)
+{
+  if (!config || typeof config !== 'object') return;
+  APP_SETTINGS = config;
+  if (typeof window !== 'undefined')
+  {
+    window.APP_SETTINGS = APP_SETTINGS;
+  }
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined')
+  {
+    try
+    {
+      localStorage.setItem('vv_config_settings', JSON.stringify(APP_SETTINGS));
+    }
+    catch (e) {}
+  }
+}
+
 // Background sync settings from server
 async function refreshAppSettings()
 {
@@ -53,11 +71,7 @@ async function refreshAppSettings()
     const data = await res.json();
     if (data && data.config)
     {
-      APP_SETTINGS = data.config;
-      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined')
-      {
-        localStorage.setItem('vv_config_settings', JSON.stringify(APP_SETTINGS));
-      }
+      applyAppSettings(data.config);
     }
   }
   catch (e) {}
@@ -116,6 +130,7 @@ if (typeof window !== 'undefined')
   window.APP_SETTINGS = APP_SETTINGS;
   window.getEffectiveSongFont = getEffectiveSongFont;
   window.getEffectiveBibleFont = getEffectiveBibleFont;
+  window.applyAppSettings = applyAppSettings;
   window.refreshAppSettings = refreshAppSettings;
 
   // Trigger non-blocking settings refresh on startup

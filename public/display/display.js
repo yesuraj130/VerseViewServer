@@ -5,7 +5,9 @@ const linesContainer = document.getElementById('lines-container');
 const displayRef = document.getElementById('display-ref');
 const socketDot = document.getElementById('display-socket-dot');
 const statusText = document.getElementById('display-status-text');
+const statusWidget = document.getElementById('display-status-widget');
 const buttonToggleFullscreen = document.getElementById('btn-toggle-fs');
+let lastRenderedDisplayState = null;
 
 // Initialize Socket.io with direct WebSocket transport and rapid reconnection
 const socket = (typeof io !== 'undefined') ? io({
@@ -23,6 +25,7 @@ window.displaySocket = socket;
 function renderDisplayState(state)
 {
   if (!state) return;
+  lastRenderedDisplayState = state;
 
   // Handle Blank & Clear Statuses
   if (state.status === 'blank')
@@ -220,6 +223,23 @@ async function fetchCurrentState()
 
 let displaySocketLatency = null;
 let displayPingInterval = null;
+let displayPingTimeout = null;
+let displayWakeupDebounce = null;
+
+function markDisplayOfflineUI(text = 'Offline — Reconnecting...')
+{
+  if (displayPingInterval) clearInterval(displayPingInterval);
+  if (displayPingTimeout) clearTimeout(displayPingTimeout);
+  displaySocketLatency = null;
+  if (socketDot)
+  {
+    socketDot.classList.add('disconnected');
+    applyLatencyClassToDot(socketDot, null, false);
+    socketDot.title = 'Disconnected from server';
+  }
+  if (statusWidget) statusWidget.title = 'Disconnected from server';
+  if (statusText) statusText.textContent = text;
+}
 
 function applyLatencyClassToDot(dotElement, latency, isOnline)
 {
@@ -263,9 +283,32 @@ function applyLatencyClassToDot(dotElement, latency, isOnline)
 function measureDisplayLatency()
 {
   if (!socket || !socket.connected) return;
+  if (displayPingTimeout) clearTimeout(displayPingTimeout);
   const start = Date.now();
+  let acked = false;
+
+  displayPingTimeout = setTimeout(() =>
+  {
+    if (!acked && socket && socket.connected)
+    {
+      markDisplayOfflineUI('Reconnecting...');
+      try
+      {
+        socket.disconnect();
+        socket.connect();
+      }
+      catch (e) {}
+    }
+  }, 5500);
+
   socket.emit('client:ping', start, () =>
   {
+    acked = true;
+    if (displayPingTimeout)
+    {
+      clearTimeout(displayPingTimeout);
+      displayPingTimeout = null;
+    }
     displaySocketLatency = Math.max(0, Date.now() - start);
     window.displaySocketLatency = displaySocketLatency;
     applyLatencyClassToDot(socketDot, displaySocketLatency, true);
@@ -290,21 +333,32 @@ if (socket)
       screen: `${window.screen.width || window.innerWidth}x${window.screen.height || window.innerHeight}`
     });
     socket.emit('get:state');
+    if (typeof window.refreshAppSettings === 'function')
+    {
+      window.refreshAppSettings();
+    }
   });
 
   socket.on('disconnect', () =>
   {
-    if (displayPingInterval) clearInterval(displayPingInterval);
-    displaySocketLatency = null;
-    socketDot.classList.add('disconnected');
-    applyLatencyClassToDot(socketDot, null, false);
-    socketDot.title = 'Disconnected from server';
-    statusText.textContent = 'Reconnecting...';
+    markDisplayOfflineUI('Reconnecting...');
   });
 
   socket.on('display:update', (state) =>
   {
     renderDisplayState(state);
+  });
+
+  socket.on('settings:changed', (data) =>
+  {
+    if (data && data.config && typeof window.applyAppSettings === 'function')
+    {
+      window.applyAppSettings(data.config);
+      if (lastRenderedDisplayState)
+      {
+        renderDisplayState(lastRenderedDisplayState);
+      }
+    }
   });
 }
 else
@@ -313,21 +367,32 @@ else
   setInterval(fetchCurrentState, 500);
 }
 
-// Immediate wake-up reconnection handler for Projector/Display
+// Debounced immediate wake-up reconnection handler for Projector/Display
 function handleDisplayWakeup()
 {
-  if (socket)
+  if (typeof navigator !== 'undefined' && navigator.onLine === false)
   {
-    if (!socket.connected)
-    {
-      socket.connect();
-    }
-    else
-    {
-      socket.emit('get:state');
-    }
+    markDisplayOfflineUI('Offline');
+    return;
   }
-  fetchCurrentState();
+
+  if (displayWakeupDebounce) clearTimeout(displayWakeupDebounce);
+  displayWakeupDebounce = setTimeout(() =>
+  {
+    displayWakeupDebounce = null;
+    if (socket)
+    {
+      if (!socket.connected)
+      {
+        socket.connect();
+      }
+      else
+      {
+        socket.emit('get:state');
+      }
+    }
+    fetchCurrentState();
+  }, 250);
 }
 
 // 1. Detect when tab/screen wakes up or becomes visible
@@ -358,10 +423,15 @@ window.addEventListener('focus', () =>
   handleDisplayWakeup();
 });
 
-// 4. Device network restored
+// 4. Device network restored / lost
 window.addEventListener('online', () =>
 {
   handleDisplayWakeup();
+});
+
+window.addEventListener('offline', () =>
+{
+  markDisplayOfflineUI('Offline');
 });
 
 // 5. Timer drift detection (detects OS sleep / freeze even without visibility event)

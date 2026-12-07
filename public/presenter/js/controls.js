@@ -13,17 +13,32 @@ let liveIndicatorPill = null;
 // ---------------------------------------------------------------------------
 function triggerClear()
 {
-  if (socket) socket.emit('action:clear');
+  if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+  {
+    if (typeof window.showOfflineToast === 'function') window.showOfflineToast('Offline — clear screen ignored');
+    return;
+  }
+  if (socket && socket.connected) socket.emit('action:clear');
 }
 
 function triggerPrevious()
 {
-  if (socket) socket.emit('action:previous');
+  if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+  {
+    if (typeof window.showOfflineToast === 'function') window.showOfflineToast('Offline — previous slide ignored');
+    return;
+  }
+  if (socket && socket.connected) socket.emit('action:previous');
 }
 
 function triggerNext()
 {
-  if (socket) socket.emit('action:next');
+  if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+  {
+    if (typeof window.showOfflineToast === 'function') window.showOfflineToast('Offline — next slide ignored');
+    return;
+  }
+  if (socket && socket.connected) socket.emit('action:next');
 }
 
 function initControls()

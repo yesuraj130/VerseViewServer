@@ -2,6 +2,7 @@ import express from 'express';
 import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
@@ -577,6 +578,44 @@ let stmtRecentBibleInsert = null;
 let lastRecentKey = null;
 let lastRecentTime = 0;
 
+function getLatestRecentId()
+{
+  try
+  {
+    const row = recentsDb.prepare('SELECT MAX(id) as maxId FROM recents').get();
+    return (row && row.maxId) ? Number(row.maxId) : 0;
+  }
+  catch (e)
+  {
+    return 0;
+  }
+}
+
+function emitRecentAddedById(insertedId)
+{
+  if (!insertedId || !io) return;
+  try
+  {
+    const row = recentsDb.prepare(`
+      SELECT id, item_type, song_id, slide_index, bible_version, book_num, chapter_num, verse_num, created_at,
+             date(created_at, 'localtime') as date_str,
+             time(created_at, 'localtime') as time_str
+      FROM recents
+      WHERE id = ?
+    `).get(insertedId);
+    if (!row) return;
+    const todayRow = recentsDb.prepare("SELECT date('now', 'localtime') as today").get();
+    const todayDate = todayRow ? todayRow.today : new Date().toISOString().slice(0, 10);
+    const enriched = enrichRecentItem(row);
+    enriched.date_str = row.date_str || todayDate;
+    io.emit('recents:added', { item: enriched, todayDate });
+  }
+  catch (e)
+  {
+    console.error('Error emitting recents:added:', e);
+  }
+}
+
 function recordRecentProjection(state)
 {
   if (!state || state.status !== 'live') return;
@@ -629,9 +668,10 @@ function recordRecentProjection(state)
       const recent = stmtRecentSongCheck.get(songId, slideIndex);
       if (!recent)
       {
-        stmtRecentSongInsert.run(songId, slideIndex);
+        const res = stmtRecentSongInsert.run(songId, slideIndex);
         lastRecentKey = recentKey;
         lastRecentTime = now;
+        emitRecentAddedById(Number(res.lastInsertRowid));
       }
     }
     else if (state.type === 'bible' && (state.verseInfo || (state.bookNum && state.chNum && state.verseNum)))
@@ -666,9 +706,10 @@ function recordRecentProjection(state)
       const recent = stmtRecentBibleCheck.get(versionId, bookNum, chNum, verseNum);
       if (!recent)
       {
-        stmtRecentBibleInsert.run(versionId, bookNum, chNum, verseNum);
+        const res = stmtRecentBibleInsert.run(versionId, bookNum, chNum, verseNum);
         lastRecentKey = recentKey;
         lastRecentTime = now;
+        emitRecentAddedById(Number(res.lastInsertRowid));
       }
     }
   }
@@ -871,6 +912,52 @@ function resolveLiveState(payload)
   };
 }
 
+// Soft edit presence tracker: songId -> Set<socketId>
+const songEditors = new Map();
+
+function broadcastSongEditors(songId)
+{
+  const id = Number(songId);
+  if (!id) return;
+  const editors = songEditors.get(id);
+  io.emit('song:editors', {
+    songId: id,
+    editorIds: editors ? Array.from(editors) : []
+  });
+}
+
+function removeSocketFromSongEditors(socketId, specificSongId = null)
+{
+  if (specificSongId !== null && specificSongId !== undefined)
+  {
+    const id = Number(specificSongId);
+    const set = songEditors.get(id);
+    if (set && set.delete(socketId))
+    {
+      if (set.size === 0) songEditors.delete(id);
+      broadcastSongEditors(id);
+    }
+    return;
+  }
+
+  for (const [id, set] of songEditors.entries())
+  {
+    if (set.delete(socketId))
+    {
+      if (set.size === 0) songEditors.delete(id);
+      broadcastSongEditors(id);
+    }
+  }
+}
+
+function getSyncMeta()
+{
+  return {
+    songsVersion: songsLibraryVersion,
+    latestRecentId: getLatestRecentId()
+  };
+}
+
 // ---------------------------------------------------------------------------
 // 4. Socket.io Real-Time Synchronization ("Last-Click-Wins")
 // ---------------------------------------------------------------------------
@@ -887,8 +974,9 @@ io.on('connection', (socket) =>
   });
   broadcastStats();
 
-  // Immediately push current authoritative state upon connection
+  // Immediately push current authoritative state and sync metadata upon connection
   socket.emit('display:update', currentState);
+  socket.emit('sync:meta', getSyncMeta());
 
   socket.on('role:register', (data) =>
   {
@@ -911,6 +999,26 @@ io.on('connection', (socket) =>
   socket.on('get:state', () =>
   {
     socket.emit('display:update', currentState);
+    socket.emit('sync:meta', getSyncMeta());
+  });
+
+  socket.on('song:edit:start', (data) =>
+  {
+    const id = Number(data && data.songId);
+    if (!id) return;
+    removeSocketFromSongEditors(socket.id);
+    if (!songEditors.has(id))
+    {
+      songEditors.set(id, new Set());
+    }
+    songEditors.get(id).add(socket.id);
+    broadcastSongEditors(id);
+  });
+
+  socket.on('song:edit:end', (data) =>
+  {
+    const id = (data && data.songId) ? Number(data.songId) : null;
+    removeSocketFromSongEditors(socket.id, id);
   });
 
   // Action: Latency ping measurement
@@ -997,7 +1105,8 @@ io.on('connection', (socket) =>
     if (currentState.type === 'song' && currentState.songId)
     {
       const currentIdx = Number(currentState.slideIndex) || 1;
-      const totalSlides = Number(currentState.totalSlides) || 1;
+      const indexedSong = songSearchIndex.get(Number(currentState.songId));
+      const totalSlides = (indexedSong && indexedSong.slideCount) ? indexedSong.slideCount : (Number(currentState.totalSlides) || 1);
       if (currentIdx >= totalSlides)
       {
         socket.emit('boundary:reached', {
@@ -1081,6 +1190,7 @@ io.on('connection', (socket) =>
 
   socket.on('disconnect', () =>
   {
+    removeSocketFromSongEditors(socket.id);
     connectedClients.delete(socket.id);
     broadcastStats();
   });
@@ -1268,10 +1378,18 @@ function indexSongRecord(r)
   };
 }
 
+function computeSongRevision(song)
+{
+  if (!song) return '';
+  const lyricsVal = song.rawLyrics !== undefined ? song.rawLyrics : (song.lyrics || '');
+  const payload = `${song.name || ''}\0${song.title2 || ''}\0${song.font || ''}\0${lyricsVal}`;
+  return crypto.createHash('sha1').update(payload).digest('hex').slice(0, 16);
+}
+
 let cachedSongsListJson = null;
 let songsLibraryVersion = Date.now();
 
-function refreshSongsListCache()
+function refreshSongsListCache(changeMeta = null)
 {
   const list = [];
   for (const s of songSearchIndex.values())
@@ -1290,10 +1408,15 @@ function refreshSongsListCache()
   }
   list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   cachedSongsListJson = list;
-  songsLibraryVersion = Date.now();
+  songsLibraryVersion = Math.max(Date.now(), songsLibraryVersion + 1);
   if (io)
   {
-    io.emit('songs:changed', { version: songsLibraryVersion });
+    io.emit('songs:changed', {
+      version: songsLibraryVersion,
+      action: (changeMeta && changeMeta.action) || 'bulk',
+      songId: (changeMeta && changeMeta.songId) ? Number(changeMeta.songId) : null,
+      songIds: (changeMeta && Array.isArray(changeMeta.songIds)) ? changeMeta.songIds.map(Number) : null
+    });
   }
 }
 
@@ -1553,87 +1676,96 @@ app.get('/api/songs/search', (req, res) =>
   }
 });
 
+function buildSongDetailResponse(songId)
+{
+  const indexed = songSearchIndex.get(songId);
+  if (indexed)
+  {
+    const formattedSlides = (indexed.slides || []).map(s => ({
+      slideIndex: s.slideIndex,
+      songId: indexed.id,
+      songid: indexed.id,
+      rawSlide: s.cleanSlide,
+      lines: s.lines
+    }));
+
+    return {
+      id: indexed.id,
+      name: indexed.name,
+      title2: indexed.title2 || '',
+      cat: indexed.cat || 'General',
+      font: indexed.font || '',
+      font2: '',
+      key: indexed.key || '',
+      notes: indexed.notes || '',
+      tags: indexed.tags || '',
+      lyrics: indexed.convertedLyrics || indexed.lyrics,
+      rawLyrics: indexed.rawLyrics || indexed.lyrics,
+      lyrics2: '',
+      firstLine: indexed.firstLine || '',
+      slides: formattedSlides,
+      slideCount: indexed.slideCount || formattedSlides.length,
+      isConverted: Boolean(indexed.isConverted),
+      revision: computeSongRevision(indexed)
+    };
+  }
+
+  if (!stmtGetSongFullById)
+  {
+    stmtGetSongFullById = smDb.prepare('SELECT id, name, title2, cat, font, font2, key, notes, tags, lyrics, lyrics2 FROM sm WHERE id = ?');
+  }
+  const song = stmtGetSongFullById.get(songId);
+  if (!song) return null;
+
+  const needsConversion = isBamini(song.font);
+  const convertedLyrics = needsConversion ? baminiToUnicode(song.lyrics) : song.lyrics;
+
+  const rawSlides = (convertedLyrics || '').split('<slide>');
+  const slides = [];
+  rawSlides.forEach((s) =>
+  {
+    const clean = s.trim();
+    if (!clean) return;
+    const lines = clean.split(/<BR>|\r?\n/i).map(l => l.replace(/<[^>]*>/g, '').trim());
+    while (lines.length > 0 && !lines[0]) lines.shift();
+    while (lines.length > 0 && !lines[lines.length - 1]) lines.pop();
+    if (lines.length > 0)
+    {
+      slides.push({
+        slideIndex: slides.length + 1,
+        songId: song.id,
+        songid: song.id,
+        rawSlide: s,
+        lines: lines
+      });
+    }
+  });
+
+  return {
+    ...song,
+    lyrics: convertedLyrics,
+    rawLyrics: song.lyrics,
+    firstLine: extractFirstLine(song.lyrics, song.font),
+    slides,
+    slideCount: slides.length,
+    isConverted: Boolean(needsConversion),
+    revision: computeSongRevision(song)
+  };
+}
+
 let stmtGetSongFullById = null;
 app.get('/api/songs/:id', (req, res) =>
 {
   try
   {
     const songId = Number(req.params.id);
-    const indexed = songSearchIndex.get(songId);
-    if (indexed)
-    {
-      const formattedSlides = (indexed.slides || []).map(s => ({
-        slideIndex: s.slideIndex,
-        songId: indexed.id,
-        songid: indexed.id,
-        rawSlide: s.cleanSlide,
-        lines: s.lines
-      }));
-
-      return res.json({
-        id: indexed.id,
-        name: indexed.name,
-        title2: indexed.title2 || '',
-        cat: indexed.cat || 'General',
-        font: indexed.font || '',
-        font2: '',
-        key: indexed.key || '',
-        notes: indexed.notes || '',
-        tags: indexed.tags || '',
-        lyrics: indexed.convertedLyrics || indexed.lyrics,
-        rawLyrics: indexed.rawLyrics || indexed.lyrics,
-        lyrics2: '',
-        firstLine: indexed.firstLine || '',
-        slides: formattedSlides,
-        slideCount: indexed.slideCount || formattedSlides.length,
-        isConverted: Boolean(indexed.isConverted)
-      });
-    }
-
-    if (!stmtGetSongFullById)
-    {
-      stmtGetSongFullById = smDb.prepare('SELECT id, name, title2, cat, font, font2, key, notes, tags, lyrics, lyrics2 FROM sm WHERE id = ?');
-    }
-    const song = stmtGetSongFullById.get(songId);
-
-    if (!song)
+    const detail = buildSongDetailResponse(songId);
+    if (!detail)
     {
       return res.status(404).json({ error: 'Song not found' });
     }
-
-    const needsConversion = isBamini(song.font);
-    const convertedLyrics = needsConversion ? baminiToUnicode(song.lyrics) : song.lyrics;
-
-    const rawSlides = (convertedLyrics || '').split('<slide>');
-    const slides = [];
-    rawSlides.forEach((s) =>
-    {
-      const clean = s.trim();
-      if (!clean) return; // Skip trailing or blank slide delimiters
-      const lines = clean.split(/<BR>|\r?\n/i).map(l => l.replace(/<[^>]*>/g, '').trim());
-      while (lines.length > 0 && !lines[0]) lines.shift();
-      while (lines.length > 0 && !lines[lines.length - 1]) lines.pop();
-      if (lines.length > 0)
-      {
-        slides.push({
-          slideIndex: slides.length + 1,
-          songId: song.id,
-          songid: song.id,
-          rawSlide: s,
-          lines: lines
-        });
-      }
-    });
-
-    res.json({
-      ...song,
-      lyrics: convertedLyrics,
-      rawLyrics: song.lyrics,
-      firstLine: extractFirstLine(song.lyrics, song.font),
-      slides,
-      slideCount: slides.length,
-      isConverted: Boolean(needsConversion)
-    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(detail);
   }
   catch (err)
   {
@@ -1694,9 +1826,9 @@ app.post('/api/songs', (req, res) =>
     if (indexed)
     {
       songSearchIndex.set(indexed.id, indexed);
-      refreshSongsListCache();
+      refreshSongsListCache({ action: 'create', songId: indexed.id });
     }
-    res.status(201).json(created);
+    res.status(201).json({ ...created, revision: computeSongRevision(created) });
   }
   catch (err)
   {
@@ -1712,7 +1844,22 @@ app.put('/api/songs/:id', (req, res) =>
     const existing = smDb.prepare('SELECT * FROM sm WHERE id = ?').get(songId);
     if (!existing)
     {
-      return res.status(404).json({ error: 'Song not found' });
+      return res.status(404).json({ error: 'Song not found', deleted: true });
+    }
+
+    // Optimistic concurrency check when client provides baseRevision
+    if (req.body && req.body.baseRevision)
+    {
+      const currentRevision = computeSongRevision(existing);
+      if (String(req.body.baseRevision) !== currentRevision)
+      {
+        const latestSong = buildSongDetailResponse(songId);
+        return res.status(409).json({
+          error: 'Song was modified by another presenter',
+          conflict: true,
+          latestSong
+        });
+      }
     }
 
     // Only update fields explicitly provided in req.body. Hidden / unedited fields remain completely untouched.
@@ -1775,10 +1922,10 @@ app.put('/api/songs/:id', (req, res) =>
     if (indexed)
     {
       songSearchIndex.set(indexed.id, indexed);
-      refreshSongsListCache();
+      refreshSongsListCache({ action: 'update', songId: indexed.id });
     }
     clearCleanerCache();
-    res.json(updated);
+    res.json({ ...updated, revision: computeSongRevision(updated) });
   }
   catch (err)
   {
@@ -1795,7 +1942,7 @@ app.delete('/api/songs/:id', (req, res) =>
     stmt.run(songId);
     songsCleaner.checkpointAndVacuum(smDb);
     songSearchIndex.delete(songId);
-    refreshSongsListCache();
+    refreshSongsListCache({ action: 'delete', songId });
     res.json({ success: true, deletedId: songId });
   }
   catch (err)
@@ -2054,7 +2201,7 @@ app.post('/api/songs-cleaner/convert-single-bamini', (req, res) =>
         songSearchIndex.set(indexed.id, indexed);
       }
     }
-    refreshSongsListCache();
+    refreshSongsListCache({ action: 'update', songId });
     clearCleanerCache();
 
     res.json(result);
@@ -2082,7 +2229,7 @@ app.post("/api/songs-cleaner/convert-mixed-bamini-song/:id", (req, res) =>
       const indexed = indexSongRecord(updated);
       if (indexed) songSearchIndex.set(indexed.id, indexed);
     }
-    refreshSongsListCache();
+    refreshSongsListCache({ action: 'update', songId });
     clearCleanerCache();
 
     res.json(result);
@@ -2114,7 +2261,7 @@ app.post("/api/songs-cleaner/mass-convert-mixed-bamini", (req, res) =>
           if (indexed) songSearchIndex.set(indexed.id, indexed);
         }
       }
-      refreshSongsListCache();
+      refreshSongsListCache({ action: 'bulk', songIds: result.convertedIds });
     }
     clearCleanerCache();
 
@@ -2144,7 +2291,7 @@ app.post('/api/songs-cleaner/delete', (req, res) =>
     {
       songSearchIndex.delete(Number(id));
     }
-    refreshSongsListCache();
+    refreshSongsListCache({ action: 'delete', songIds: ids });
     clearCleanerCache();
 
     res.json(result);
@@ -2189,7 +2336,7 @@ app.post('/api/songs-cleaner/update-song', (req, res) =>
     {
       const indexed = indexSongRecord(updated);
       if (indexed) songSearchIndex.set(indexed.id, indexed);
-      refreshSongsListCache();
+      refreshSongsListCache({ action: 'update', songId });
     }
     clearCleanerCache();
 
@@ -2696,6 +2843,33 @@ app.get('/api/recents', (req, res) =>
     const todayRow = recentsDb.prepare("SELECT date('now', 'localtime') as today").get();
     const todayDate = todayRow ? todayRow.today : new Date().toISOString().slice(0, 10);
 
+    // Fast incremental sync for missed projections after an offline blackout
+    if (req.query.after_id !== undefined)
+    {
+      const afterId = Number(req.query.after_id) || 0;
+      const rows = recentsDb.prepare(`
+        SELECT id, item_type, song_id, slide_index, bible_version, book_num, chapter_num, verse_num, created_at,
+               date(created_at, 'localtime') as date_str,
+               time(created_at, 'localtime') as time_str
+        FROM recents
+        WHERE id > ?
+        ORDER BY id DESC
+        LIMIT 200
+      `).all(afterId);
+      const items = rows.map(r =>
+      {
+        const enriched = enrichRecentItem(r);
+        enriched.date_str = r.date_str || todayDate;
+        return enriched;
+      });
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        items,
+        todayDate,
+        latestId: items.length > 0 ? items[0].id : afterId
+      });
+    }
+
     let selectedDates = [];
 
     if (!req.query.before_date)
@@ -2859,6 +3033,10 @@ app.post('/api/settings', (req, res) =>
     }
     // Invalidate cached version metadata so updated bible fonts reflect
     cachedVersionMetadata = null;
+    if (io)
+    {
+      io.emit('settings:changed', { config: currentConfig });
+    }
     res.json({ success: true, config: currentConfig });
   }
   catch (err)

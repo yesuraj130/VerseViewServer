@@ -8,6 +8,15 @@ if (typeof window !== 'undefined') {
   window.currentSocketLatency = null;
 }
 let latencyPingTimer = null;
+let latencyPingTimeoutTimer = null;
+let socketPingTimedOut = false;
+
+function isServerConnected()
+{
+  const browserOnline = (typeof navigator === 'undefined') ? true : (navigator.onLine !== false);
+  return Boolean(browserOnline && socket && socket.connected && !socketPingTimedOut);
+}
+window.isServerConnected = isServerConnected;
 
 function getConnectedStatusText()
 {
@@ -48,7 +57,7 @@ function applyLatencyClassToDot(dotElement, latency, isOnline)
 
 function updateStatusDotAndTooltip()
 {
-  const isOnline = socket && socket.connected && (!serverStatusDot || !serverStatusDot.classList.contains('disconnected'));
+  const isOnline = isServerConnected() && (!serverStatusDot || !serverStatusDot.classList.contains('disconnected'));
   if (serverStatusDot)
   {
     serverStatusDot.title = isOnline ? getConnectedStatusText() : 'Disconnected from server';
@@ -60,15 +69,56 @@ function updateStatusDotAndTooltip()
   }
 }
 
+function markPresenterOfflineUI(tooltipText = '● Offline — Waiting for network...')
+{
+  stopLatencyPings();
+  currentSocketLatency = null;
+  if (typeof window !== 'undefined') window.currentSocketLatency = null;
+  if (serverStatusDot)
+  {
+    serverStatusDot.classList.add('disconnected');
+    serverStatusDot.title = 'Disconnected from server';
+    applyLatencyClassToDot(serverStatusDot, null, false);
+  }
+  showStatusTooltip(tooltipText, false);
+}
+
 function measureSocketLatency(callback)
 {
   if (!socket || !socket.connected) return;
+  if (latencyPingTimeoutTimer) clearTimeout(latencyPingTimeoutTimer);
+
   const startTime = Date.now();
+  let ackReceived = false;
+
+  latencyPingTimeoutTimer = setTimeout(() =>
+  {
+    if (!ackReceived && socket && socket.connected)
+    {
+      socketPingTimedOut = true;
+      markPresenterOfflineUI('● Connection stalled — Reconnecting...');
+      try
+      {
+        socket.disconnect();
+        socket.connect();
+      }
+      catch (e) {}
+    }
+  }, 5500);
+
   socket.emit('client:ping', startTime, () =>
   {
+    ackReceived = true;
+    if (latencyPingTimeoutTimer)
+    {
+      clearTimeout(latencyPingTimeoutTimer);
+      latencyPingTimeoutTimer = null;
+    }
+    socketPingTimedOut = false;
     const latency = Math.max(0, Date.now() - startTime);
     currentSocketLatency = latency;
     if (typeof window !== 'undefined') window.currentSocketLatency = latency;
+    if (serverStatusDot) serverStatusDot.classList.remove('disconnected');
     updateStatusDotAndTooltip();
     if (typeof callback === 'function') callback(latency);
   });
@@ -80,7 +130,7 @@ function startLatencyPings()
   measureSocketLatency();
   latencyPingTimer = setInterval(() =>
   {
-    if (socket && socket.connected)
+    if (socket && socket.connected && (typeof navigator === 'undefined' || navigator.onLine !== false))
     {
       measureSocketLatency();
     }
@@ -93,6 +143,11 @@ function stopLatencyPings()
   {
     clearInterval(latencyPingTimer);
     latencyPingTimer = null;
+  }
+  if (latencyPingTimeoutTimer)
+  {
+    clearTimeout(latencyPingTimeoutTimer);
+    latencyPingTimeoutTimer = null;
   }
 }
 
@@ -170,22 +225,56 @@ async function syncPresenterState()
   }
 }
 
-// Instant wake-up reconnection handler
+// Debounced instant wake-up reconnection handler
+let wakeupDebounceTimer = null;
+
+function recoverUninitializedCatalogs()
+{
+  if (typeof window.ensureSongsInitialized === 'function')
+  {
+    window.ensureSongsInitialized();
+  }
+  if (typeof window.ensureBibleInitialized === 'function')
+  {
+    window.ensureBibleInitialized();
+  }
+  if (typeof window.ensureRecentsInitialized === 'function')
+  {
+    window.ensureRecentsInitialized();
+  }
+  if (typeof window.refreshAppSettings === 'function')
+  {
+    window.refreshAppSettings();
+  }
+}
+
 function handlePresenterWakeup()
 {
-  if (!socket) return;
-
-  if (!socket.connected)
+  if (typeof navigator !== 'undefined' && navigator.onLine === false)
   {
-    socket.connect();
-  }
-  else
-  {
-    // If socket claims it is connected, emit get:state to verify link & pull fresh slide
-    socket.emit('get:state');
+    markPresenterOfflineUI('● Offline — Waiting for network...');
+    return;
   }
 
-  syncPresenterState();
+  if (wakeupDebounceTimer) clearTimeout(wakeupDebounceTimer);
+  wakeupDebounceTimer = setTimeout(() =>
+  {
+    wakeupDebounceTimer = null;
+    if (!socket) return;
+
+    if (!socket.connected)
+    {
+      socket.connect();
+    }
+    else
+    {
+      // Verify link, pull fresh slide and sync metadata
+      socket.emit('get:state');
+    }
+
+    syncPresenterState();
+    recoverUninitializedCatalogs();
+  }, 250);
 }
 
 // 1. Detect when tab/phone screen wakes up or becomes visible
@@ -209,10 +298,16 @@ window.addEventListener('focus', () =>
   handlePresenterWakeup();
 });
 
-// 4. Device network restored (WiFi reconnected after sleep)
+// 4. Device network restored / lost (instant offline feedback)
 window.addEventListener('online', () =>
 {
   handlePresenterWakeup();
+});
+
+window.addEventListener('offline', () =>
+{
+  markPresenterOfflineUI('● Offline — Waiting for network...');
+  showPresenterToast('You are offline', 'offline');
 });
 
 // 5. Timer drift detection (detects OS sleep / freeze even without a visibility event)
@@ -232,6 +327,7 @@ if (socket)
 {
   socket.on('connect', () =>
   {
+    socketPingTimedOut = false;
     if (serverStatusDot)
     {
       serverStatusDot.classList.remove('disconnected');
@@ -245,19 +341,16 @@ if (socket)
       screen: `${window.innerWidth}x${window.innerHeight}`
     });
     socket.emit('get:state');
+    recoverUninitializedCatalogs();
+    if (typeof window.resyncActiveSongEditPresence === 'function')
+    {
+      window.resyncActiveSongEditPresence();
+    }
   });
 
   socket.on('disconnect', () =>
   {
-    stopLatencyPings();
-    currentSocketLatency = null;
-    if (serverStatusDot)
-    {
-      serverStatusDot.classList.add('disconnected');
-      serverStatusDot.title = 'Disconnected from server';
-      applyLatencyClassToDot(serverStatusDot, null, false);
-    }
-    showStatusTooltip('● Reconnecting to Server...', false);
+    markPresenterOfflineUI('● Reconnecting to Server...');
   });
 
   socket.on('server:pong', (sentTime) =>
@@ -274,17 +367,33 @@ if (socket)
     window.liveState = state;
     updateLiveMonitor(state);
     highlightActiveInDecks(state);
-    
+
     // If the live song changed or switched between song and scripture/clear, refresh the virtual list
     const currentSongId = (state && state.status === 'live' && state.type === 'song') ? Number(state.songId) : null;
     if (typeof updateVirtualSongList === 'function' && prevSongId !== currentSongId)
     {
       updateVirtualSongList(true);
     }
+  });
 
-    if (typeof handleLiveStateForRecents === 'function')
+  socket.on('sync:meta', (meta) =>
+  {
+    if (!meta) return;
+    if (typeof window.handleSongsSyncMeta === 'function')
     {
-      handleLiveStateForRecents(state);
+      window.handleSongsSyncMeta(meta.songsVersion);
+    }
+    if (typeof window.handleRecentsSyncMeta === 'function')
+    {
+      window.handleRecentsSyncMeta(meta.latestRecentId);
+    }
+  });
+
+  socket.on('recents:added', (data) =>
+  {
+    if (typeof window.handleRecentAdded === 'function')
+    {
+      window.handleRecentAdded(data);
     }
   });
 
@@ -299,11 +408,47 @@ if (socket)
     showBoundaryToast(msg);
   });
 
-  socket.on('songs:changed', () =>
+  socket.on('songs:changed', (change) =>
   {
-    if (typeof reloadSongsCache === 'function')
+    if (typeof window.handleSongsChanged === 'function')
+    {
+      window.handleSongsChanged(change);
+    }
+    else if (typeof reloadSongsCache === 'function')
     {
       reloadSongsCache();
+    }
+    if (typeof window.handleSongChangedInEditor === 'function')
+    {
+      window.handleSongChangedInEditor(change);
+    }
+    if (typeof window.handleSongsChangedForRecents === 'function')
+    {
+      window.handleSongsChangedForRecents(change);
+    }
+  });
+
+  socket.on('song:editors', (data) =>
+  {
+    if (typeof window.handleSongEditorsUpdate === 'function')
+    {
+      window.handleSongEditorsUpdate(data);
+    }
+  });
+
+  socket.on('settings:changed', (data) =>
+  {
+    if (data && data.config && typeof window.applyAppSettings === 'function')
+    {
+      window.applyAppSettings(data.config);
+    }
+    if (typeof window.rerenderCurrentSongDeck === 'function')
+    {
+      window.rerenderCurrentSongDeck();
+    }
+    if (typeof window.rerenderCurrentBibleDeck === 'function')
+    {
+      window.rerenderCurrentBibleDeck();
     }
   });
 }
@@ -311,7 +456,7 @@ if (socket)
 let boundaryToastEl = null;
 let boundaryToastTimer = null;
 
-function showBoundaryToast(message)
+function showPresenterToast(message, type = 'info', duration = 2200)
 {
   if (!boundaryToastEl)
   {
@@ -322,7 +467,7 @@ function showBoundaryToast(message)
       top: 54px;
       left: 50%;
       transform: translateX(-50%) translateY(-8px);
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.96);
       color: #f8fafc;
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 20px;
@@ -330,13 +475,36 @@ function showBoundaryToast(message)
       font-size: 13px;
       font-weight: 600;
       letter-spacing: 0.2px;
-      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.4);
+      box-shadow: 0 10px 25px -5px rgba(0,0,0,0.45);
       z-index: 99999;
       pointer-events: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
       opacity: 0;
+      max-width: 90vw;
+      text-align: center;
     `;
     document.body.appendChild(boundaryToastEl);
+  }
+
+  if (type === 'offline')
+  {
+    boundaryToastEl.style.background = 'rgba(127, 29, 29, 0.96)';
+    boundaryToastEl.style.borderColor = 'rgba(248, 113, 113, 0.55)';
+  }
+  else if (type === 'success')
+  {
+    boundaryToastEl.style.background = 'rgba(6, 78, 59, 0.96)';
+    boundaryToastEl.style.borderColor = 'rgba(52, 211, 153, 0.5)';
+  }
+  else if (type === 'warn')
+  {
+    boundaryToastEl.style.background = 'rgba(120, 53, 15, 0.96)';
+    boundaryToastEl.style.borderColor = 'rgba(251, 191, 36, 0.5)';
+  }
+  else
+  {
+    boundaryToastEl.style.background = 'rgba(15, 23, 42, 0.94)';
+    boundaryToastEl.style.borderColor = 'rgba(255, 255, 255, 0.2)';
   }
 
   boundaryToastEl.textContent = message;
@@ -351,9 +519,22 @@ function showBoundaryToast(message)
       boundaryToastEl.style.opacity = '0';
       boundaryToastEl.style.transform = 'translateX(-50%) translateY(-8px)';
     }
-  }, 1600);
+  }, duration);
 }
+
+function showBoundaryToast(message)
+{
+  showPresenterToast(message, 'info', 1600);
+}
+
+function showOfflineToast(message = 'You are offline — action ignored')
+{
+  showPresenterToast(message, 'offline', 2200);
+}
+
+window.showPresenterToast = showPresenterToast;
 window.showBoundaryToast = showBoundaryToast;
+window.showOfflineToast = showOfflineToast;
 
 function handleStatsUpdate(stats)
 {

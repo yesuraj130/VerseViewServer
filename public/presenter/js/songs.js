@@ -4,6 +4,9 @@
 // ===========================================================================
 
 let songsCache = null;
+let lastKnownSongsVersion = null;
+let isSongsInitializing = false;
+let isSongEventsBound = false;
 let selectedSongId = 0;
 let selectedSongSlide = 0;
 const songSlidesTextCache = new Map(); // Cached from /api/songs/${songId}
@@ -96,8 +99,26 @@ function prepareSongsIndex(songs)
   }
 }
 
+function parseSongsVersionFromResponse(res)
+{
+  try
+  {
+    const etag = res && res.headers && res.headers.get('etag');
+    if (etag)
+    {
+      const m = etag.match(/songs-(\d+)/);
+      if (m) return Number(m[1]);
+    }
+  }
+  catch (e) {}
+  return null;
+}
+
 async function initSongs()
 {
+  if (isSongsInitializing) return;
+  isSongsInitializing = true;
+
   // Assign Songs DOM elements
   songSearchInput = document.getElementById('song-search-input');
   buttonClearSongSearch = document.getElementById('btn-clear-song-search');
@@ -114,10 +135,14 @@ async function initSongs()
   // Read Song configuration from LocalStorage
   loadSongLocalStorage();
 
-  // Attach search, virtual list, and editor event listeners
-  initSongSearchEvents();
-  initSongEditorEvents();
-  initVirtualSongListEvents();
+  // Attach search, virtual list, and editor event listeners once
+  if (!isSongEventsBound)
+  {
+    isSongEventsBound = true;
+    initSongSearchEvents();
+    initSongEditorEvents();
+    initVirtualSongListEvents();
+  }
 
   try
   {
@@ -125,16 +150,26 @@ async function initSongs()
     const targetSongId = selectedSongId;
 
     // Concurrently fetch songs catalog and pre-fetch initial song slides in parallel
-    const [songsFetchResultJson, targetSongData] = await Promise.all([
-      fetch('/api/songs').then(r => (r.ok ? r.json() : [])).catch(() => []),
-      targetSongId ? fetch(`/api/songs/${targetSongId}`).then(r => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null)
+    const [songsResult, targetSongData] = await Promise.all([
+      fetch('/api/songs').then(async (r) =>
+      {
+        if (!r.ok) return { list: null, version: null };
+        return { list: await r.json(), version: parseSongsVersionFromResponse(r) };
+      }).catch(() => ({ list: null, version: null })),
+      targetSongId ? fetch(`/api/songs/${targetSongId}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null)
     ]);
+
+    const songsFetchResultJson = songsResult.list;
+    if (songsResult.version) lastKnownSongsVersion = songsResult.version;
 
     if (songsFetchResultJson && songsFetchResultJson.length > 0)
     {
       prepareSongsIndex(songsFetchResultJson);
       songsCache = songsFetchResultJson;
-      if (selectedSongId === 0) selectedSongId = songsFetchResultJson[0].id;
+      if (selectedSongId === 0 || !songsCache.some(s => Number(s.id) === Number(selectedSongId)))
+      {
+        selectedSongId = songsFetchResultJson[0].id;
+      }
     }
 
     if (targetSongData && targetSongData.id)
@@ -142,7 +177,7 @@ async function initSongs()
       songSlidesTextCache.set(Number(targetSongData.id), targetSongData);
     }
 
-    if (localFetchId === currentSongSlidesFetchId)
+    if (localFetchId === currentSongSlidesFetchId && songsCache)
     {
       loadSongsList();
 
@@ -158,17 +193,35 @@ async function initSongs()
   {
     console.error('Error initializing Songs system:', err);
   }
+  finally
+  {
+    isSongsInitializing = false;
+  }
+}
+
+function clearSelectedSongDeck(message = 'Select a song from the library on the left.')
+{
+  selectedSongId = 0;
+  try { localStorage.removeItem('selectedSongId'); } catch (e) {}
+  if (slideDeckSongs)
+  {
+    slideDeckSongs.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 48px;">${escapeHtml(message)}</div>`;
+  }
+  if (activeSongTitle) activeSongTitle.textContent = 'Select a Song';
+  if (buttonDeckEditSong) buttonDeckEditSong.style.display = 'none';
 }
 
 async function reloadSongsCache()
 {
   try
   {
-    const songsFetchUrl = '/api/songs';
-    const songsFetchResult = await fetch(songsFetchUrl);
+    const songsFetchResult = await fetch('/api/songs');
+    if (!songsFetchResult.ok) return false;
+    const parsedVersion = parseSongsVersionFromResponse(songsFetchResult);
+    if (parsedVersion) lastKnownSongsVersion = parsedVersion;
     const songsFetchResultJson = await songsFetchResult.json();
 
-    if (songsFetchResultJson && songsFetchResultJson.length > 0)
+    if (Array.isArray(songsFetchResultJson))
     {
       prepareSongsIndex(songsFetchResultJson);
       songsCache = songsFetchResultJson;
@@ -176,13 +229,153 @@ async function reloadSongsCache()
       {
         loadSongsList(currentSearchQuery, false);
       }
+      return true;
     }
   }
   catch (err)
   {
     console.error('Error reloading songs cache:', err);
   }
+  return false;
 }
+
+async function handleSongsChanged(change)
+{
+  const action = (change && change.action) || 'bulk';
+  const changedId = (change && change.songId) ? Number(change.songId) : null;
+  const changedIds = (change && Array.isArray(change.songIds)) ? change.songIds.map(Number) : null;
+
+  if (change && change.version)
+  {
+    lastKnownSongsVersion = Number(change.version);
+  }
+
+  // Invalidate local slide cache for affected song(s)
+  if (changedId)
+  {
+    songSlidesTextCache.delete(changedId);
+  }
+  else if (changedIds && changedIds.length > 0)
+  {
+    changedIds.forEach(id => songSlidesTextCache.delete(id));
+  }
+  else
+  {
+    songSlidesTextCache.clear();
+  }
+
+  await reloadSongsCache();
+
+  // Keep lyrics content search results fresh if currently in content search mode
+  if (isContentSearchMode && currentSearchQuery)
+  {
+    executeContentSearch(true);
+  }
+
+  // Refresh or clear currently open slide deck if the selected song was affected
+  const curId = Number(selectedSongId) || 0;
+  if (!curId) return;
+
+  const isSelectedAffected = (changedId && changedId === curId) ||
+    (changedIds && changedIds.includes(curId)) ||
+    (!changedId && !changedIds);
+
+  if (!isSelectedAffected) return;
+
+  const stillExists = songsCache ? songsCache.some(s => Number(s.id) === curId) : true;
+  if (action === 'delete' || !stillExists)
+  {
+    clearSelectedSongDeck('This song was deleted. Select another song from the library.');
+    if (typeof window.showPresenterToast === 'function')
+    {
+      window.showPresenterToast('Selected song was deleted', 'warn', 2400);
+    }
+    return;
+  }
+
+  const prevScrollTop = slideDeckSongs ? slideDeckSongs.scrollTop : 0;
+  const reloaded = await fetchAndLoadSongSlides(curId, true);
+  if (reloaded && slideDeckSongs)
+  {
+    slideDeckSongs.scrollTop = prevScrollTop;
+  }
+}
+
+async function handleSongsSyncMeta(serverVersion)
+{
+  if (!songsCache)
+  {
+    await initSongs();
+    return;
+  }
+
+  const srvVer = Number(serverVersion) || 0;
+  if (!srvVer) return;
+
+  if (!lastKnownSongsVersion)
+  {
+    lastKnownSongsVersion = srvVer;
+    return;
+  }
+
+  if (srvVer !== Number(lastKnownSongsVersion))
+  {
+    lastKnownSongsVersion = srvVer;
+    songSlidesTextCache.clear();
+    await reloadSongsCache();
+
+    if (isContentSearchMode && currentSearchQuery)
+    {
+      executeContentSearch(true);
+    }
+
+    const curId = Number(selectedSongId) || 0;
+    if (curId)
+    {
+      const stillExists = songsCache ? songsCache.some(s => Number(s.id) === curId) : true;
+      if (!stillExists)
+      {
+        clearSelectedSongDeck('This song was deleted while offline. Select another song.');
+      }
+      else
+      {
+        const prevScrollTop = slideDeckSongs ? slideDeckSongs.scrollTop : 0;
+        const reloaded = await fetchAndLoadSongSlides(curId, true);
+        if (reloaded && slideDeckSongs)
+        {
+          slideDeckSongs.scrollTop = prevScrollTop;
+        }
+      }
+    }
+  }
+}
+
+function ensureSongsInitialized()
+{
+  if (!songsCache && !isSongsInitializing)
+  {
+    initSongs();
+  }
+}
+
+function rerenderCurrentSongDeck()
+{
+  const curId = Number(selectedSongId) || 0;
+  if (!curId) return;
+  const cachedSong = songSlidesTextCache.get(curId);
+  if (cachedSong)
+  {
+    const prevScrollTop = slideDeckSongs ? slideDeckSongs.scrollTop : 0;
+    renderSongSlides(cachedSong);
+    if (slideDeckSongs) slideDeckSongs.scrollTop = prevScrollTop;
+  }
+  updateVirtualSongList(true);
+}
+
+window.handleSongsChanged = handleSongsChanged;
+window.handleSongsSyncMeta = handleSongsSyncMeta;
+window.ensureSongsInitialized = ensureSongsInitialized;
+window.rerenderCurrentSongDeck = rerenderCurrentSongDeck;
 
 //#region Virtualized Songs List Engine
 function loadSongsList(songSearchQuery, resetScroll = false)
@@ -490,25 +683,37 @@ async function loadSongSlides()
   }
   else
   {
-    if (slideDeckSongs) slideDeckSongs.innerHTML = '';
-    return await fetchAndLoadSongSlides(selectedSongId);
+    return await fetchAndLoadSongSlides(selectedSongId, false);
   }
 }
 
-async function fetchAndLoadSongSlides(targetSongId)
+async function fetchAndLoadSongSlides(targetSongId, silentRefresh = false)
 {
   const localSongId = Number(targetSongId);
+  if (!localSongId) return false;
   const localFetchId = ++currentSongSlidesFetchId;
 
   try
   {
-    const songFetchResult = await fetch(`/api/songs/${localSongId}`);
+    const songFetchResult = await fetch(`/api/songs/${localSongId}`, { cache: 'no-store' });
 
     if (localFetchId !== currentSongSlidesFetchId) return false;
 
     if (!songFetchResult.ok)
     {
-      if (slideDeckSongs) slideDeckSongs.innerHTML = 'Error loading song slides';
+      if (songFetchResult.status === 404)
+      {
+        songSlidesTextCache.delete(localSongId);
+        if (Number(selectedSongId) === localSongId)
+        {
+          clearSelectedSongDeck('This song is no longer available.');
+        }
+        return false;
+      }
+      if (!silentRefresh && slideDeckSongs)
+      {
+        slideDeckSongs.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 36px;">Error loading song slides.</div>';
+      }
       console.error(`Failed to fetch song ${localSongId}:`, songFetchResult.statusText);
       return false;
     }
@@ -528,13 +733,22 @@ async function fetchAndLoadSongSlides(targetSongId)
     }
     else
     {
-      if (slideDeckSongs) slideDeckSongs.innerHTML = 'No slides available.';
+      if (slideDeckSongs) slideDeckSongs.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 36px;">No slides available.</div>';
       return false;
     }
   }
   catch (err)
   {
     console.error('Error fetching song slides:', err);
+    if (!silentRefresh && slideDeckSongs && localFetchId === currentSongSlidesFetchId)
+    {
+      slideDeckSongs.innerHTML = `
+        <div style="grid-column: 1/-1; text-align: center; color: var(--color-font-muted); padding: 40px 16px;">
+          <div style="margin-bottom: 10px;">Offline — could not load slides for this song.</div>
+          <button type="button" class="btn-secondary" onclick="loadSongSlides()" style="padding: 6px 14px; font-size: 12px;">Retry</button>
+        </div>
+      `;
+    }
     return false;
   }
 }
@@ -655,6 +869,15 @@ function renderSongSlides(song)
 
 function presentSlide(slide, slideIndexOverride)
 {
+  if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+  {
+    if (typeof window.showOfflineToast === 'function')
+    {
+      window.showOfflineToast('Offline — slide not sent to display');
+    }
+    return;
+  }
+
   const targetSongId = slide ? (slide.songId || slide.songid || slide.id || selectedSongId) : selectedSongId;
   const targetSlideIndex = slideIndexOverride !== undefined ? slideIndexOverride : (slide ? slide.slideIndex : 1);
   const payload = {
@@ -663,17 +886,13 @@ function presentSlide(slide, slideIndexOverride)
     slideIndex: targetSlideIndex
   };
 
-  if (socket)
+  if (socket && socket.connected)
   {
     socket.emit('action:present', payload);
   }
-  else
+  else if (typeof window.showOfflineToast === 'function')
   {
-    fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    window.showOfflineToast('Offline — slide not sent to display');
   }
 }
 //#endregion
@@ -739,7 +958,7 @@ function scrollToDataItemInList(container, attributeName, attributeValue)
 //#endregion
 
 //#region Server-Side Song Content Search Engine
-async function executeContentSearch()
+async function executeContentSearch(preserveSelection = false)
 {
   const query = (songSearchInput ? songSearchInput.value : '').trim();
   if (!query)
@@ -768,7 +987,7 @@ async function executeContentSearch()
   if (!songSearchStatusSpinner) songSearchStatusSpinner = document.getElementById('song-search-status-spinner');
   if (!songSearchStatusText) songSearchStatusText = document.getElementById('song-search-status-text');
 
-  if (songSearchStatusBar)
+  if (!preserveSelection && songSearchStatusBar)
   {
     songSearchStatusBar.style.display = 'flex';
     if (songSearchStatusSpinner)
@@ -782,12 +1001,15 @@ async function executeContentSearch()
   }
 
   isContentSearchMode = true;
-  currentFilteredSongs = [];
-  if (songListContainer)
+  if (!preserveSelection)
   {
-    songListContainer.scrollTop = 0;
+    currentFilteredSongs = [];
+    if (songListContainer)
+    {
+      songListContainer.scrollTop = 0;
+    }
+    updateVirtualSongList(true);
   }
-  updateVirtualSongList(true);
 
   try
   {
@@ -814,10 +1036,10 @@ async function executeContentSearch()
       songSearchStatusText.textContent = `${count} ${count === 1 ? 'song' : 'songs'} matched lyrics for "${query}"`;
     }
 
-    updateVirtualSongList(false);
+    updateVirtualSongList(true);
 
-    // Auto-select first result if available
-    if (currentFilteredSongs.length > 0)
+    // Auto-select first result if available (only on user-initiated search)
+    if (!preserveSelection && currentFilteredSongs.length > 0)
     {
       const first = currentFilteredSongs[0];
       selectSong(first.id, false);
@@ -955,3 +1177,8 @@ function escapeHtml(str)
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 }
+
+window.selectSong = selectSong;
+window.selectSongSlide = selectSongSlide;
+window.loadSongSlides = loadSongSlides;
+window.scrollToIndexInList = scrollToIndexInList;

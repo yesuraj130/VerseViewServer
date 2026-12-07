@@ -6,11 +6,73 @@ let recentsDays = [];
 let recentsHasMore = false;
 let recentsNextBeforeDate = null;
 let recentsIsLoading = false;
+let recentsHasLoadedOnce = false;
+let recentsLastKnownId = 0;
+let recentsNeedsSongRefresh = false;
 let recentsTodayDateStr = new Date().toISOString().slice(0, 10);
 const recentsCollapsedDates = new Set();
 
-let lastClientRecordedKey = null;
-let lastClientRecordedTime = 0;
+function syncLastKnownRecentIdFromDays()
+{
+  let maxId = recentsLastKnownId;
+  for (const day of recentsDays)
+  {
+    if (!day || !Array.isArray(day.items)) continue;
+    for (const item of day.items)
+    {
+      const id = Number(item && item.id) || 0;
+      if (id > maxId) maxId = id;
+    }
+  }
+  recentsLastKnownId = maxId;
+}
+
+function upsertRecentItem(item, todayDate)
+{
+  if (!item || !item.id) return false;
+
+  if (todayDate && todayDate !== recentsTodayDateStr)
+  {
+    recentsTodayDateStr = todayDate;
+    recentsDays.forEach((d) =>
+    {
+      d.isToday = (d.date === recentsTodayDateStr);
+    });
+  }
+
+  const itemId = Number(item.id);
+  // Prevent duplicates across live recents:added and after_id catch-up
+  for (const day of recentsDays)
+  {
+    if (day.items && day.items.some(existing => Number(existing.id) === itemId))
+    {
+      if (itemId > recentsLastKnownId) recentsLastKnownId = itemId;
+      return false;
+    }
+  }
+
+  const targetDate = item.date_str || recentsTodayDateStr;
+  let dayGroup = recentsDays.find(d => d.date === targetDate);
+  if (!dayGroup)
+  {
+    dayGroup = {
+      date: targetDate,
+      isToday: (targetDate === recentsTodayDateStr),
+      items: []
+    };
+    recentsDays.unshift(dayGroup);
+    recentsDays.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    if (dayGroup.isToday)
+    {
+      recentsCollapsedDates.delete(targetDate);
+    }
+  }
+
+  dayGroup.items.unshift(item);
+  dayGroup.items.sort((a, b) => Number(b.id) - Number(a.id));
+  if (itemId > recentsLastKnownId) recentsLastKnownId = itemId;
+  return true;
+}
 
 function formatRecentDateHeader(dateStr, isToday)
 {
@@ -87,7 +149,7 @@ function formatRecentTime(timeStr, createdAt)
   return '';
 }
 
-async function fetchRecents(beforeDate = null)
+async function fetchRecents(beforeDate = null, preserveCollapseState = false)
 {
   if (recentsIsLoading) return;
   recentsIsLoading = true;
@@ -102,7 +164,7 @@ async function fetchRecents(beforeDate = null)
   try
   {
     const url = `/api/recents${beforeDate ? `?before_date=${encodeURIComponent(beforeDate)}` : ''}`;
-    const res = await fetch(url);
+    const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 
@@ -113,16 +175,31 @@ async function fetchRecents(beforeDate = null)
 
     if (!beforeDate)
     {
+      const prevCollapsed = preserveCollapseState ? new Set(recentsCollapsedDates) : null;
       recentsDays = data.days || [];
-      // Today is expanded, previous days collapsed by default
-      recentsCollapsedDates.clear();
-      recentsDays.forEach((d) =>
+      recentsHasLoadedOnce = true;
+      recentsNeedsSongRefresh = false;
+
+      if (!preserveCollapseState)
       {
-        if (!d.isToday)
+        // Today is expanded, previous days collapsed by default
+        recentsCollapsedDates.clear();
+        recentsDays.forEach((d) =>
         {
-          recentsCollapsedDates.add(d.date);
-        }
-      });
+          if (!d.isToday)
+          {
+            recentsCollapsedDates.add(d.date);
+          }
+        });
+      }
+      else if (prevCollapsed)
+      {
+        recentsCollapsedDates.clear();
+        recentsDays.forEach((d) =>
+        {
+          if (prevCollapsed.has(d.date)) recentsCollapsedDates.add(d.date);
+        });
+      }
     }
     else
     {
@@ -142,6 +219,7 @@ async function fetchRecents(beforeDate = null)
       });
     }
 
+    syncLastKnownRecentIdFromDays();
     recentsHasMore = Boolean(data.hasMore);
     recentsNextBeforeDate = data.nextBeforeDate || null;
 
@@ -162,8 +240,56 @@ async function fetchRecents(beforeDate = null)
   }
 }
 
+async function fetchMissedRecentsAfter(afterId)
+{
+  if (recentsIsLoading) return;
+  recentsIsLoading = true;
+  try
+  {
+    const res = await fetch(`/api/recents?after_id=${encodeURIComponent(afterId)}`, { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const missed = Array.isArray(data.items) ? data.items : [];
+    if (data.todayDate && data.todayDate !== recentsTodayDateStr)
+    {
+      recentsTodayDateStr = data.todayDate;
+      recentsDays.forEach((d) => { d.isToday = (d.date === recentsTodayDateStr); });
+    }
+    let changed = false;
+    for (let i = missed.length - 1; i >= 0; i--)
+    {
+      if (upsertRecentItem(missed[i], data.todayDate)) changed = true;
+    }
+    if (data.latestId && Number(data.latestId) > recentsLastKnownId)
+    {
+      recentsLastKnownId = Number(data.latestId);
+    }
+    if (changed)
+    {
+      renderRecentsTimeline();
+    }
+  }
+  catch (err)
+  {
+    console.error('Failed to sync missed recents:', err);
+  }
+  finally
+  {
+    recentsIsLoading = false;
+  }
+}
+
 function projectRecentSong(item)
 {
+  if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+  {
+    if (typeof window.showOfflineToast === 'function')
+    {
+      window.showOfflineToast('Offline — slide not sent to display');
+    }
+    return;
+  }
+
   const songId = Number(item.song_id);
   const slideIndex = Math.max(1, Number(item.slide_index) || 1);
 
@@ -177,21 +303,28 @@ function projectRecentSong(item)
   {
     socket.emit('action:present', payload);
   }
-  else
+  else if (typeof window.showOfflineToast === 'function')
   {
-    fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    window.showOfflineToast('Offline — slide not sent to display');
+    return;
   }
 
   // Synchronize song selection in songs browser if loaded
-  if (typeof selectSongById === 'function')
+  if (typeof window.selectSong === 'function')
   {
     try
     {
-      selectSongById(songId, slideIndex);
+      window.selectSong(songId, true);
+      if (typeof window.loadSongSlides === 'function')
+      {
+        window.loadSongSlides().then((loaded) =>
+        {
+          if (loaded && typeof window.selectSongSlide === 'function')
+          {
+            window.selectSongSlide(slideIndex);
+          }
+        });
+      }
     }
     catch (e) {}
   }
@@ -199,6 +332,15 @@ function projectRecentSong(item)
 
 function projectRecentBible(item)
 {
+  if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+  {
+    if (typeof window.showOfflineToast === 'function')
+    {
+      window.showOfflineToast('Offline — verse not sent to display');
+    }
+    return;
+  }
+
   const versionId = item.bible_version || 'tamil';
   const bookNum = Number(item.book_num) || 1;
   const chNum = Number(item.chapter_num) || 1;
@@ -219,24 +361,28 @@ function projectRecentBible(item)
   {
     socket.emit('action:present', payload);
   }
-  else
+  else if (typeof window.showOfflineToast === 'function')
   {
-    fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    window.showOfflineToast('Offline — verse not sent to display');
+    return;
   }
 
-  // Synchronize bible selection in scripture browser if available
-  if (typeof selectBibleBook === 'function')
+  // Synchronize bible version and selection in scripture browser if available
+  try
   {
-    try
+    const curVer = (typeof selectedBibleVersionId !== 'undefined' && selectedBibleVersionId)
+      ? selectedBibleVersionId
+      : (window.selectedBibleVersionId || 'tamil');
+    if (versionId && curVer && String(versionId).toLowerCase() !== String(curVer).toLowerCase() && typeof window.loadBibleBooks === 'function')
+    {
+      window.loadBibleBooks(versionId, bookNum, chNum, verseNum);
+    }
+    else if (typeof selectBibleBook === 'function')
     {
       selectBibleBook(bookNum, chNum, verseNum);
     }
-    catch (e) {}
   }
+  catch (e) {}
 }
 
 function isRecentItemLive(item, state)
@@ -501,91 +647,66 @@ function toggleAllDates()
   renderRecentsTimeline();
 }
 
-// Intercept live projection feed to immediately update Today's section
-function handleLiveStateForRecents(state)
+// Receive authoritative newly-inserted recent item from server (zero ghost duplicates)
+function handleRecentAdded(data)
 {
-  if (!state || state.status !== 'live' || !state.type) return;
-  if (state.type !== 'song' && state.type !== 'bible') return;
-
-  // Deduplication check: ignore duplicate within 1 minute
-  let key = '';
-  if (state.type === 'song')
+  if (!data || !data.item) return;
+  if (upsertRecentItem(data.item, data.todayDate))
   {
-    key = `song_${state.songId}_${state.slideIndex || 1}`;
+    renderRecentsTimeline();
   }
-  else if (state.type === 'bible' && state.verseInfo)
-  {
-    const v = state.verseInfo;
-    key = `bible_${v.version || ''}_${v.bookNum}_${v.chNum}_${v.verseNum}`;
-  }
+}
 
-  const now = Date.now();
-  if (key && key === lastClientRecordedKey && (now - lastClientRecordedTime < 60000))
+function handleRecentsSyncMeta(serverLatestRecentId)
+{
+  const srvLatest = Number(serverLatestRecentId) || 0;
+  if (!recentsHasLoadedOnce)
   {
-    // Duplicate projection within 1 minute, skip adding duplicate card
+    fetchRecents();
     return;
   }
-
-  lastClientRecordedKey = key;
-  lastClientRecordedTime = now;
-
-  // Build the local recent item representation
-  const nowObj = new Date();
-  const timeStr = nowObj.toTimeString().slice(0, 5);
-
-  let newItem = null;
-  if (state.type === 'song')
+  if (srvLatest > recentsLastKnownId)
   {
-    newItem = {
-      id: now, // Unique temporary id
-      item_type: 'song',
-      song_id: state.songId,
-      slide_index: Number(state.slideIndex) || 1,
-      total_slides: Number(state.totalSlides) || 1,
-      title: state.title || 'Song #' + state.songId,
-      title2: '',
-      snippet: Array.isArray(state.lines) ? state.lines.join('\n') : (state.snippet || ''),
-      created_at: nowObj.toISOString(),
-      time_str: timeStr
-    };
+    fetchMissedRecentsAfter(recentsLastKnownId);
   }
-  else if (state.type === 'bible')
-  {
-    const v = state.verseInfo || {};
-    const cleanTitle = (state.title || state.reference || 'Scripture').replace(/\s*\([^)]*\)\s*$/, '').trim();
-    newItem = {
-      id: now,
-      item_type: 'bible',
-      bible_version: v.version || 'tamil',
-      book_num: v.bookNum || 1,
-      chapter_num: v.chNum || 1,
-      verse_num: v.verseNum || 1,
-      book_name: cleanTitle.split(' ')[0] || 'Scripture',
-      title: cleanTitle,
-      reference: cleanTitle,
-      snippet: (Array.isArray(state.lines) && state.lines[0]) ? state.lines[0] : (state.snippet || ''),
-      created_at: nowObj.toISOString(),
-      time_str: timeStr
-    };
-  }
+}
 
-  if (newItem)
+function ensureRecentsInitialized()
+{
+  if (!recentsHasLoadedOnce && !recentsIsLoading)
   {
-    let todayGroup = recentsDays.find(d => d.isToday || d.date === recentsTodayDateStr);
-    if (!todayGroup)
+    fetchRecents();
+  }
+}
+
+function handleSongsChangedForRecents(change)
+{
+  if (!recentsHasLoadedOnce || recentsDays.length === 0) return;
+  const changedId = (change && change.songId) ? Number(change.songId) : null;
+  const changedIds = (change && Array.isArray(change.songIds)) ? change.songIds.map(Number) : null;
+
+  const hasAffectedItem = recentsDays.some((day) =>
+    Array.isArray(day.items) && day.items.some((it) =>
     {
-      todayGroup = {
-        date: recentsTodayDateStr,
-        isToday: true,
-        items: []
-      };
-      recentsDays.unshift(todayGroup);
-      recentsCollapsedDates.delete(recentsTodayDateStr);
-    }
+      if (it.item_type !== 'song') return false;
+      const sid = Number(it.song_id);
+      if (changedId) return sid === changedId;
+      if (changedIds) return changedIds.includes(sid);
+      return true;
+    })
+  );
 
-    // Prepend to Today's list
-    todayGroup.items.unshift(newItem);
-    renderRecentsTimeline();
+  if (!hasAffectedItem) return;
+
+  const recentsWorkspace = document.getElementById('workspace-recents');
+  const isRecentsVisible = recentsWorkspace && recentsWorkspace.classList.contains('active');
+  if (isRecentsVisible)
+  {
+    fetchRecents(null, true);
+  }
+  else
+  {
+    recentsNeedsSongRefresh = true;
   }
 }
 
@@ -620,14 +741,30 @@ function initRecents()
 
 function onRecentsTabOpened()
 {
-  if (recentsDays.length === 0 && !recentsIsLoading)
+  if (!recentsHasLoadedOnce && !recentsIsLoading)
   {
     fetchRecents();
+    return;
+  }
+  if (recentsNeedsSongRefresh && !recentsIsLoading)
+  {
+    fetchRecents(null, true);
+    return;
+  }
+  // Check local midnight rollover while tab was open
+  const now = new Date();
+  const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (recentsTodayDateStr && localToday !== recentsTodayDateStr && !recentsIsLoading)
+  {
+    fetchRecents(null, true);
   }
 }
 
 window.initRecents = initRecents;
 window.fetchRecents = fetchRecents;
-window.handleLiveStateForRecents = handleLiveStateForRecents;
+window.handleRecentAdded = handleRecentAdded;
+window.handleRecentsSyncMeta = handleRecentsSyncMeta;
+window.ensureRecentsInitialized = ensureRecentsInitialized;
+window.handleSongsChangedForRecents = handleSongsChangedForRecents;
 window.highlightActiveInRecents = highlightActiveInRecents;
 window.onRecentsTabOpened = onRecentsTabOpened;

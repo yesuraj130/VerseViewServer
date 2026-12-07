@@ -2,7 +2,7 @@
 // Verse View Server — Progressive Web App (PWA) Service Worker
 // ===========================================================================
 
-const CACHE_NAME = 'verseview-v14';
+const CACHE_NAME = 'verseview-v15';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -16,11 +16,14 @@ const STATIC_ASSETS = [
   '/display/display.css',
   '/js/config.js',
   '/js/pwa.js',
+  '/js/slide-table.js',
+  '/js/status-tooltip.js',
   '/presenter/js/tamilPhonetic.js',
   '/presenter/js/state.js',
   '/presenter/js/songs.js',
   '/presenter/js/editSong.js',
   '/presenter/js/bible.js',
+  '/presenter/js/recents.js',
   '/presenter/js/controls.js',
   '/presenter/js/socket.js',
   '/presenter/js/main.js',

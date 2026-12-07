@@ -32,7 +32,7 @@
     });
   </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/config.js?v=6"></script>
+  <script src="/js/config.js?v=7"></script>
   <script src="/js/pwa.js?v=6"></script>
 </head>
 <body class="presenter-body">
@@ -307,6 +307,19 @@
       </div>
       <form class="dialog-body song-editor-dialog-body" autocomplete="off" onsubmit="event.preventDefault();">
         <input type="hidden" id="edit-song-id-hidden-input">
+        <div id="edit-song-presence-banner" style="display: none; padding: 8px 12px; margin-bottom: 10px; border-radius: 6px; background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(251, 191, 36, 0.45); color: #fde68a; font-size: 12px; line-height: 1.4;"></div>
+        <div id="edit-song-conflict-panel" style="display: none; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.5); color: #fecaca; font-size: 12px; line-height: 1.45;">
+          <div id="edit-song-conflict-message" style="font-weight: 600; margin-bottom: 8px;"></div>
+          <div id="edit-song-conflict-preview-wrap" style="display: none; margin-bottom: 8px;">
+            <div style="font-size: 11px; opacity: 0.85; margin-bottom: 4px;">Latest version saved on server (copy any lines you want to keep):</div>
+            <textarea id="edit-song-conflict-preview" readonly class="editsong-textbox" style="width: 100%; min-height: 96px; max-height: 150px; font-size: 12px; line-height: 1.4; opacity: 0.92; resize: vertical;"></textarea>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn-secondary" id="btn-conflict-reload-latest" style="padding: 5px 10px; font-size: 12px;">Reload Latest</button>
+            <button type="button" class="btn-danger" id="btn-conflict-force-overwrite" style="padding: 5px 10px; font-size: 12px;">Overwrite with Mine</button>
+            <button type="button" class="btn-primary" id="btn-conflict-save-as-new" style="display: none; padding: 5px 10px; font-size: 12px;">Save as New Song</button>
+          </div>
+        </div>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
           <div class="form-group">
             <label class="form-label" for="edit-song-title-textbox">Song Title</label>
@@ -361,12 +374,12 @@
   <script src="/js/slide-table.js?v=1"></script>
   <script src="/presenter/js/state.js?v=10"></script>
   <script type="module" src="/presenter/js/tamilPhonetic.js?v=9"></script>
-  <script src="/presenter/js/songs.js?v=10"></script>
-  <script src="/presenter/js/editSong.js?v=9"></script>
-  <script src="/presenter/js/bible.js?v=9"></script>
-  <script src="/presenter/js/recents.js?v=9"></script>
-  <script src="/presenter/js/controls.js?v=9"></script>
-  <script src="/presenter/js/socket.js?v=11"></script>
+  <script src="/presenter/js/songs.js?v=11"></script>
+  <script src="/presenter/js/editSong.js?v=10"></script>
+  <script src="/presenter/js/bible.js?v=10"></script>
+  <script src="/presenter/js/recents.js?v=10"></script>
+  <script src="/presenter/js/controls.js?v=10"></script>
+  <script src="/presenter/js/socket.js?v=12"></script>
   <script src="/presenter/js/main.js?v=9"></script>
 </body>
 </html>

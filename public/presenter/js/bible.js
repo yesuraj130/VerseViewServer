@@ -17,6 +17,7 @@ let slideDeckBible = null;
 
 let currentBibleChapterTextFetchId = 0;
 let bibleVersionChangeHandlerAttached = false;
+let isBibleInitializing = false;
 
 // ---------------------------------------------------------------------------
 // LocalStorage Helpers (Reading & Writing with Safe Fallbacks)
@@ -96,6 +97,9 @@ async function ensureBibleStructure(versionId)
 
 async function initBible()
 {
+  if (isBibleInitializing) return;
+  isBibleInitializing = true;
+
   bibleVersionSelectionDropdown = document.getElementById('bibleVersionSelectionDropdown');
   bibleRecentStrip = document.getElementById('bible-recent-strip');
   bibleBooksList = document.getElementById('bible-books-list');
@@ -189,6 +193,30 @@ async function initBible()
   catch (err)
   {
     console.error('Error initializing Bible system:', err);
+  }
+  finally
+  {
+    isBibleInitializing = false;
+  }
+}
+
+function ensureBibleInitialized()
+{
+  if ((!bibleVersionsCache || bibleVersionsCache.length === 0) && !isBibleInitializing)
+  {
+    initBible();
+  }
+}
+
+function rerenderCurrentBibleDeck()
+{
+  const cacheKey = `${selectedBibleVersionId}:${selectedBookNumber}:${selectedChapterNumber}`;
+  const cached = bibleChapterTextCache.get(cacheKey);
+  if (cached && cached.verses && cached.verses.length > 0)
+  {
+    const prevScrollTop = slideDeckBible ? slideDeckBible.scrollTop : 0;
+    renderBibleVersesSlides(cached.verses);
+    if (slideDeckBible) slideDeckBible.scrollTop = prevScrollTop;
   }
 }
 
@@ -613,7 +641,6 @@ async function loadBibleVersesSlide()
   }
   else
   {
-    if (slideDeckBible) slideDeckBible.innerHTML = '';
     return await fetchAndloadVerseSlides(selectedBibleVersionId, selectedBookNumber, selectedChapterNumber);
   }
 }
@@ -664,6 +691,15 @@ async function fetchAndloadVerseSlides(targetVersionId, targetBookNumber, target
   catch (err)
   {
     console.error('Error fetching Bible text:', err);
+    if (slideDeckBible && localFetchId === currentBibleChapterTextFetchId)
+    {
+      slideDeckBible.innerHTML = `
+        <div style="grid-column: 1/-1; padding: 36px 16px; text-align: center; color: var(--color-font-muted);">
+          <div style="margin-bottom: 10px;">Offline — could not load chapter verses.</div>
+          <button type="button" class="btn-secondary" onclick="loadBibleVersesSlide()" style="padding: 6px 14px; font-size: 12px;">Retry</button>
+        </div>
+      `;
+    }
     return false;
   }
 }
@@ -1014,6 +1050,15 @@ function renderBibleVersesSlides(bibleChapterVersesText)
 
 function presentBibleVerse(bibleVerse)
 {
+  if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+  {
+    if (typeof window.showOfflineToast === 'function')
+    {
+      window.showOfflineToast('Offline — verse not sent to display');
+    }
+    return;
+  }
+
   selectVerseSlide(bibleVerse.verseNum);
   const versionId = bibleVerse.versionId || selectedBibleVersionId;
   const bookNum = Number(bibleVerse.bookNum || selectedBookNumber || 1);
@@ -1037,17 +1082,13 @@ function presentBibleVerse(bibleVerse)
     }
   };
 
-  if (typeof socket !== 'undefined' && socket)
+  if (typeof socket !== 'undefined' && socket && socket.connected)
   {
     socket.emit('action:present', payload);
   }
-  else
+  else if (typeof window.showOfflineToast === 'function')
   {
-    fetch('/api/state', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
+    window.showOfflineToast('Offline — verse not sent to display');
   }
 }
 
@@ -1092,6 +1133,9 @@ function setSelectedIndexInList(container, activeIndex)
 
 // Expose globally for controls and socket synchronization
 window.initBible = initBible;
+window.ensureBibleInitialized = ensureBibleInitialized;
+window.rerenderCurrentBibleDeck = rerenderCurrentBibleDeck;
+window.loadBibleVersesSlide = loadBibleVersesSlide;
 window.loadBibleBooks = loadBibleBooks;
 window.selectBibleBook = selectBibleBook;
 window.selectBibleChapter = selectBibleChapter;
