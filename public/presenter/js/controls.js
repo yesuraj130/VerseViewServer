@@ -543,8 +543,12 @@ function initBibleColumnResizers()
   const MIN_BOOKS_PX = 96;
   const MIN_CHAPTERS_PX = 64;
   const MIN_VERSES_PX = 56;
+  // 20 rows @ ~21px (half default internal vertical margin) + headers + paddings + gaps + scrollbars
+  const STACK_ENTER_HEIGHT = 585;
+  const STACK_EXIT_HEIGHT = 565;
 
   let currentRatios = DEFAULT_RATIOS.slice();
+  let isStackedNumbers = false;
 
   function applyRatios(ratios)
   {
@@ -563,6 +567,7 @@ function initBibleColumnResizers()
     colsContainer.style.setProperty('--bible-col-books', `${currentRatios[0].toFixed(3)}fr`);
     colsContainer.style.setProperty('--bible-col-chapters', `${currentRatios[1].toFixed(3)}fr`);
     colsContainer.style.setProperty('--bible-col-verses', `${currentRatios[2].toFixed(3)}fr`);
+    colsContainer.style.setProperty('--bible-col-numbers', `${(currentRatios[1] + currentRatios[2]).toFixed(3)}fr`);
   }
 
   function resetRatios()
@@ -571,7 +576,29 @@ function initBibleColumnResizers()
     colsContainer.style.removeProperty('--bible-col-books');
     colsContainer.style.removeProperty('--bible-col-chapters');
     colsContainer.style.removeProperty('--bible-col-verses');
+    colsContainer.style.removeProperty('--bible-col-numbers');
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
+
+  function updateStackedNumbersMode()
+  {
+    const h = colsContainer.clientHeight;
+    if (h <= 0) return;
+
+    if (window.innerWidth <= 768)
+    {
+      isStackedNumbers = false;
+    }
+    else if (!isStackedNumbers && h >= STACK_ENTER_HEIGHT)
+    {
+      isStackedNumbers = true;
+    }
+    else if (isStackedNumbers && h < STACK_EXIT_HEIGHT)
+    {
+      isStackedNumbers = false;
+    }
+
+    colsContainer.classList.toggle('bible-stacked-numbers', isStackedNumbers);
   }
 
   try
@@ -584,15 +611,25 @@ function initBibleColumnResizers()
   }
   catch (e) {}
 
+  if (typeof ResizeObserver !== 'undefined')
+  {
+    const stackRo = new ResizeObserver(() => updateStackedNumbersMode());
+    stackRo.observe(colsContainer);
+  }
+  window.addEventListener('resize', updateStackedNumbersMode);
+  updateStackedNumbersMode();
+
   colResizers.forEach((resizer) =>
   {
     const pair = resizer.getAttribute('data-resizer-pair');
     let isDragging = false;
     let hasMoved = false;
+    let dragStacked = false;
     let startX = 0;
     let startBooks = 0;
     let startChapters = 0;
     let startVerses = 0;
+    let startChapterShare = 0.5;
     let totalWidth = 0;
 
     resizer.addEventListener('pointerdown', (e) =>
@@ -601,11 +638,21 @@ function initBibleColumnResizers()
 
       isDragging = true;
       hasMoved = false;
+      dragStacked = colsContainer.classList.contains('bible-stacked-numbers');
       startX = e.clientX;
       startBooks = colBooks.getBoundingClientRect().width;
       startChapters = colChapters.getBoundingClientRect().width;
       startVerses = colVerses.getBoundingClientRect().width;
-      totalWidth = startBooks + startChapters + startVerses;
+      if (dragStacked)
+      {
+        totalWidth = startBooks + startChapters;
+        const cvSum = currentRatios[1] + currentRatios[2];
+        startChapterShare = cvSum > 0 ? (currentRatios[1] / cvSum) : 0.5;
+      }
+      else
+      {
+        totalWidth = startBooks + startChapters + startVerses;
+      }
 
       resizer.setPointerCapture(e.pointerId);
       resizer.classList.add('dragging');
@@ -619,6 +666,19 @@ function initBibleColumnResizers()
 
       const deltaX = e.clientX - startX;
       if (Math.abs(deltaX) > 1) hasMoved = true;
+
+      if (dragStacked && pair === 'books-chapters')
+      {
+        const maxBooks = Math.max(MIN_BOOKS_PX, totalWidth - MIN_CHAPTERS_PX);
+        const newBooks = Math.min(Math.max(MIN_BOOKS_PX, startBooks + deltaX), maxBooks);
+        const newNumbers = Math.max(1, totalWidth - newBooks);
+        applyRatios([
+          newBooks,
+          newNumbers * startChapterShare,
+          newNumbers * (1 - startChapterShare)
+        ]);
+        return;
+      }
 
       let newBooks = startBooks;
       let newChapters = startChapters;

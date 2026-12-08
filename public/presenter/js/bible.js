@@ -955,7 +955,7 @@ function renderBibleBooksList(booksNames)
     let bookRow = i + 1;
     if (totalBooks === 66)
     {
-      if (i < 20)
+      if (i < 18)
       {
         bookCol = 1;
         bookRow = i + 1;
@@ -963,7 +963,7 @@ function renderBibleBooksList(booksNames)
       else if (i < 39)
       {
         bookCol = 2;
-        bookRow = (i - 20) + 1;
+        bookRow = (i - 18) + 1;
       }
       else
       {
