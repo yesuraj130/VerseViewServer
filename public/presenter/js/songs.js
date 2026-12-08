@@ -852,6 +852,16 @@ function renderSongSlides(song)
       </div>
     `;
 
+    card._vvEmphasisSource = {
+      type: 'song',
+      songId: Number(song.id),
+      slideIndex: Number(slide.slideIndex),
+      title: `${song.name || 'Song'} • Slide ${slide.slideIndex}`,
+      lines: Array.isArray(slide.lines) ? slide.lines.slice() : [],
+      rawSlide: rawSlide,
+      font: rawFont || ''
+    };
+
     card.addEventListener('click', () =>
     {
       selectSongSlide(slide.slideIndex);

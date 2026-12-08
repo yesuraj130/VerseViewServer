@@ -95,24 +95,59 @@ function renderDisplayState(state)
   }
   else
   {
-    lines.forEach((line) =>
+    const useEmphasis = (typeof window.TextEmphasis !== 'undefined') && window.TextEmphasis.hasEmphasis(state.emphasis);
+    if (useEmphasis)
     {
-      const lineEl = document.createElement('div');
-      lineEl.className = 'display-line';
-      const trimmed = line ? line.trim() : '';
-      if (trimmed)
+      const emphasized = window.TextEmphasis.buildEmphasizedOutput(lines, state.emphasis);
+      const htmlLines = emphasized.htmlLines;
+      if (htmlLines.length === 0)
       {
-        lineEl.textContent = line;
+        const emptyLine = document.createElement('div');
+        emptyLine.className = 'display-line';
+        emptyLine.innerHTML = '&nbsp;';
+        linesContainer.appendChild(emptyLine);
       }
       else
       {
-        lineEl.innerHTML = '&nbsp;';
-        lineEl.classList.add('display-line-gap');
+        htmlLines.forEach((lineHtml) =>
+        {
+          const lineEl = document.createElement('div');
+          lineEl.className = 'display-line';
+          if (lineHtml)
+          {
+            lineEl.innerHTML = lineHtml;
+          }
+          else
+          {
+            lineEl.innerHTML = '&nbsp;';
+            lineEl.classList.add('display-line-gap');
+          }
+          linesContainer.appendChild(lineEl);
+        });
       }
-      linesContainer.appendChild(lineEl);
-    });
-    // Adjust font scaling based on line count and max characters
-    adjustTypography(lines);
+      adjustTypography(emphasized.plainLines.length > 0 ? emphasized.plainLines : lines);
+    }
+    else
+    {
+      lines.forEach((line) =>
+      {
+        const lineEl = document.createElement('div');
+        lineEl.className = 'display-line';
+        const trimmed = line ? line.trim() : '';
+        if (trimmed)
+        {
+          lineEl.textContent = line;
+        }
+        else
+        {
+          lineEl.innerHTML = '&nbsp;';
+          lineEl.classList.add('display-line-gap');
+        }
+        linesContainer.appendChild(lineEl);
+      });
+      // Adjust font scaling based on line count and max characters
+      adjustTypography(lines);
+    }
   }
 
   // Render Footer Reference

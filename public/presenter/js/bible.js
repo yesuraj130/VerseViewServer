@@ -524,6 +524,19 @@ function renderBibleTabSearchResults(results, query, meta = {})
       </div>
     `;
 
+    verseSlide._vvEmphasisSource = {
+      type: 'bible',
+      title: refText,
+      verseInfo: {
+        version: verse.versionId || selectedBibleVersionId,
+        versionId: verse.versionId || selectedBibleVersionId,
+        bookNum: Number(verse.bookNum),
+        chNum: Number(verse.chNum),
+        verseNum: Number(verse.verseNum)
+      },
+      lines: verse.word ? [verse.word] : []
+    };
+
     verseSlide.addEventListener('click', () =>
     {
       presentBibleVerse({
@@ -1030,6 +1043,23 @@ function renderBibleVersesSlides(bibleChapterVersesText)
       <span class="slide-card-badge" style="display: ${isThisVerseLive ? 'inline-block' : 'none'};">LIVE</span>
       <div class="slide-card-content" style="font-family: ${bibleFontFamily};"><span class="verse-number">${verseText.verseNum}</span>${escapeHtml(verseText.word)}</div>
     `;
+
+    const bookNameForCard = (typeof selectedBibleVersionBooks !== 'undefined' && selectedBibleVersionBooks && selectedBibleVersionBooks[(Number(selectedBookNumber) || 1) - 1])
+      ? selectedBibleVersionBooks[(Number(selectedBookNumber) || 1) - 1].name
+      : `Book ${selectedBookNumber || 1}`;
+
+    verseSlide._vvEmphasisSource = {
+      type: 'bible',
+      title: `${bookNameForCard} ${selectedChapterNumber}:${verseText.verseNum}`,
+      verseInfo: {
+        version: selectedBibleVersionId,
+        versionId: selectedBibleVersionId,
+        bookNum: Number(selectedBookNumber) || 1,
+        chNum: Number(selectedChapterNumber) || 1,
+        verseNum: Number(verseText.verseNum) || 1
+      },
+      lines: verseText.word ? [verseText.word] : []
+    };
 
     verseSlide.addEventListener('click', () =>
     {

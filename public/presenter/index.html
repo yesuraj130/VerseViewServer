@@ -13,8 +13,8 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
-  <link rel="stylesheet" href="/css/base.css?v=8">
-  <link rel="stylesheet" href="/presenter/css/presenter.css?v=10">
+  <link rel="stylesheet" href="/css/base.css?v=9">
+  <link rel="stylesheet" href="/presenter/css/presenter.css?v=11">
   <style>
     @keyframes vv-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .search-spinning-icon { animation: vv-spin 0.75s linear infinite !important; transform-origin: 50% 50%; }
@@ -387,17 +387,95 @@
     </div>
   </div>
 
+  <!-- Emphasis Context Menu (Desktop Right-Click / Mobile Long-Press) -->
+  <div id="emphasis-context-menu" class="em-context-menu" style="display: none;" role="menu" aria-label="Slide Focus Actions"></div>
+
+  <!-- Interactive Highlight & Partial Focus Dialog -->
+  <div class="dialog-backdrop-cover" id="emphasis-focus-dialog" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="em-dialog-title">
+    <div class="dialog-content em-dialog-content">
+      <div class="dialog-header">
+        <div class="em-dialog-header-left">
+          <h3 id="em-dialog-title">Highlight &amp; Partial Focus</h3>
+          <span id="em-dialog-live-tag" class="em-dialog-status-badge is-live">LIVE</span>
+        </div>
+        <button type="button" id="em-btn-close-dialog" class="btn-icon-tiny" style="font-size: 20px; color: #fff;" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="em-dialog-body">
+        <!-- Multi-User Live Change Notice -->
+        <div id="em-remote-change-banner" class="em-remote-banner" style="display: none;">
+          <span id="em-remote-change-text">Live screen switched to another slide.</span>
+          <button type="button" class="btn-secondary" id="em-btn-switch-to-live" style="padding: 3px 9px; font-size: 11.5px; flex-shrink: 0;">Switch to Live</button>
+        </div>
+
+        <!-- Mode Tabs: Highlight & Partial (Both work simultaneously) -->
+        <div class="em-mode-bar" role="tablist">
+          <button type="button" class="em-mode-tab active" id="em-mode-tab-highlight" role="tab">
+            <span>Highlight</span>
+            <span class="em-mode-badge" id="em-hl-count-badge" style="display: none;"></span>
+          </button>
+          <button type="button" class="em-mode-tab" id="em-mode-tab-partial" role="tab">
+            <span>Partial (… text …)</span>
+            <span class="em-mode-badge" id="em-partial-status-badge" style="display: none;"></span>
+          </button>
+        </div>
+
+        <!-- Highlight Mode Tools -->
+        <div class="em-tools-row" id="em-tools-highlight">
+          <div class="em-swatches-group">
+            <span class="em-swatch-label">Color:</span>
+            <button type="button" class="em-color-swatch em-swatch-blue active" data-color="blue" title="Royal Blue (White Text)" aria-label="Royal Blue"></button>
+            <button type="button" class="em-color-swatch em-swatch-crimson" data-color="crimson" title="Crimson (White Text)" aria-label="Crimson"></button>
+            <button type="button" class="em-color-swatch em-swatch-emerald" data-color="emerald" title="Emerald (White Text)" aria-label="Emerald"></button>
+            <button type="button" class="em-color-swatch em-swatch-violet" data-color="violet" title="Violet (White Text)" aria-label="Violet"></button>
+            <button type="button" class="em-color-swatch em-swatch-amber" data-color="amber" title="Burnt Amber (White Text)" aria-label="Burnt Amber"></button>
+          </div>
+          <div class="em-tools-actions">
+            <button type="button" class="em-mini-btn" id="em-btn-clear-hl">Clear Highlights</button>
+          </div>
+        </div>
+
+        <!-- Partial Mode Tools -->
+        <div class="em-tools-row" id="em-tools-partial" style="display: none;">
+          <div class="em-partial-hint" id="em-partial-hint">Tap start word, then end word to show ... selected text ...</div>
+          <div class="em-tools-actions">
+            <button type="button" class="em-mini-btn" id="em-btn-use-hl-partial" title="Set partial range from highlighted words">Use Highlighted</button>
+            <button type="button" class="em-mini-btn" id="em-btn-reset-full">Full Text</button>
+          </div>
+        </div>
+
+        <!-- Interactive Word Picker Canvas -->
+        <div id="em-word-canvas" class="em-word-canvas"></div>
+
+        <!-- Compact Projector / OBS Output Preview -->
+        <div class="em-live-preview-box">
+          <div class="em-live-preview-label">Screen / OBS Preview</div>
+          <div id="em-live-preview-text" class="em-live-preview-text"></div>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn-secondary" id="em-btn-clear-all" style="margin-right: auto;">Clear All</button>
+        <span id="em-footer-sync-note" class="em-footer-sync-note"><span class="em-sync-dot"></span>Live Synced</span>
+        <button type="button" class="btn-secondary" id="em-btn-done">Done</button>
+        <button type="button" class="btn-primary" id="em-btn-present-focus" style="display: none;">Present with Focus</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modular Presenter JavaScript -->
   <script src="/js/status-tooltip.js?v=1"></script>
   <script src="/js/slide-table.js?v=1"></script>
+  <script src="/js/text-emphasis.js?v=1"></script>
   <script src="/presenter/js/state.js?v=10"></script>
   <script type="module" src="/presenter/js/tamilPhonetic.js?v=9"></script>
-  <script src="/presenter/js/songs.js?v=11"></script>
+  <script src="/presenter/js/songs.js?v=12"></script>
   <script src="/presenter/js/editSong.js?v=11"></script>
-  <script src="/presenter/js/bible.js?v=10"></script>
-  <script src="/presenter/js/recents.js?v=10"></script>
+  <script src="/presenter/js/bible.js?v=11"></script>
+  <script src="/presenter/js/recents.js?v=11"></script>
   <script src="/presenter/js/controls.js?v=10"></script>
-  <script src="/presenter/js/socket.js?v=12"></script>
-  <script src="/presenter/js/main.js?v=9"></script>
+  <script src="/presenter/js/emphasis.js?v=1"></script>
+  <script src="/presenter/js/socket.js?v=13"></script>
+  <script src="/presenter/js/main.js?v=10"></script>
 </body>
 </html>

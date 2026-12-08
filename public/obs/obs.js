@@ -321,6 +321,8 @@ function stateChanged(eventdata)
       contentEl.style.fontFamily = 'var(--font-obs)';
     }
 
+    const useEmphasis = (typeof window.TextEmphasis !== 'undefined') && window.TextEmphasis.hasEmphasis(state.emphasis);
+
     // 3. Render according to Mode and Type
     if (mode === 1 || mode === 3) {
       // ---------------------------------------------------------------------
@@ -340,12 +342,22 @@ function stateChanged(eventdata)
 
         const linesWrapper = document.createElement('div');
         linesWrapper.className = 'obs-lines';
-        lines.forEach(lineText => {
-          const lineEl = document.createElement('div');
-          lineEl.className = 'obs-line';
-          lineEl.textContent = lineText;
-          linesWrapper.appendChild(lineEl);
-        });
+        if (useEmphasis) {
+          const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
+          htmlLines.forEach(lineHtml => {
+            const lineEl = document.createElement('div');
+            lineEl.className = 'obs-line';
+            lineEl.innerHTML = lineHtml || '&nbsp;';
+            linesWrapper.appendChild(lineEl);
+          });
+        } else {
+          lines.forEach(lineText => {
+            const lineEl = document.createElement('div');
+            lineEl.className = 'obs-line';
+            lineEl.textContent = lineText;
+            linesWrapper.appendChild(lineEl);
+          });
+        }
         contentEl.appendChild(linesWrapper);
       } else {
         // Song or other slide: Check for table or plain lines
@@ -365,6 +377,19 @@ function stateChanged(eventdata)
           empty.className = 'obs-line';
           empty.innerHTML = '&nbsp;';
           linesWrapper.appendChild(empty);
+        } else if (useEmphasis) {
+          const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
+          htmlLines.forEach(lineHtml => {
+            const lineEl = document.createElement('div');
+            lineEl.className = 'obs-line';
+            if (lineHtml) {
+              lineEl.innerHTML = lineHtml;
+            } else {
+              lineEl.innerHTML = '&nbsp;';
+              lineEl.classList.add('obs-line-gap');
+            }
+            linesWrapper.appendChild(lineEl);
+          });
         } else {
           lines.forEach(lineText => {
             const lineEl = document.createElement('div');
@@ -388,13 +413,20 @@ function stateChanged(eventdata)
       // ---------------------------------------------------------------------
       if (state.type === 'bible') {
         const refText = getBibleRef(state);
-        const verseText = lines.join(' ').replace(/\s+/g, ' ').trim();
 
         const p = document.createElement('p');
         p.className = 'obs-bible-paragraph';
 
-        const textNode = document.createTextNode(verseText + ' ');
-        p.appendChild(textNode);
+        if (useEmphasis) {
+          const textSpan = document.createElement('span');
+          textSpan.innerHTML = window.TextEmphasis.renderEmphasizedInline(lines, state.emphasis);
+          p.appendChild(textSpan);
+          p.appendChild(document.createTextNode(' '));
+        } else {
+          const verseText = lines.join(' ').replace(/\s+/g, ' ').trim();
+          const textNode = document.createTextNode(verseText + ' ');
+          p.appendChild(textNode);
+        }
 
         if (refText) {
           const refSpan = document.createElement('span');
@@ -416,6 +448,19 @@ function stateChanged(eventdata)
           window.SlideTable.renderSlide(rawSlide, linesWrapper, {
             lineClassName: 'obs-line',
             gapClassName: 'obs-line-gap'
+          });
+        } else if (useEmphasis) {
+          const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
+          htmlLines.forEach(lineHtml => {
+            const lineEl = document.createElement('div');
+            lineEl.className = 'obs-line';
+            if (lineHtml) {
+              lineEl.innerHTML = lineHtml;
+            } else {
+              lineEl.innerHTML = '&nbsp;';
+              lineEl.classList.add('obs-line-gap');
+            }
+            linesWrapper.appendChild(lineEl);
           });
         } else {
           lines.forEach(lineText => {

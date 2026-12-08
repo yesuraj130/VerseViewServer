@@ -1,0 +1,488 @@
+// ===========================================================================
+// Verse View Server — Shared Text Emphasis Engine (Highlight + Partial Mode)
+// Deterministic word-index tokenizer & renderer shared by Presenter, Display,
+// OBS Browser Sources (Modes 1, 2, 3), and Hub Live Preview.
+// ===========================================================================
+
+(function (root, factory)
+{
+  const exported = factory();
+  if (typeof module === 'object' && module && module.exports)
+  {
+    module.exports = exported;
+  }
+  if (typeof root !== 'undefined' && root)
+  {
+    root.TextEmphasis = exported;
+  }
+  if (typeof window !== 'undefined' && window)
+  {
+    window.TextEmphasis = exported;
+  }
+}(typeof self !== 'undefined' ? self : (typeof window !== 'undefined' ? window : this), function ()
+{
+  'use strict';
+
+  const ALLOWED_COLORS = ['blue', 'crimson', 'emerald', 'violet', 'amber'];
+  const DEFAULT_COLOR = 'blue';
+
+  const COLOR_PALETTE = [
+    { id: 'blue', label: 'Royal Blue', bg: 'rgba(29, 78, 216, 0.92)' },
+    { id: 'crimson', label: 'Crimson', bg: 'rgba(190, 18, 60, 0.92)' },
+    { id: 'emerald', label: 'Emerald', bg: 'rgba(4, 120, 87, 0.92)' },
+    { id: 'violet', label: 'Violet', bg: 'rgba(109, 40, 217, 0.92)' },
+    { id: 'amber', label: 'Burnt Amber', bg: 'rgba(180, 83, 9, 0.94)' }
+  ];
+
+  function escapeHtml(str)
+  {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function sanitizeColor(color)
+  {
+    if (typeof color === 'string' && ALLOWED_COLORS.includes(color))
+    {
+      return color;
+    }
+    return DEFAULT_COLOR;
+  }
+
+  /**
+   * Computes a canonical slide key for multi-user slide-guarding.
+   */
+  function getSlideKey(state)
+  {
+    if (!state || typeof state !== 'object') return null;
+    if (state.type === 'song' && state.songId)
+    {
+      return `song:${Number(state.songId)}:${Math.max(1, Number(state.slideIndex) || 1)}`;
+    }
+    if (state.type === 'bible')
+    {
+      const v = state.verseInfo || state;
+      if (v && v.bookNum && v.chNum && v.verseNum)
+      {
+        const ver = String(v.versionId || v.version || 'tamil').replace(/\.db$/i, '').trim().toLowerCase();
+        return `bible:${ver}:${Number(v.bookNum)}:${Number(v.chNum)}:${Number(v.verseNum)}`;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Deterministically tokenizes an array of lines into sequential word tokens
+   * while preserving exact whitespace and Tamil Unicode combining sequences.
+   */
+  function tokenizeLines(lines)
+  {
+    const safeLines = Array.isArray(lines) ? lines : [];
+    const parsedLines = [];
+    let wordCounter = 0;
+
+    for (let i = 0; i < safeLines.length; i++)
+    {
+      const raw = safeLines[i] === null || safeLines[i] === undefined ? '' : String(safeLines[i]);
+      const trimmed = raw.trim();
+      if (!trimmed)
+      {
+        parsedLines.push({ isGap: true, tokens: [], firstWord: -1, lastWord: -1 });
+        continue;
+      }
+
+      const parts = raw.match(/\S+|\s+/g) || [];
+      const tokens = [];
+      let firstWord = -1;
+      let lastWord = -1;
+
+      for (let j = 0; j < parts.length; j++)
+      {
+        const part = parts[j];
+        if (/\S/.test(part))
+        {
+          const idx = wordCounter++;
+          if (firstWord === -1) firstWord = idx;
+          lastWord = idx;
+          tokens.push({ text: part, wordIndex: idx });
+        }
+        else
+        {
+          tokens.push({ text: part, wordIndex: -1 });
+        }
+      }
+
+      parsedLines.push({
+        isGap: tokens.length === 0,
+        tokens,
+        firstWord,
+        lastWord
+      });
+    }
+
+    return {
+      lines: parsedLines,
+      totalWords: wordCounter
+    };
+  }
+
+  /**
+   * Compacts a wordIndex -> color map into minimal contiguous ranges.
+   */
+  function compressWordColorMap(wordMap, totalWords)
+  {
+    const ranges = [];
+    if (!wordMap) return ranges;
+
+    let currentStart = -1;
+    let currentColor = null;
+
+    for (let i = 0; i < totalWords; i++)
+    {
+      const color = (wordMap instanceof Map) ? wordMap.get(i) : wordMap[i];
+      if (color)
+      {
+        const safeColor = sanitizeColor(color);
+        if (currentStart === -1)
+        {
+          currentStart = i;
+          currentColor = safeColor;
+        }
+        else if (safeColor !== currentColor)
+        {
+          ranges.push({ start: currentStart, end: i - 1, color: currentColor });
+          currentStart = i;
+          currentColor = safeColor;
+        }
+      }
+      else if (currentStart !== -1)
+      {
+        ranges.push({ start: currentStart, end: i - 1, color: currentColor });
+        currentStart = -1;
+        currentColor = null;
+      }
+    }
+
+    if (currentStart !== -1)
+    {
+      ranges.push({ start: currentStart, end: totalWords - 1, color: currentColor });
+    }
+
+    return ranges;
+  }
+
+  /**
+   * Normalizes and clamps emphasis against totalWords. Returns null if empty.
+   */
+  function normalizeEmphasis(emphasis, totalWords)
+  {
+    if (!emphasis || typeof emphasis !== 'object') return null;
+    const hasCount = typeof totalWords === 'number' && totalWords > 0;
+    const maxIdx = hasCount ? totalWords - 1 : 100000;
+
+    let partial = null;
+    if (emphasis.partial && typeof emphasis.partial === 'object')
+    {
+      let s = parseInt(emphasis.partial.start, 10);
+      let e = parseInt(emphasis.partial.end, 10);
+      if (Number.isFinite(s) && Number.isFinite(e))
+      {
+        if (s > e) { const tmp = s; s = e; e = tmp; }
+        s = Math.max(0, Math.min(maxIdx, s));
+        e = Math.max(0, Math.min(maxIdx, e));
+        if (!hasCount || s > 0 || e < maxIdx)
+        {
+          partial = { start: s, end: e };
+        }
+      }
+    }
+
+    const highlights = [];
+    if (Array.isArray(emphasis.highlights))
+    {
+      const wordMap = new Map();
+      const limit = Math.min(emphasis.highlights.length, 200);
+      for (let i = 0; i < limit; i++)
+      {
+        const h = emphasis.highlights[i];
+        if (!h || typeof h !== 'object') continue;
+        let s = parseInt(h.start, 10);
+        let e = parseInt(h.end, 10);
+        if (!Number.isFinite(s) || !Number.isFinite(e)) continue;
+        if (s > e) { const tmp = s; s = e; e = tmp; }
+        s = Math.max(0, Math.min(maxIdx, s));
+        e = Math.max(0, Math.min(maxIdx, e));
+        const color = sanitizeColor(h.color);
+        if (hasCount)
+        {
+          for (let w = s; w <= e; w++)
+          {
+            wordMap.set(w, color);
+          }
+        }
+        else
+        {
+          highlights.push({ start: s, end: e, color });
+        }
+      }
+
+      if (hasCount)
+      {
+        const compressed = compressWordColorMap(wordMap, totalWords);
+        for (let i = 0; i < compressed.length; i++)
+        {
+          highlights.push(compressed[i]);
+        }
+      }
+    }
+
+    if (!partial && highlights.length === 0)
+    {
+      return null;
+    }
+
+    return {
+      partial,
+      highlights
+    };
+  }
+
+  function hasEmphasis(emphasis)
+  {
+    if (!emphasis || typeof emphasis !== 'object') return false;
+    const hasPartial = Boolean(
+      emphasis.partial &&
+      typeof emphasis.partial === 'object' &&
+      Number.isFinite(Number(emphasis.partial.start)) &&
+      Number.isFinite(Number(emphasis.partial.end))
+    );
+    const hasHighlights = Array.isArray(emphasis.highlights) && emphasis.highlights.length > 0;
+    return hasPartial || hasHighlights;
+  }
+
+  function buildWordColorMap(emphasis, totalWords)
+  {
+    const map = new Map();
+    const norm = normalizeEmphasis(emphasis, totalWords);
+    if (!norm || !norm.highlights) return map;
+    for (let i = 0; i < norm.highlights.length; i++)
+    {
+      const r = norm.highlights[i];
+      for (let w = r.start; w <= r.end; w++)
+      {
+        map.set(w, r.color);
+      }
+    }
+    return map;
+  }
+
+  /**
+   * Builds per-line HTML and plain-text output with merged highlight spans
+   * and automatic leading/trailing "..." ellipses for partial ranges.
+   */
+  function buildEmphasizedOutput(lines, emphasis)
+  {
+    const tokenized = tokenizeLines(lines);
+    const totalWords = tokenized.totalWords;
+    if (totalWords === 0)
+    {
+      return {
+        htmlLines: [],
+        plainLines: [],
+        hasPartial: false,
+        hasHighlights: false
+      };
+    }
+
+    const norm = normalizeEmphasis(emphasis, totalWords);
+    const visStart = (norm && norm.partial) ? norm.partial.start : 0;
+    const visEnd = (norm && norm.partial) ? norm.partial.end : (totalWords - 1);
+    const hasPrefixEllipsis = Boolean(norm && norm.partial && visStart > 0);
+    const hasSuffixEllipsis = Boolean(norm && norm.partial && visEnd < totalWords - 1);
+    const colorMap = buildWordColorMap(norm, totalWords);
+
+    const visibleLineRecords = [];
+
+    for (let li = 0; li < tokenized.lines.length; li++)
+    {
+      const lineObj = tokenized.lines[li];
+      if (lineObj.isGap)
+      {
+        // Keep internal blank gap lines only if not in partial mode (or trim edges later)
+        visibleLineRecords.push({ isGap: true, html: '', plain: '' });
+        continue;
+      }
+
+      // Skip lines completely outside visible word range
+      if (lineObj.lastWord < visStart || lineObj.firstWord > visEnd)
+      {
+        continue;
+      }
+
+      // Collect tokens within [visStart, visEnd], including spaces strictly between included words
+      const filteredTokens = [];
+      let seenWordInLine = false;
+
+      for (let ti = 0; ti < lineObj.tokens.length; ti++)
+      {
+        const tok = lineObj.tokens[ti];
+        if (tok.wordIndex >= 0)
+        {
+          if (tok.wordIndex >= visStart && tok.wordIndex <= visEnd)
+          {
+            seenWordInLine = true;
+            filteredTokens.push({
+              text: tok.text,
+              wordIndex: tok.wordIndex,
+              color: colorMap.get(tok.wordIndex) || null
+            });
+          }
+        }
+        else if (seenWordInLine)
+        {
+          // Include whitespace only if there is another visible word later on this line
+          let hasLaterVisibleWord = false;
+          for (let k = ti + 1; k < lineObj.tokens.length; k++)
+          {
+            const nextTok = lineObj.tokens[k];
+            if (nextTok.wordIndex >= 0)
+            {
+              hasLaterVisibleWord = (nextTok.wordIndex >= visStart && nextTok.wordIndex <= visEnd);
+              break;
+            }
+          }
+          if (hasLaterVisibleWord)
+          {
+            filteredTokens.push({
+              text: tok.text,
+              wordIndex: -1,
+              color: null
+            });
+          }
+        }
+      }
+
+      if (filteredTokens.length === 0) continue;
+
+      // Render line HTML, merging adjacent words of the same highlight color (and spaces between them)
+      let htmlParts = [];
+      let plainParts = [];
+      let openColor = null;
+
+      for (let i = 0; i < filteredTokens.length; i++)
+      {
+        const tok = filteredTokens[i];
+        plainParts.push(tok.text);
+
+        let effectiveColor = tok.color;
+        if (tok.wordIndex === -1 && openColor)
+        {
+          // Keep highlight continuous across whitespace if the very next word has the same highlight color
+          const nextTok = filteredTokens[i + 1];
+          if (nextTok && nextTok.color === openColor)
+          {
+            effectiveColor = openColor;
+          }
+        }
+
+        if (effectiveColor !== openColor)
+        {
+          if (openColor)
+          {
+            htmlParts.push('</mark>');
+          }
+          if (effectiveColor)
+          {
+            htmlParts.push(`<mark class="vv-hl vv-hl-${effectiveColor}">`);
+          }
+          openColor = effectiveColor;
+        }
+
+        htmlParts.push(escapeHtml(tok.text));
+      }
+
+      if (openColor)
+      {
+        htmlParts.push('</mark>');
+      }
+
+      visibleLineRecords.push({
+        isGap: false,
+        html: htmlParts.join(''),
+        plain: plainParts.join('')
+      });
+    }
+
+    // Trim leading/trailing gap lines
+    while (visibleLineRecords.length > 0 && visibleLineRecords[0].isGap)
+    {
+      visibleLineRecords.shift();
+    }
+    while (visibleLineRecords.length > 0 && visibleLineRecords[visibleLineRecords.length - 1].isGap)
+    {
+      visibleLineRecords.pop();
+    }
+
+    // Apply leading / trailing "..." ellipses on first / last visible content lines
+    if (visibleLineRecords.length > 0)
+    {
+      if (hasPrefixEllipsis)
+      {
+        visibleLineRecords[0].html = `<span class="vv-partial-ellipsis">...</span> ` + visibleLineRecords[0].html;
+        visibleLineRecords[0].plain = `... ` + visibleLineRecords[0].plain;
+      }
+      if (hasSuffixEllipsis)
+      {
+        const last = visibleLineRecords[visibleLineRecords.length - 1];
+        last.html = last.html + ` <span class="vv-partial-ellipsis">...</span>`;
+        last.plain = last.plain + ` ...`;
+      }
+    }
+
+    return {
+      htmlLines: visibleLineRecords.map(r => (r.isGap ? '' : r.html)),
+      plainLines: visibleLineRecords.map(r => (r.isGap ? '' : r.plain)),
+      hasPartial: Boolean(norm && norm.partial),
+      hasHighlights: Boolean(norm && norm.highlights && norm.highlights.length > 0)
+    };
+  }
+
+  function renderEmphasizedLines(lines, emphasis)
+  {
+    return buildEmphasizedOutput(lines, emphasis).htmlLines;
+  }
+
+  function getEmphasizedPlainLines(lines, emphasis)
+  {
+    return buildEmphasizedOutput(lines, emphasis).plainLines;
+  }
+
+  function renderEmphasizedInline(lines, emphasis)
+  {
+    const out = buildEmphasizedOutput(lines, emphasis);
+    return out.htmlLines.filter(Boolean).join(' ');
+  }
+
+  return {
+    ALLOWED_COLORS,
+    DEFAULT_COLOR,
+    COLOR_PALETTE,
+    escapeHtml,
+    sanitizeColor,
+    getSlideKey,
+    tokenizeLines,
+    compressWordColorMap,
+    normalizeEmphasis,
+    hasEmphasis,
+    buildWordColorMap,
+    buildEmphasizedOutput,
+    renderEmphasizedLines,
+    getEmphasizedPlainLines,
+    renderEmphasizedInline
+  };
+}));

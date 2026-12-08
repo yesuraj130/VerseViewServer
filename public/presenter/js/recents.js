@@ -602,6 +602,7 @@ function findRecentItemById(id)
   }
   return null;
 }
+window.getRecentItemById = findRecentItemById;
 
 function toggleDateSection(dateStr)
 {

@@ -7,6 +7,10 @@ document.addEventListener('DOMContentLoaded', () =>
   initControls();
   initResizer();
   initTabNavigation();
+  if (typeof initEmphasis === 'function')
+  {
+    initEmphasis();
+  }
   if (typeof initRecents === 'function')
   {
     initRecents();

@@ -213,6 +213,10 @@ async function syncPresenterState()
       window.liveState = state;
       updateLiveMonitor(state);
       highlightActiveInDecks(state);
+      if (typeof window.onEmphasisLiveStateUpdate === 'function')
+      {
+        window.onEmphasisLiveStateUpdate(state);
+      }
       if (typeof updateVirtualSongList === 'function')
       {
         updateVirtualSongList(true);
@@ -367,6 +371,10 @@ if (socket)
     window.liveState = state;
     updateLiveMonitor(state);
     highlightActiveInDecks(state);
+    if (typeof window.onEmphasisLiveStateUpdate === 'function')
+    {
+      window.onEmphasisLiveStateUpdate(state);
+    }
 
     // If the live song changed or switched between song and scripture/clear, refresh the virtual list
     const currentSongId = (state && state.status === 'live' && state.type === 'song') ? Number(state.songId) : null;
@@ -560,8 +568,19 @@ function updateLiveMonitor(state)
   }
   else
   {
-    liveStatusBadge.className = 'live-badge badge-live';
-    liveStatusBadge.textContent = 'LIVE';
+    const hasEmph = (typeof window.TextEmphasis !== 'undefined') && window.TextEmphasis.hasEmphasis(state.emphasis);
+    if (hasEmph)
+    {
+      const isPart = Boolean(state.emphasis && state.emphasis.partial);
+      const isHl = Boolean(state.emphasis && Array.isArray(state.emphasis.highlights) && state.emphasis.highlights.length > 0);
+      liveStatusBadge.className = 'live-badge badge-focus';
+      liveStatusBadge.textContent = (isPart && isHl) ? 'LIVE • FOCUS' : (isPart ? 'LIVE • PARTIAL' : 'LIVE • HL');
+    }
+    else
+    {
+      liveStatusBadge.className = 'live-badge badge-live';
+      liveStatusBadge.textContent = 'LIVE';
+    }
     if (liveTitleText)
     {
       if (state.type === 'bible')
@@ -585,7 +604,15 @@ function updateLiveMonitor(state)
         liveTitleText.title = state.title || 'Live Presentation';
       }
     }
-    const firstLine = (state.lines && state.lines.length > 0) ? state.lines[0] : (state.reference || '');
+    let firstLine = (state.lines && state.lines.length > 0) ? state.lines[0] : (state.reference || '');
+    if (hasEmph && state.lines && state.lines.length > 0)
+    {
+      const plainLines = window.TextEmphasis.getEmphasizedPlainLines(state.lines, state.emphasis);
+      if (plainLines.length > 0 && plainLines[0])
+      {
+        firstLine = plainLines[0];
+      }
+    }
     if (liveLineText)
     {
       liveLineText.textContent = firstLine || 'Ready for presentation';

@@ -509,6 +509,7 @@ let currentState = {
   totalSlides: 0,
   songId: null,
   verseInfo: null,
+  emphasis: null,
   updatedAt: Date.now()
 };
 
@@ -719,10 +720,13 @@ function recordRecentProjection(state)
   }
 }
 
-function broadcastState()
+function broadcastState(options = {})
 {
   io.emit('display:update', currentState);
-  recordRecentProjection(currentState);
+  if (!options || !options.skipRecent)
+  {
+    recordRecentProjection(currentState);
+  }
 }
 
 function broadcastStats()
@@ -747,9 +751,65 @@ function getSongById(id)
   return stmtGetSongById.get(id);
 }
 
+const ALLOWED_EMPHASIS_COLORS = new Set(['blue', 'crimson', 'emerald', 'violet', 'amber']);
+
+function sanitizeEmphasis(raw)
+{
+  if (!raw || typeof raw !== 'object') return null;
+
+  let partial = null;
+  if (raw.partial && typeof raw.partial === 'object')
+  {
+    let s = parseInt(raw.partial.start, 10);
+    let e = parseInt(raw.partial.end, 10);
+    if (Number.isFinite(s) && Number.isFinite(e) && s >= 0 && e >= 0)
+    {
+      if (s > e) { const tmp = s; s = e; e = tmp; }
+      partial = { start: s, end: e };
+    }
+  }
+
+  const highlights = [];
+  if (Array.isArray(raw.highlights))
+  {
+    const limit = Math.min(raw.highlights.length, 200);
+    for (let i = 0; i < limit; i++)
+    {
+      const h = raw.highlights[i];
+      if (!h || typeof h !== 'object') continue;
+      let s = parseInt(h.start, 10);
+      let e = parseInt(h.end, 10);
+      if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e < 0) continue;
+      if (s > e) { const tmp = s; s = e; e = tmp; }
+      const color = (typeof h.color === 'string' && ALLOWED_EMPHASIS_COLORS.has(h.color)) ? h.color : 'blue';
+      highlights.push({ start: s, end: e, color });
+    }
+  }
+
+  if (!partial && highlights.length === 0) return null;
+  return { partial, highlights };
+}
+
+function getStateSlideKey(state)
+{
+  if (!state || typeof state !== 'object') return null;
+  if (state.type === 'song' && state.songId)
+  {
+    return `song:${Number(state.songId)}:${Math.max(1, Number(state.slideIndex) || 1)}`;
+  }
+  if (state.type === 'bible' && state.verseInfo)
+  {
+    const v = state.verseInfo;
+    const ver = String(v.versionId || v.version || 'tamil').replace(/\.db$/i, '').trim().toLowerCase();
+    return `bible:${ver}:${Number(v.bookNum) || 1}:${Number(v.chNum) || 1}:${Number(v.verseNum) || 1}`;
+  }
+  return null;
+}
+
 function resolveLiveState(payload)
 {
   if (!payload) return currentState;
+  const resolvedEmphasis = sanitizeEmphasis(payload.emphasis);
 
   if (payload.type === 'bible' && (payload.verseInfo || (payload.bookNum && payload.chNum && payload.verseNum)))
   {
@@ -813,6 +873,7 @@ function resolveLiveState(payload)
         chNum,
         verseNum
       },
+      emphasis: resolvedEmphasis,
       updatedAt: Date.now()
     };
   }
@@ -844,6 +905,7 @@ function resolveLiveState(payload)
         font: indexedSong.font || 'Baloo Thambi',
         font2: '',
         verseInfo: null,
+        emphasis: resolvedEmphasis,
         updatedAt: Date.now()
       };
     }
@@ -878,6 +940,7 @@ function resolveLiveState(payload)
           font: row.font || 'Baloo Thambi',
           font2: row.font2 || '',
           verseInfo: null,
+          emphasis: resolvedEmphasis,
           updatedAt: Date.now()
         };
       }
@@ -908,6 +971,7 @@ function resolveLiveState(payload)
     font: payload.font || '',
     font2: payload.font2 || '',
     verseInfo: payload.verseInfo || null,
+    emphasis: resolvedEmphasis,
     updatedAt: Date.now()
   };
 }
@@ -1047,6 +1111,26 @@ io.on('connection', (socket) =>
     broadcastState();
   });
 
+  // Action: Update Live Emphasis (Word Highlighting & Partial Excerpt)
+  socket.on('action:emphasis', (payload) =>
+  {
+    if (!currentState || currentState.status !== 'live' || currentState.type === 'none') return;
+    if (payload && payload.targetKey)
+    {
+      const activeKey = getStateSlideKey(currentState);
+      if (activeKey && String(payload.targetKey) !== activeKey)
+      {
+        return; // Guard against stale multi-user race after slide changed
+      }
+    }
+    currentState = {
+      ...currentState,
+      emphasis: sanitizeEmphasis(payload ? payload.emphasis : null),
+      updatedAt: Date.now()
+    };
+    broadcastState({ skipRecent: true });
+  });
+
   // Action: Previous Slide or Verse (Server-Managed Navigation)
   socket.on('action:previous', () =>
   {
@@ -1183,6 +1267,7 @@ io.on('connection', (socket) =>
       totalSlides: 0,
       songId: null,
       verseInfo: null,
+      emphasis: null,
       updatedAt: Date.now()
     };
     broadcastState();

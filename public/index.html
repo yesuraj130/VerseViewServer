@@ -21,6 +21,7 @@
   <script src="/js/dialog-back.js?v=1"></script>
   <script src="/js/pwa.js"></script>
   <script src="/js/status-tooltip.js"></script>
+  <script src="/js/text-emphasis.js?v=1"></script>
 </head>
 <body>
   <div class="hub-container">
@@ -269,7 +270,15 @@
       }
 
       const lines = Array.isArray(state.lines) ? state.lines : (state.rawSlide ? state.rawSlide.split('<BR>') : []);
-      hubPreviewLines.innerHTML = lines.map(l => (l && l.trim()) ? ('<div>' + escapeHtml(l) + '</div>') : '<div style="min-height: 1.2em;">&nbsp;</div>').join('');
+      if (typeof window.TextEmphasis !== 'undefined' && window.TextEmphasis.hasEmphasis(state.emphasis))
+      {
+        const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
+        hubPreviewLines.innerHTML = htmlLines.map(l => l ? ('<div>' + l + '</div>') : '<div style="min-height: 1.2em;">&nbsp;</div>').join('');
+      }
+      else
+      {
+        hubPreviewLines.innerHTML = lines.map(l => (l && l.trim()) ? ('<div>' + escapeHtml(l) + '</div>') : '<div style="min-height: 1.2em;">&nbsp;</div>').join('');
+      }
       hubPreviewRef.textContent = state.reference || state.title || '';
     }
 

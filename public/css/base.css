@@ -385,3 +385,24 @@ body.presenter-body { min-height: 0 !important; }
   border-radius: 12px; cursor: pointer; white-space: nowrap; transition: all 0.12s ease;
 }
 .chip.active, .chip:hover { background-color: var(--color-blue); color: #ffffff; border-color: var(--color-blue); }
+
+/* Shared Text Emphasis Highlights (White Text + Rich High-Contrast Backgrounds) */
+mark.vv-hl {
+  color: #ffffff !important;
+  border-radius: 0.16em;
+  padding: 0.02em 0.14em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+mark.vv-hl-blue    { background-color: rgba(29, 78, 216, 0.92); }
+mark.vv-hl-crimson { background-color: rgba(190, 18, 60, 0.92); }
+mark.vv-hl-emerald { background-color: rgba(4, 120, 87, 0.92); }
+mark.vv-hl-violet  { background-color: rgba(109, 40, 217, 0.92); }
+mark.vv-hl-amber   { background-color: rgba(180, 83, 9, 0.94); }
+
+.vv-partial-ellipsis {
+  opacity: 0.72;
+  letter-spacing: 0.06em;
+}
+
