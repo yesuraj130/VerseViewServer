@@ -368,13 +368,8 @@
   function closeContextMenu()
   {
     if (!contextMenuEl) return;
-    const wasVisible = contextMenuEl.style.display !== 'none';
     contextMenuEl.style.display = 'none';
     menuTarget = null;
-    if (wasVisible && window.DialogBackManager)
-    {
-      window.DialogBackManager.pop('emphasis-context-menu');
-    }
   }
 
   function openContextMenu(target, clientX, clientY)
@@ -476,11 +471,6 @@
     contextMenuEl.style.left = `${x}px`;
     contextMenuEl.style.top = `${y}px`;
     contextMenuEl.style.visibility = 'visible';
-
-    if (window.DialogBackManager)
-    {
-      window.DialogBackManager.push('emphasis-context-menu', closeContextMenu);
-    }
   }
 
   function handleContextMenuAction(action)
