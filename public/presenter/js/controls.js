@@ -782,7 +782,7 @@ function initBookWidthControls()
 }
 
 // ---------------------------------------------------------------------------
-// 6. Bible Chapters & Verses: Desktop Vertical Wheel -> Horizontal Scroll
+// 6. Bible Chapters & Verses: Dynamic 10-Row Fit + Desktop Wheel -> Horizontal
 // ---------------------------------------------------------------------------
 function initBibleNumbersWheelScroll()
 {
@@ -790,6 +790,29 @@ function initBibleNumbersWheelScroll()
     document.getElementById('bible-chapters-list'),
     document.getElementById('bible-verses-list')
   ].filter(Boolean);
+
+  function updateNumberRowHeight(listEl)
+  {
+    const clientHeight = listEl.clientHeight;
+    if (clientHeight <= 0) return;
+
+    const isMobile = window.innerWidth <= 768;
+    const maxH = isMobile ? 36 : 28;
+    // Keep at least 1px top & 1px bottom padding inside the 1px button border around 11px/12px text
+    const minH = isMobile ? 16 : 15;
+    // Subtract 8px vertical padding (4px top + 4px bottom) and 36px total gaps (9 * 4px)
+    const avail = clientHeight - 8 - 36;
+    const rowH = Math.max(minH, Math.min(maxH, Math.floor(avail / 10)));
+
+    if (rowH >= maxH)
+    {
+      listEl.style.removeProperty('--number-row-height');
+    }
+    else
+    {
+      listEl.style.setProperty('--number-row-height', `${rowH}px`);
+    }
+  }
 
   lists.forEach((listEl) =>
   {
@@ -811,5 +834,18 @@ function initBibleNumbersWheelScroll()
         listEl.scrollLeft += delta;
       }
     }, { passive: false });
+
+    if (typeof ResizeObserver !== 'undefined')
+    {
+      const ro = new ResizeObserver(() => updateNumberRowHeight(listEl));
+      ro.observe(listEl);
+    }
+
+    updateNumberRowHeight(listEl);
+  });
+
+  window.addEventListener('resize', () =>
+  {
+    lists.forEach(updateNumberRowHeight);
   });
 }
