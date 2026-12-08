@@ -254,10 +254,6 @@ function recoverUninitializedCatalogs()
   {
     window.ensureRecentsInitialized();
   }
-  if (typeof window.refreshAppSettings === 'function')
-  {
-    window.refreshAppSettings();
-  }
 }
 
 function handlePresenterWakeup()
@@ -352,7 +348,6 @@ if (socket)
       role: 'presenter',
       screen: `${window.innerWidth}x${window.innerHeight}`
     });
-    socket.emit('get:state');
     recoverUninitializedCatalogs();
     if (typeof window.resyncActiveSongEditPresence === 'function')
     {

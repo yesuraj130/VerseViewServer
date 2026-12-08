@@ -1094,7 +1094,6 @@
         role: 'display',
         screen: `${window.innerWidth}x${window.innerHeight} (Animator 3D)`
       });
-      socket.emit('get:state');
     });
 
     socket.on('disconnect', () => {

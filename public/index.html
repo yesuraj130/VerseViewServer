@@ -532,7 +532,6 @@
         measureHubLatency();
         if (hubPingInterval) clearInterval(hubPingInterval);
         hubPingInterval = setInterval(measureHubLatency, 4000);
-        hubSocket.emit('get:state');
       });
       hubSocket.on('disconnect', () =>
       {
@@ -632,10 +631,12 @@
       }
     }
 
-    // Load initial state
-    fetch('/api/state').then(r => r.json()).then(updateHubPreview).catch(console.warn);
-    loadStats();
-    setInterval(loadStats, 4000);
+    // Fallback initial load only if Socket.io is unavailable
+    if (!hubSocket)
+    {
+      fetch('/api/state').then(r => r.json()).then(updateHubPreview).catch(console.warn);
+      loadStats();
+    }
 
     // Quick Action controls on Hub
     document.getElementById('hub-btn-blank').addEventListener('click', () =>

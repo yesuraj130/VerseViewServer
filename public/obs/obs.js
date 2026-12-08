@@ -498,7 +498,6 @@ function stateChanged(eventdata)
         role: 'display',
         screen: `${window.innerWidth}x${window.innerHeight} (OBS-${mode})`
       });
-      socket.emit('get:state');
     });
 
     socket.on('display:update', (state) => {
@@ -535,7 +534,7 @@ function stateChanged(eventdata)
     }, 80);
   });
 
-  // Initial config apply & load
+  // Initial config apply & fallback load if socket is unavailable
   applyConfig();
-  fetchState();
+  if (!socket) fetchState();
 })();

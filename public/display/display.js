@@ -367,7 +367,6 @@ if (socket)
       role: 'display',
       screen: `${window.screen.width || window.innerWidth}x${window.screen.height || window.innerHeight}`
     });
-    socket.emit('get:state');
     if (typeof window.refreshAppSettings === 'function')
     {
       window.refreshAppSettings();
