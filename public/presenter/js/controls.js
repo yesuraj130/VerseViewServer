@@ -302,11 +302,7 @@ function applyPresenterTabsConfig(appConfigOverride)
   let targetTab = currentActiveTabId;
   if (!targetTab)
   {
-    try
-    {
-      targetTab = localStorage.getItem('presenter_active_tab');
-    }
-    catch (e) {}
+    targetTab = getStorageItem('presenter_active_tab');
   }
 
   if (!isTabPresentInDom(targetTab))
@@ -404,11 +400,7 @@ function switchTab(tabId)
     onRecentsTabOpened();
   }
 
-  try
-  {
-    localStorage.setItem('presenter_active_tab', tabId);
-  }
-  catch (e) {}
+  setStorageItem('presenter_active_tab', tabId);
 }
 
 // ---------------------------------------------------------------------------
@@ -526,4 +518,242 @@ function initResizer()
     resizer.addEventListener('pointerup', endDrag);
     resizer.addEventListener('pointercancel', endDrag);
   });
+
+  initBibleColumnResizers();
+  initBookWidthControls();
+}
+
+// ---------------------------------------------------------------------------
+// 4. Bible Column Splitters (Book | Chapter | Verse) + Double-Click Reset
+// ---------------------------------------------------------------------------
+function initBibleColumnResizers()
+{
+  const colsContainer = document.getElementById('bible-cols-container');
+  if (!colsContainer) return;
+
+  const colBooks = colsContainer.querySelector('.bible-col-books');
+  const colChapters = colsContainer.querySelector('.bible-col-chapters');
+  const colVerses = colsContainer.querySelector('.bible-col-verses');
+  const colResizers = colsContainer.querySelectorAll('.bible-col-resizer');
+  if (!colBooks || !colChapters || !colVerses || colResizers.length === 0) return;
+
+  const STORAGE_KEY = 'presenter_bible_col_ratios';
+  const DEFAULT_RATIOS = [50, 25, 25];
+  const MIN_BOOKS_PX = 96;
+  const MIN_CHAPTERS_PX = 64;
+  const MIN_VERSES_PX = 56;
+
+  let currentRatios = DEFAULT_RATIOS.slice();
+
+  function applyRatios(ratios)
+  {
+    if (!Array.isArray(ratios) || ratios.length !== 3) return;
+    const nums = ratios.map(Number);
+    if (nums.some(n => !Number.isFinite(n) || n <= 0)) return;
+    const total = nums[0] + nums[1] + nums[2];
+    if (total <= 0) return;
+
+    currentRatios = [
+      (nums[0] / total) * 100,
+      (nums[1] / total) * 100,
+      (nums[2] / total) * 100
+    ];
+
+    colsContainer.style.setProperty('--bible-col-books', `${currentRatios[0].toFixed(3)}fr`);
+    colsContainer.style.setProperty('--bible-col-chapters', `${currentRatios[1].toFixed(3)}fr`);
+    colsContainer.style.setProperty('--bible-col-verses', `${currentRatios[2].toFixed(3)}fr`);
+  }
+
+  function resetRatios()
+  {
+    currentRatios = DEFAULT_RATIOS.slice();
+    colsContainer.style.removeProperty('--bible-col-books');
+    colsContainer.style.removeProperty('--bible-col-chapters');
+    colsContainer.style.removeProperty('--bible-col-verses');
+    try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  }
+
+  try
+  {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved)
+    {
+      applyRatios(JSON.parse(saved));
+    }
+  }
+  catch (e) {}
+
+  colResizers.forEach((resizer) =>
+  {
+    const pair = resizer.getAttribute('data-resizer-pair');
+    let isDragging = false;
+    let hasMoved = false;
+    let startX = 0;
+    let startBooks = 0;
+    let startChapters = 0;
+    let startVerses = 0;
+    let totalWidth = 0;
+
+    resizer.addEventListener('pointerdown', (e) =>
+    {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+      isDragging = true;
+      hasMoved = false;
+      startX = e.clientX;
+      startBooks = colBooks.getBoundingClientRect().width;
+      startChapters = colChapters.getBoundingClientRect().width;
+      startVerses = colVerses.getBoundingClientRect().width;
+      totalWidth = startBooks + startChapters + startVerses;
+
+      resizer.setPointerCapture(e.pointerId);
+      resizer.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+      document.body.style.cursor = 'col-resize';
+    });
+
+    resizer.addEventListener('pointermove', (e) =>
+    {
+      if (!isDragging || totalWidth <= 0) return;
+
+      const deltaX = e.clientX - startX;
+      if (Math.abs(deltaX) > 1) hasMoved = true;
+
+      let newBooks = startBooks;
+      let newChapters = startChapters;
+      let newVerses = startVerses;
+
+      if (pair === 'books-chapters')
+      {
+        const pairWidth = startBooks + startChapters;
+        const maxBooks = Math.max(MIN_BOOKS_PX, pairWidth - MIN_CHAPTERS_PX);
+        newBooks = Math.min(Math.max(MIN_BOOKS_PX, startBooks + deltaX), maxBooks);
+        newChapters = Math.max(1, pairWidth - newBooks);
+      }
+      else if (pair === 'chapters-verses')
+      {
+        const pairWidth = startChapters + startVerses;
+        const maxChapters = Math.max(MIN_CHAPTERS_PX, pairWidth - MIN_VERSES_PX);
+        newChapters = Math.min(Math.max(MIN_CHAPTERS_PX, startChapters + deltaX), maxChapters);
+        newVerses = Math.max(1, pairWidth - newChapters);
+      }
+
+      applyRatios([newBooks, newChapters, newVerses]);
+    });
+
+    function endColDrag(e)
+    {
+      if (!isDragging) return;
+      isDragging = false;
+
+      try
+      {
+        if (resizer.hasPointerCapture(e.pointerId))
+        {
+          resizer.releasePointerCapture(e.pointerId);
+        }
+      }
+      catch (err) {}
+
+      resizer.classList.remove('dragging');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+
+      if (hasMoved)
+      {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(currentRatios)); } catch (err) {}
+      }
+    }
+
+    resizer.addEventListener('pointerup', endColDrag);
+    resizer.addEventListener('pointercancel', endColDrag);
+    resizer.addEventListener('dblclick', resetRatios);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 5. Bible Book Button Width Controls (- / + in Book Column Header)
+// ---------------------------------------------------------------------------
+function initBookWidthControls()
+{
+  const booksList = document.getElementById('bible-books-list');
+  const decBtn = document.getElementById('btn-book-width-dec');
+  const incBtn = document.getElementById('btn-book-width-inc');
+  if (!booksList || !decBtn || !incBtn) return;
+
+  const STORAGE_KEY = 'presenter_book_btn_width';
+  const STEP_PX = 12;
+  const MAX_WIDTH_PX = 200;
+
+  function getDefaultWidth()
+  {
+    return window.innerWidth <= 768 ? 46 : 52;
+  }
+
+  let savedWidth = null;
+  try
+  {
+    const raw = Number(localStorage.getItem(STORAGE_KEY));
+    if (Number.isFinite(raw) && raw > 0)
+    {
+      savedWidth = Math.min(Math.round(raw), MAX_WIDTH_PX);
+    }
+  }
+  catch (e) {}
+
+  function applyBookWidth(persist)
+  {
+    const defaultW = getDefaultWidth();
+    const effectiveW = (savedWidth !== null)
+      ? Math.min(Math.max(savedWidth, defaultW), MAX_WIDTH_PX)
+      : defaultW;
+
+    if (savedWidth === null || effectiveW <= defaultW)
+    {
+      savedWidth = null;
+      booksList.style.removeProperty('--book-btn-min-width');
+      if (persist)
+      {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      }
+    }
+    else
+    {
+      savedWidth = effectiveW;
+      booksList.style.setProperty('--book-btn-min-width', `${effectiveW}px`);
+      if (persist)
+      {
+        try { localStorage.setItem(STORAGE_KEY, String(effectiveW)); } catch (e) {}
+      }
+    }
+
+    decBtn.disabled = effectiveW <= defaultW;
+    incBtn.disabled = effectiveW >= MAX_WIDTH_PX;
+    decBtn.title = effectiveW <= defaultW
+      ? `Book button width at default (${defaultW}px)`
+      : `Decrease book button width (${effectiveW}px)`;
+    incBtn.title = effectiveW >= MAX_WIDTH_PX
+      ? `Book button width at maximum (${MAX_WIDTH_PX}px)`
+      : `Increase book button width (${effectiveW}px)`;
+  }
+
+  decBtn.addEventListener('click', () =>
+  {
+    const defaultW = getDefaultWidth();
+    const base = savedWidth !== null ? savedWidth : defaultW;
+    const next = Math.max(defaultW, base - STEP_PX);
+    savedWidth = next <= defaultW ? null : next;
+    applyBookWidth(true);
+  });
+
+  incBtn.addEventListener('click', () =>
+  {
+    const defaultW = getDefaultWidth();
+    const base = savedWidth !== null ? savedWidth : defaultW;
+    savedWidth = Math.min(MAX_WIDTH_PX, base + STEP_PX);
+    applyBookWidth(true);
+  });
+
+  window.addEventListener('resize', () => applyBookWidth(false));
+  applyBookWidth(false);
 }

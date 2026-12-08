@@ -1141,7 +1141,12 @@ mark.search-match-hl
 {
   flex-grow: 1;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns:
+    minmax(96px, var(--bible-col-books, 2fr))
+    4px
+    minmax(64px, var(--bible-col-chapters, 1fr))
+    4px
+    minmax(56px, var(--bible-col-verses, 1fr));
   height: 100%;
   overflow: hidden;
   background: var(--color-panel);
@@ -1152,25 +1157,100 @@ mark.search-match-hl
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-right: 1px solid var(--border-subtle);
+  min-width: 0;
 }
 
-.bible-selection-column:last-child
+.bible-col-resizer
 {
-  border-right: none;
+  width: 4px;
+  background-color: var(--border-subtle);
+  cursor: col-resize;
+  transition: background-color 0.15s ease;
+  z-index: 4;
+  touch-action: none;
+  user-select: none;
+}
+
+.bible-col-resizer:hover,
+.bible-col-resizer.dragging
+{
+  background-color: var(--color-blue);
 }
 
 .bible-selection-column-title
 {
-  padding: 6px 8px;
+  height: 25px;
+  box-sizing: border-box;
+  padding: 0 8px;
   background: var(--color-panel);
   border-bottom: 1px solid var(--border-subtle);
   font-size: 10px;
   font-weight: 800;
+  line-height: 1;
   text-transform: uppercase;
   color: var(--color-font-muted);
   letter-spacing: 0.05em;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.bible-col-title-text
+{
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.book-width-controls
+{
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.book-width-btn
+{
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  background: var(--bg-card);
+  color: var(--color-font);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+}
+
+.book-width-btn:hover:not(:disabled)
+{
+  background: var(--bg-card-hover);
+  border-color: var(--color-blue-light);
+  color: #ffffff;
+}
+
+.book-width-btn:active:not(:disabled)
+{
+  background: var(--color-blue);
+  border-color: var(--color-blue-light);
+}
+
+.book-width-btn:disabled
+{
+  opacity: 0.35;
+  cursor: default;
 }
 
 .books-grid,
@@ -1186,7 +1266,7 @@ mark.search-match-hl
 
 .books-grid
 {
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--book-btn-min-width, 52px), 100%), 1fr));
 }
 
 .numbers-grid
@@ -1465,12 +1545,12 @@ mark.search-match-hl
 
   .books-grid
   {
-    grid-template-columns: repeat(auto-fill, minmax(46px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--book-btn-min-width, 46px), 100%), 1fr));
   }
 
   .numbers-grid
   {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
   }
 
   .number-button,

@@ -41,7 +41,7 @@ function loadSongLocalStorage()
 {
   try
   {
-    selectedSongId = Number(localStorage.getItem('selectedSongId')) || 0;
+    selectedSongId = Number(getStorageItem('selectedSongId', 0)) || 0;
   }
   catch (e) {}
 }
@@ -202,7 +202,7 @@ async function initSongs()
 function clearSelectedSongDeck(message = 'Select a song from the library on the left.')
 {
   selectedSongId = 0;
-  try { localStorage.removeItem('selectedSongId'); } catch (e) {}
+  setStorageItem('selectedSongId', null);
   if (slideDeckSongs)
   {
     slideDeckSongs.innerHTML = `<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 48px;">${escapeHtml(message)}</div>`;
@@ -757,7 +757,7 @@ async function fetchAndLoadSongSlides(targetSongId, silentRefresh = false)
 function selectSong(targetSongId, scrollIntoView = false)
 {
   selectedSongId = Number(targetSongId);
-  localStorage.setItem('selectedSongId', selectedSongId);
+  setStorageItem('selectedSongId', selectedSongId);
 
   updateVirtualSongList(true);
 

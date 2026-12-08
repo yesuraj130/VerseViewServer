@@ -26,17 +26,26 @@ function getStorageItem(key, defaultValue = null)
 {
   try
   {
-    const val = localStorage.getItem(key);
-    if (val === null || val === undefined || val === 'null' || val === 'undefined')
+    const sessionVal = sessionStorage.getItem(key);
+    if (sessionVal !== null && sessionVal !== undefined && sessionVal !== 'null' && sessionVal !== 'undefined')
     {
-      return defaultValue;
+      return sessionVal;
     }
-    return val;
   }
-  catch (e)
+  catch (e) {}
+
+  try
   {
-    return defaultValue;
+    const localVal = localStorage.getItem(key);
+    if (localVal !== null && localVal !== undefined && localVal !== 'null' && localVal !== 'undefined')
+    {
+      try { sessionStorage.setItem(key, localVal); } catch (e) {}
+      return localVal;
+    }
   }
+  catch (e) {}
+
+  return defaultValue;
 }
 
 function getNumericStorageItem(key, defaultValue = 1)
@@ -47,18 +56,17 @@ function getNumericStorageItem(key, defaultValue = 1)
 
 function setStorageItem(key, value)
 {
-  try
+  if (value === null || value === undefined)
   {
-    if (value === null || value === undefined)
-    {
-      localStorage.removeItem(key);
-    }
-    else
-    {
-      localStorage.setItem(key, String(value));
-    }
+    try { sessionStorage.removeItem(key); } catch (e) {}
+    try { localStorage.removeItem(key); } catch (e) {}
   }
-  catch (e) {}
+  else
+  {
+    const strVal = String(value);
+    try { sessionStorage.setItem(key, strVal); } catch (e) {}
+    try { localStorage.setItem(key, strVal); } catch (e) {}
+  }
 }
 
 function loadBibleLocalStorage()

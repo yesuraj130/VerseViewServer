@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/css/base.css?v=9">
-  <link rel="stylesheet" href="/presenter/css/presenter.css?v=13">
+  <link rel="stylesheet" href="/presenter/css/presenter.css?v=14">
   <style>
     @keyframes vv-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .search-spinning-icon { animation: vv-spin 0.75s linear infinite !important; transform-origin: 50% 50%; }
@@ -200,17 +200,27 @@
 
           <div class="bible-columns-container" id="bible-cols-container">
             <div class="bible-selection-column bible-col-books">
-              <div class="bible-selection-column-title">Book</div>
+              <div class="bible-selection-column-title bible-col-books-title">
+                <span class="bible-col-title-text">Book</span>
+                <div class="book-width-controls" aria-label="Adjust book button width">
+                  <button type="button" class="book-width-btn" id="btn-book-width-dec" title="Decrease book button width" aria-label="Decrease book button width">&minus;</button>
+                  <button type="button" class="book-width-btn" id="btn-book-width-inc" title="Increase book button width" aria-label="Increase book button width">+</button>
+                </div>
+              </div>
               <div class="books-grid" id="bible-books-list"></div>
             </div>
 
+            <div class="bible-col-resizer" data-resizer-pair="books-chapters" title="Drag to resize Book &amp; Chapter columns (double-click to reset)" aria-hidden="true"></div>
+
             <div class="bible-selection-column bible-col-chapters">
-              <div class="bible-selection-column-title">Chapter</div>
+              <div class="bible-selection-column-title"><span class="bible-col-title-text">Chapter</span></div>
               <div class="numbers-grid" id="bible-chapters-list"></div>
             </div>
 
+            <div class="bible-col-resizer" data-resizer-pair="chapters-verses" title="Drag to resize Chapter &amp; Verse columns (double-click to reset)" aria-hidden="true"></div>
+
             <div class="bible-selection-column bible-col-verses">
-              <div class="bible-selection-column-title">Verse</div>
+              <div class="bible-selection-column-title"><span class="bible-col-title-text">Verse</span></div>
               <div class="numbers-grid" id="bible-verses-list"></div>
             </div>
           </div>
@@ -497,13 +507,13 @@
   <script src="/js/status-tooltip.js?v=1"></script>
   <script src="/js/slide-table.js?v=1"></script>
   <script src="/js/text-emphasis.js?v=2"></script>
-  <script src="/presenter/js/state.js?v=10"></script>
+  <script src="/presenter/js/state.js?v=11"></script>
   <script type="module" src="/presenter/js/tamilPhonetic.js?v=9"></script>
-  <script src="/presenter/js/songs.js?v=13"></script>
-  <script src="/presenter/js/editSong.js?v=11"></script>
-  <script src="/presenter/js/bible.js?v=12"></script>
+  <script src="/presenter/js/songs.js?v=14"></script>
+  <script src="/presenter/js/editSong.js?v=12"></script>
+  <script src="/presenter/js/bible.js?v=13"></script>
   <script src="/presenter/js/recents.js?v=11"></script>
-  <script src="/presenter/js/controls.js?v=10"></script>
+  <script src="/presenter/js/controls.js?v=11"></script>
   <script src="/presenter/js/emphasis.js?v=5"></script>
   <script src="/presenter/js/socket.js?v=17"></script>
   <script src="/presenter/js/main.js?v=10"></script>

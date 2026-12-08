@@ -739,7 +739,7 @@ async function deleteSong(songId)
       if (Number(selectedSongId) === Number(songId))
       {
         selectedSongId = 0;
-        try { localStorage.removeItem('selectedSongId'); } catch (e) {}
+        setStorageItem('selectedSongId', null);
         slideDeckSongs.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 48px;">Select a song from the library on the left.</div>';
         activeSongTitle.textContent = 'Select a Song';
         buttonDeckEditSong.style.display = 'none';
