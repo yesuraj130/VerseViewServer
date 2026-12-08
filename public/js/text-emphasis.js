@@ -468,6 +468,133 @@
     return out.htmlLines.filter(Boolean).join(' ');
   }
 
+  /**
+   * Renders full text for Presenter slide-list preview:
+   * - Keeps all original lines and words visible (no "..." ellipsis)
+   * - Highlights words in their chosen color (white text)
+   * - Displays words outside partial range dimmed/disabled (.vv-card-dimmed)
+   */
+  function renderPresenterPreviewLines(lines, emphasis)
+  {
+    const tokenized = tokenizeLines(lines);
+    const totalWords = tokenized.totalWords;
+    if (totalWords === 0)
+    {
+      return [];
+    }
+
+    const norm = normalizeEmphasis(emphasis, totalWords);
+    const hasPartial = Boolean(norm && norm.partial);
+    const visStart = hasPartial ? norm.partial.start : 0;
+    const visEnd = hasPartial ? norm.partial.end : (totalWords - 1);
+    const colorMap = buildWordColorMap(norm, totalWords);
+
+    const htmlLines = [];
+
+    for (let li = 0; li < tokenized.lines.length; li++)
+    {
+      const lineObj = tokenized.lines[li];
+      if (lineObj.isGap)
+      {
+        htmlLines.push('');
+        continue;
+      }
+
+      const tokens = lineObj.tokens;
+      const tokenStates = new Array(tokens.length);
+
+      for (let ti = 0; ti < tokens.length; ti++)
+      {
+        const tok = tokens[ti];
+        if (tok.wordIndex >= 0)
+        {
+          if (hasPartial && (tok.wordIndex < visStart || tok.wordIndex > visEnd))
+          {
+            tokenStates[ti] = 'dim';
+          }
+          else
+          {
+            const c = colorMap.get(tok.wordIndex);
+            tokenStates[ti] = c ? `hl:${c}` : 'plain';
+          }
+        }
+        else
+        {
+          tokenStates[ti] = 'space';
+        }
+      }
+
+      const htmlParts = [];
+      let openState = 'plain';
+
+      for (let ti = 0; ti < tokens.length; ti++)
+      {
+        const tok = tokens[ti];
+        let effectiveState = tokenStates[ti];
+
+        if (effectiveState === 'space')
+        {
+          // Keep highlight or dimmed span continuous across whitespace if the next word shares the same state
+          if (openState !== 'plain')
+          {
+            let nextWordState = 'plain';
+            for (let k = ti + 1; k < tokens.length; k++)
+            {
+              if (tokens[k].wordIndex >= 0)
+              {
+                nextWordState = tokenStates[k];
+                break;
+              }
+            }
+            effectiveState = (nextWordState === openState) ? openState : 'plain';
+          }
+          else
+          {
+            effectiveState = 'plain';
+          }
+        }
+
+        if (effectiveState !== openState)
+        {
+          if (openState === 'dim')
+          {
+            htmlParts.push('</span>');
+          }
+          else if (openState.startsWith('hl:'))
+          {
+            htmlParts.push('</mark>');
+          }
+
+          if (effectiveState === 'dim')
+          {
+            htmlParts.push('<span class="vv-card-dimmed">');
+          }
+          else if (effectiveState.startsWith('hl:'))
+          {
+            const color = effectiveState.slice(3);
+            htmlParts.push(`<mark class="vv-hl vv-hl-${color}">`);
+          }
+          openState = effectiveState;
+        }
+
+        htmlParts.push(escapeHtml(tok.text));
+      }
+
+      if (openState === 'dim')
+      {
+        htmlParts.push('</span>');
+      }
+      else if (openState.startsWith('hl:'))
+      {
+        htmlParts.push('</mark>');
+      }
+
+      htmlLines.push(htmlParts.join(''));
+    }
+
+    return htmlLines;
+  }
+
   return {
     ALLOWED_COLORS,
     DEFAULT_COLOR,
@@ -483,6 +610,7 @@
     buildEmphasizedOutput,
     renderEmphasizedLines,
     getEmphasizedPlainLines,
-    renderEmphasizedInline
+    renderEmphasizedInline,
+    renderPresenterPreviewLines
   };
 }));

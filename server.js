@@ -752,6 +752,7 @@ function getSongById(id)
 }
 
 const ALLOWED_EMPHASIS_COLORS = new Set(['blue', 'crimson', 'emerald', 'violet', 'amber']);
+const sessionEmphasisMap = new Map(); // In-memory session store: canonical slideKey -> sanitized emphasis
 
 function sanitizeEmphasis(raw)
 {
@@ -806,10 +807,57 @@ function getStateSlideKey(state)
   return null;
 }
 
+function getSessionEmphasisSnapshot()
+{
+  const obj = {};
+  for (const [key, val] of sessionEmphasisMap.entries())
+  {
+    obj[key] = val;
+  }
+  return obj;
+}
+
+function broadcastEmphasisMap()
+{
+  io.emit('emphasis:map', getSessionEmphasisSnapshot());
+}
+
+function setSessionEmphasis(slideKey, rawEmphasis)
+{
+  const sanitized = sanitizeEmphasis(rawEmphasis);
+  if (typeof slideKey === 'string' && slideKey.trim())
+  {
+    const cleanKey = slideKey.trim();
+    if (sanitized)
+    {
+      sessionEmphasisMap.set(cleanKey, sanitized);
+    }
+    else
+    {
+      sessionEmphasisMap.delete(cleanKey);
+    }
+  }
+  return sanitized;
+}
+
+function resolveSlideEmphasis(slideKey, explicitEmphasis)
+{
+  if (explicitEmphasis !== undefined)
+  {
+    return setSessionEmphasis(slideKey, explicitEmphasis);
+  }
+  if (slideKey && sessionEmphasisMap.has(slideKey))
+  {
+    return sessionEmphasisMap.get(slideKey);
+  }
+  return null;
+}
+
 function resolveLiveState(payload)
 {
   if (!payload) return currentState;
-  const resolvedEmphasis = sanitizeEmphasis(payload.emphasis);
+  const hasExplicitEmphasis = Object.prototype.hasOwnProperty.call(payload, 'emphasis');
+  const explicitEmphasis = hasExplicitEmphasis ? payload.emphasis : undefined;
 
   if (payload.type === 'bible' && (payload.verseInfo || (payload.bookNum && payload.chNum && payload.verseNum)))
   {
@@ -853,6 +901,8 @@ function resolveLiveState(payload)
     }
 
     const lines = lineText ? [lineText] : (Array.isArray(payload.lines) ? payload.lines : []);
+    const bibleKey = `bible:${String(versionId).replace(/\.db$/i, '').trim().toLowerCase()}:${bookNum}:${chNum}:${verseNum}`;
+    const resolvedEmphasis = resolveSlideEmphasis(bibleKey, explicitEmphasis);
 
     return {
       type: 'bible',
@@ -891,6 +941,8 @@ function resolveLiveState(payload)
       const targetSlide = indexedSong.slides ? indexedSong.slides[validSlideIndex - 1] : null;
       const lines = targetSlide ? targetSlide.lines : (indexedSong.firstLine ? [indexedSong.firstLine] : []);
       const targetRawSlide = targetSlide ? targetSlide.cleanSlide : lines.join('<BR>');
+      const songKey = `song:${indexedSong.id}:${validSlideIndex}`;
+      const resolvedEmphasis = resolveSlideEmphasis(songKey, explicitEmphasis);
 
       return {
         type: 'song',
@@ -926,6 +978,8 @@ function resolveLiveState(payload)
         while (rawLines.length > 0 && !rawLines[0]) rawLines.shift();
         while (rawLines.length > 0 && !rawLines[rawLines.length - 1]) rawLines.pop();
         const lines = rawLines.map(l => (isBamini(row.font) && l ? baminiToUnicode(l) : l));
+        const songKey = `song:${row.id}:${validSlideIndex}`;
+        const resolvedEmphasis = resolveSlideEmphasis(songKey, explicitEmphasis);
 
         return {
           type: 'song',
@@ -956,6 +1010,7 @@ function resolveLiveState(payload)
     ? payload.lines
     : (payload.rawSlide ? payload.rawSlide.split('<BR>') : []);
   const lines = rawLines.map(l => (isBamini(payload.font) ? baminiToUnicode(l) : l));
+  const fallbackEmphasis = sanitizeEmphasis(explicitEmphasis);
 
   return {
     ...currentState,
@@ -971,7 +1026,7 @@ function resolveLiveState(payload)
     font: payload.font || '',
     font2: payload.font2 || '',
     verseInfo: payload.verseInfo || null,
-    emphasis: resolvedEmphasis,
+    emphasis: fallbackEmphasis,
     updatedAt: Date.now()
   };
 }
@@ -1038,9 +1093,10 @@ io.on('connection', (socket) =>
   });
   broadcastStats();
 
-  // Immediately push current authoritative state and sync metadata upon connection
+  // Immediately push current authoritative state, sync metadata, and session emphasis map upon connection
   socket.emit('display:update', currentState);
   socket.emit('sync:meta', getSyncMeta());
+  socket.emit('emphasis:map', getSessionEmphasisSnapshot());
 
   socket.on('role:register', (data) =>
   {
@@ -1064,6 +1120,7 @@ io.on('connection', (socket) =>
   {
     socket.emit('display:update', currentState);
     socket.emit('sync:meta', getSyncMeta());
+    socket.emit('emphasis:map', getSessionEmphasisSnapshot());
   });
 
   socket.on('song:edit:start', (data) =>
@@ -1107,28 +1164,60 @@ io.on('connection', (socket) =>
   socket.on('action:present', (payload) =>
   {
     if (!payload) return;
+    const hadExplicitEmphasis = Object.prototype.hasOwnProperty.call(payload, 'emphasis');
     currentState = resolveLiveState(payload);
     broadcastState();
+    if (hadExplicitEmphasis)
+    {
+      broadcastEmphasisMap();
+    }
   });
 
-  // Action: Update Live Emphasis (Word Highlighting & Partial Excerpt)
+  // Action: Save / Update Session Emphasis (Works for both Live & Non-Live slides)
   socket.on('action:emphasis', (payload) =>
   {
-    if (!currentState || currentState.status !== 'live' || currentState.type === 'none') return;
-    if (payload && payload.targetKey)
+    const activeKey = (currentState && currentState.status === 'live' && currentState.type !== 'none')
+      ? getStateSlideKey(currentState)
+      : null;
+    const targetKey = (payload && typeof payload.targetKey === 'string' && payload.targetKey.trim())
+      ? payload.targetKey.trim()
+      : activeKey;
+
+    if (!targetKey) return;
+
+    const sanitized = setSessionEmphasis(targetKey, payload ? payload.emphasis : null);
+    broadcastEmphasisMap();
+
+    if (activeKey && targetKey === activeKey)
     {
-      const activeKey = getStateSlideKey(currentState);
-      if (activeKey && String(payload.targetKey) !== activeKey)
-      {
-        return; // Guard against stale multi-user race after slide changed
-      }
+      currentState = {
+        ...currentState,
+        emphasis: sanitized,
+        updatedAt: Date.now()
+      };
+      broadcastState({ skipRecent: true });
     }
-    currentState = {
-      ...currentState,
-      emphasis: sanitizeEmphasis(payload ? payload.emphasis : null),
-      updatedAt: Date.now()
-    };
-    broadcastState({ skipRecent: true });
+  });
+
+  // Action: Clear All Saved Session Emphasis
+  socket.on('action:emphasis:clear-all', () =>
+  {
+    if (sessionEmphasisMap.size === 0 && (!currentState || !currentState.emphasis))
+    {
+      return;
+    }
+    sessionEmphasisMap.clear();
+    broadcastEmphasisMap();
+
+    if (currentState && currentState.status === 'live' && currentState.type !== 'none' && currentState.emphasis)
+    {
+      currentState = {
+        ...currentState,
+        emphasis: null,
+        updatedAt: Date.now()
+      };
+      broadcastState({ skipRecent: true });
+    }
   });
 
   // Action: Previous Slide or Verse (Server-Managed Navigation)
@@ -1338,6 +1427,171 @@ app.get('/api/config', (req, res) =>
 app.get('/api/state', (req, res) =>
 {
   res.json(currentState);
+});
+
+// API: Current Session Emphasis Map (In-Memory)
+app.get('/api/emphasis', (req, res) =>
+{
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getSessionEmphasisSnapshot());
+});
+
+function resolveEmphasisKeyDetails(slideKey, emphasis)
+{
+  const activeKey = (currentState && currentState.status === 'live' && currentState.type !== 'none')
+    ? getStateSlideKey(currentState)
+    : null;
+  const isLive = Boolean(activeKey && activeKey === slideKey);
+
+  if (slideKey.startsWith('song:'))
+  {
+    const parts = slideKey.split(':');
+    const songId = Number(parts[1]);
+    const slideIndex = Math.max(1, Number(parts[2]) || 1);
+    const indexedSong = songSearchIndex.get(songId);
+
+    if (indexedSong)
+    {
+      const totalSlides = indexedSong.slideCount || 1;
+      const validIdx = Math.min(slideIndex, totalSlides);
+      const targetSlide = indexedSong.slides ? indexedSong.slides[validIdx - 1] : null;
+      const lines = targetSlide ? targetSlide.lines : (indexedSong.firstLine ? [indexedSong.firstLine] : []);
+      return {
+        key: slideKey,
+        type: 'song',
+        songId,
+        slideIndex: validIdx,
+        totalSlides,
+        title: `${indexedSong.name || 'Song'} • Slide ${validIdx}`,
+        lines,
+        font: indexedSong.font || 'Baloo Thambi',
+        verseInfo: null,
+        emphasis,
+        isLive
+      };
+    }
+
+    try
+    {
+      const row = getSongById(songId);
+      if (row)
+      {
+        const rawSlides = row.lyrics ? row.lyrics.split('<slide>').filter(s => s.trim().length > 0) : [];
+        const totalSlides = rawSlides.length || 1;
+        const validIdx = Math.min(slideIndex, totalSlides);
+        const targetRawSlide = rawSlides[validIdx - 1] || '';
+        const rawLines = targetRawSlide
+          ? targetRawSlide.split(/<BR>|\r?\n/i).map(l => l.replace(/<[^>]*>/g, '').trim())
+          : [];
+        while (rawLines.length > 0 && !rawLines[0]) rawLines.shift();
+        while (rawLines.length > 0 && !rawLines[rawLines.length - 1]) rawLines.pop();
+        const lines = rawLines.map(l => (isBamini(row.font) && l ? baminiToUnicode(l) : l));
+        return {
+          key: slideKey,
+          type: 'song',
+          songId,
+          slideIndex: validIdx,
+          totalSlides,
+          title: `${row.name || 'Song'} • Slide ${validIdx}`,
+          lines,
+          font: row.font || 'Baloo Thambi',
+          verseInfo: null,
+          emphasis,
+          isLive
+        };
+      }
+    }
+    catch (e)
+    {
+      console.error('Error resolving song for emphasis details:', e);
+    }
+  }
+  else if (slideKey.startsWith('bible:'))
+  {
+    const parts = slideKey.split(':');
+    const verKey = parts[1] || 'tamil';
+    const bookNum = Number(parts[2]) || 1;
+    const chNum = Number(parts[3]) || 1;
+    const verseNum = Number(parts[4]) || 1;
+
+    const versions = getVersionMetadata();
+    const ver = versions.find((v) =>
+    {
+      const cleanId = String(v.id || '').replace(/\.db$/i, '').trim().toLowerCase();
+      const cleanFile = String(v.file || v.dbFile || '').replace(/\.db$/i, '').trim().toLowerCase();
+      return cleanId === verKey || cleanFile === verKey;
+    });
+    const versionId = ver ? ver.id : verKey;
+    const versionName = ver ? ver.name : verKey;
+    const bookName = (ver && ver.books && ver.books[bookNum - 1]) ? ver.books[bookNum - 1] : `Book ${bookNum}`;
+
+    let lineText = '';
+    const memVerse = getVerseFromMemory(versionId, bookNum, chNum, verseNum);
+    if (memVerse && memVerse.word)
+    {
+      lineText = memVerse.word;
+    }
+    else
+    {
+      const db = getBibleDb(versionId);
+      if (db)
+      {
+        try
+        {
+          const stmt = getBibleVerseStmt(db);
+          const row = stmt.get(bookNum, chNum, verseNum);
+          if (row && row.word) lineText = row.word;
+        }
+        catch (e)
+        {
+          console.error('Error resolving bible verse for emphasis details:', e);
+        }
+      }
+    }
+
+    return {
+      key: slideKey,
+      type: 'bible',
+      songId: null,
+      slideIndex: verseNum,
+      title: `${bookName} ${chNum}:${verseNum}`,
+      versionName,
+      lines: lineText ? [lineText] : [],
+      font: '',
+      verseInfo: {
+        version: versionId,
+        versionId,
+        bookNum,
+        chNum,
+        verseNum
+      },
+      emphasis,
+      isLive
+    };
+  }
+
+  return {
+    key: slideKey,
+    type: 'unknown',
+    title: slideKey,
+    lines: [],
+    font: '',
+    verseInfo: null,
+    emphasis,
+    isLive
+  };
+}
+
+// API: Detailed List of Saved Session Emphasis Slides (For Clear All Review Dialog)
+app.get('/api/emphasis/details', (req, res) =>
+{
+  res.setHeader('Cache-Control', 'no-store');
+  const items = [];
+  for (const [key, emph] of sessionEmphasisMap.entries())
+  {
+    items.push(resolveEmphasisKeyDetails(key, emph));
+  }
+  res.json({ items });
 });
 
 app.post('/api/state', (req, res) =>

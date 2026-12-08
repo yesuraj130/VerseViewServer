@@ -550,6 +550,15 @@ function renderBibleTabSearchResults(results, query, meta = {})
 
     resultsList.appendChild(verseSlide);
   });
+
+  if (typeof highlightActiveInDecks === 'function' && (window.liveState || (typeof liveState !== 'undefined' ? liveState : null)))
+  {
+    highlightActiveInDecks(window.liveState || liveState);
+  }
+  else if (typeof window.refreshDeckEmphasisPreviews === 'function')
+  {
+    window.refreshDeckEmphasisPreviews();
+  }
 }
 
 //#region Loading
@@ -1074,6 +1083,10 @@ function renderBibleVersesSlides(bibleChapterVersesText)
   if (typeof highlightActiveInDecks === 'function' && (window.liveState || (typeof liveState !== 'undefined' ? liveState : null)))
   {
     highlightActiveInDecks(window.liveState || liveState);
+  }
+  else if (typeof window.refreshDeckEmphasisPreviews === 'function')
+  {
+    window.refreshDeckEmphasisPreviews();
   }
 }
 //#endregion

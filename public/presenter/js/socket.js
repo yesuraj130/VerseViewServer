@@ -205,7 +205,15 @@ async function syncPresenterState()
 {
   try
   {
-    const res = await fetch('/api/state');
+    const [res, emphRes] = await Promise.all([
+      fetch('/api/state'),
+      fetch('/api/emphasis').catch(() => null)
+    ]);
+    if (emphRes && emphRes.ok && typeof window.onEmphasisMapUpdate === 'function')
+    {
+      const emphMap = await emphRes.json();
+      window.onEmphasisMapUpdate(emphMap);
+    }
     if (res.ok)
     {
       const state = await res.json();
@@ -381,6 +389,14 @@ if (socket)
     if (typeof updateVirtualSongList === 'function' && prevSongId !== currentSongId)
     {
       updateVirtualSongList(true);
+    }
+  });
+
+  socket.on('emphasis:map', (mapObj) =>
+  {
+    if (typeof window.onEmphasisMapUpdate === 'function')
+    {
+      window.onEmphasisMapUpdate(mapObj);
     }
   });
 
@@ -568,13 +584,15 @@ function updateLiveMonitor(state)
   }
   else
   {
-    const hasEmph = (typeof window.TextEmphasis !== 'undefined') && window.TextEmphasis.hasEmphasis(state.emphasis);
+    const hasEmph = Boolean(window.TextEmphasis && window.TextEmphasis.hasEmphasis(state.emphasis));
     if (hasEmph)
     {
-      const isPart = Boolean(state.emphasis && state.emphasis.partial);
-      const isHl = Boolean(state.emphasis && Array.isArray(state.emphasis.highlights) && state.emphasis.highlights.length > 0);
+      const hasPartial = Boolean(state.emphasis && state.emphasis.partial);
+      const hasHl = Boolean(state.emphasis && Array.isArray(state.emphasis.highlights) && state.emphasis.highlights.length > 0);
       liveStatusBadge.className = 'live-badge badge-focus';
-      liveStatusBadge.textContent = (isPart && isHl) ? 'LIVE • FOCUS' : (isPart ? 'LIVE • PARTIAL' : 'LIVE • HL');
+      liveStatusBadge.textContent = (hasPartial && hasHl)
+        ? 'LIVE • FOCUS'
+        : (hasPartial ? 'LIVE • PARTIAL' : 'LIVE • HL');
     }
     else
     {
@@ -605,12 +623,12 @@ function updateLiveMonitor(state)
       }
     }
     let firstLine = (state.lines && state.lines.length > 0) ? state.lines[0] : (state.reference || '');
-    if (hasEmph && state.lines && state.lines.length > 0)
+    if (hasEmph && window.TextEmphasis && Array.isArray(state.lines) && state.lines.length > 0)
     {
-      const plainLines = window.TextEmphasis.getEmphasizedPlainLines(state.lines, state.emphasis);
-      if (plainLines.length > 0 && plainLines[0])
+      const empLines = window.TextEmphasis.getEmphasizedPlainLines(state.lines, state.emphasis);
+      if (empLines && empLines.length > 0 && empLines[0])
       {
-        firstLine = plainLines[0];
+        firstLine = empLines[0];
       }
     }
     if (liveLineText)
@@ -850,5 +868,11 @@ function highlightActiveInDecks(state)
         if (card.classList.contains('live')) card.classList.remove('live');
       }
     });
+  }
+
+  // 6. Refresh slide-list emphasis previews across all decks
+  if (typeof window.refreshDeckEmphasisPreviews === 'function')
+  {
+    window.refreshDeckEmphasisPreviews();
   }
 }

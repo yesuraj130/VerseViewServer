@@ -875,6 +875,10 @@ function renderSongSlides(song)
   {
     highlightActiveInDecks(window.liveState);
   }
+  else if (typeof window.refreshDeckEmphasisPreviews === 'function')
+  {
+    window.refreshDeckEmphasisPreviews();
+  }
 }
 
 function presentSlide(slide, slideIndexOverride)

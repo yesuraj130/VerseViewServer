@@ -14,6 +14,9 @@
   let isInitialized = false;
   let contextMenuEl = null;
   let dialogEl = null;
+  let manageDialogEl = null;
+  let manageOpen = false;
+  let manageFetchId = 0;
 
   // Context menu target & touch long-press state
   let menuTarget = null;
@@ -40,6 +43,9 @@
   let paintTouched = false;
   let lastPaintedWordIdx = -1;
 
+  // Server-synced in-memory session emphasis map: { [slideKey]: emphasis }
+  let sessionEmphasisMap = {};
+
   function getTE()
   {
     return window.TextEmphasis || null;
@@ -64,6 +70,37 @@
     const tKey = getTargetKey(target);
     const lKey = getTargetKey(live);
     return Boolean(tKey && lKey && tKey === lKey);
+  }
+
+  function getSavedEmphasisForKey(key)
+  {
+    if (!key || !sessionEmphasisMap) return null;
+    const emph = sessionEmphasisMap[key] || null;
+    const TE = getTE();
+    return (emph && TE && TE.hasEmphasis(emph)) ? emph : null;
+  }
+
+  function getSavedEmphasisCount()
+  {
+    if (!sessionEmphasisMap || typeof sessionEmphasisMap !== 'object') return 0;
+    return Object.keys(sessionEmphasisMap).length;
+  }
+
+  function getEffectiveEmphasisForTarget(target)
+  {
+    const key = getTargetKey(target);
+    const saved = getSavedEmphasisForKey(key);
+    if (saved) return saved;
+    if (isTargetCurrentlyLive(target))
+    {
+      const live = getCurrentLiveState();
+      const TE = getTE();
+      if (live && live.emphasis && TE && TE.hasEmphasis(live.emphasis))
+      {
+        return live.emphasis;
+      }
+    }
+    return null;
   }
 
   function isTableTarget(target)
@@ -133,7 +170,7 @@
     }
   }
 
-  function emitLiveEmphasis(target, emphasis)
+  function emitEmphasisUpdate(target, emphasis)
   {
     if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
     {
@@ -153,6 +190,7 @@
     }
 
     const targetKey = getTargetKey(target);
+    if (!targetKey) return false;
     window.socket.emit('action:emphasis', {
       targetKey,
       emphasis: emphasis || null
@@ -160,13 +198,13 @@
     return true;
   }
 
-  function emitPresentWithEmphasis(target, emphasis)
+  function emitClearAllEmphasis()
   {
     if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
     {
       if (typeof window.showOfflineToast === 'function')
       {
-        window.showOfflineToast('Offline — slide not sent to display');
+        window.showOfflineToast('Offline — clear all focus ignored');
       }
       return false;
     }
@@ -174,37 +212,103 @@
     {
       if (typeof window.showOfflineToast === 'function')
       {
-        window.showOfflineToast('Offline — slide not sent to display');
+        window.showOfflineToast('Offline — clear all focus ignored');
       }
       return false;
     }
 
-    if (target.type === 'song' && target.songId)
+    window.socket.emit('action:emphasis:clear-all');
+    return true;
+  }
+
+  function updateClearAllTopButton()
+  {
+    const btn = document.getElementById('btn-clear-all-emphasis');
+    const countEl = document.getElementById('clear-all-emphasis-count');
+    if (!btn) return;
+    const count = getSavedEmphasisCount();
+    if (count > 0)
     {
-      window.socket.emit('action:present', {
-        type: 'song',
-        songId: Number(target.songId),
-        slideIndex: Math.max(1, Number(target.slideIndex) || 1),
-        emphasis: emphasis || null
-      });
-      return true;
+      btn.style.display = 'inline-flex';
+      btn.title = `Clear All Saved Highlights & Partial Focus (${count})`;
+      if (countEl) countEl.textContent = String(count);
     }
-    if (target.type === 'bible' && target.verseInfo)
+    else
     {
-      window.socket.emit('action:present', {
-        type: 'bible',
-        title: target.title || '',
-        verseInfo: {
-          version: target.verseInfo.version || target.verseInfo.versionId || 'tamil',
-          bookNum: Number(target.verseInfo.bookNum) || 1,
-          chNum: Number(target.verseInfo.chNum) || 1,
-          verseNum: Number(target.verseInfo.verseNum) || 1
-        },
-        emphasis: emphasis || null
-      });
-      return true;
+      btn.style.display = 'none';
+      if (countEl) countEl.textContent = '0';
     }
-    return false;
+  }
+
+  function applyEmphasisPreviewToCard(card, deckType)
+  {
+    const TE = getTE();
+    if (!TE || !card || !card._vvEmphasisSource) return;
+
+    const src = card._vvEmphasisSource;
+    if (isTableTarget(src)) return;
+
+    const contentEl = (deckType === 'bible-search')
+      ? card.querySelector('.bible-slide-text')
+      : card.querySelector('.slide-card-content');
+    if (!contentEl) return;
+
+    const emph = getEffectiveEmphasisForTarget(src);
+    if (emph && TE.hasEmphasis(emph))
+    {
+      if (contentEl._vvOrigHtml === undefined)
+      {
+        contentEl._vvOrigHtml = contentEl.innerHTML;
+      }
+
+      const previewLines = TE.renderPresenterPreviewLines(src.lines || [], emph);
+      if (deckType === 'song')
+      {
+        contentEl.innerHTML = previewLines.map((line) => (
+          line ? `<div>${line}</div>` : `<div class="slide-line-gap">&nbsp;</div>`
+        )).join('');
+      }
+      else if (deckType === 'bible-chapter')
+      {
+        const vNum = src.verseInfo ? src.verseInfo.verseNum : '';
+        const verseHtml = previewLines.filter(Boolean).join(' ');
+        contentEl.innerHTML = `<span class="verse-number">${TE.escapeHtml(String(vNum))}</span>${verseHtml}`;
+      }
+      else if (deckType === 'bible-search')
+      {
+        contentEl.innerHTML = previewLines.filter(Boolean).join(' ');
+      }
+      card.classList.add('has-emphasis');
+    }
+    else
+    {
+      if (contentEl._vvOrigHtml !== undefined)
+      {
+        contentEl.innerHTML = contentEl._vvOrigHtml;
+        delete contentEl._vvOrigHtml;
+      }
+      card.classList.remove('has-emphasis');
+    }
+  }
+
+  function refreshDeckEmphasisPreviews()
+  {
+    const decks = [
+      { id: 'slide-deck-songs', type: 'song' },
+      { id: 'slide-deck-bible', type: 'bible-chapter' },
+      { id: 'bible-search-tab-results-list', type: 'bible-search' }
+    ];
+
+    for (let i = 0; i < decks.length; i++)
+    {
+      const container = document.getElementById(decks[i].id);
+      if (!container) continue;
+      const cards = container.querySelectorAll('.slide-card');
+      for (let j = 0; j < cards.length; j++)
+      {
+        applyEmphasisPreviewToCard(cards[j], decks[i].type);
+      }
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -214,28 +318,7 @@
   {
     if (!el) return null;
 
-    // 1. Top LIVE Indicator Pill
-    const livePill = el.closest('#live-indicator-pill');
-    if (livePill)
-    {
-      const live = getCurrentLiveState();
-      if (!live || live.status !== 'live' || live.type === 'none') return null;
-      return {
-        type: live.type,
-        songId: live.songId || null,
-        slideIndex: live.slideIndex || 1,
-        verseInfo: live.verseInfo ? { ...live.verseInfo } : null,
-        title: live.type === 'song'
-          ? `${live.title || 'Song'} • Slide ${live.slideIndex || 1}`
-          : (live.title || live.reference || 'Live Scripture'),
-        lines: Array.isArray(live.lines) ? live.lines.slice() : [],
-        rawSlide: live.rawSlide || '',
-        font: live.font || '',
-        fromLivePill: true
-      };
-    }
-
-    // 2. Slide Cards (Songs, Bible Chapter, Bible Search, Recents)
+    // Slide Cards (Songs, Bible Chapter, Bible Search, Recents)
     const card = el.closest('.slide-card');
     if (!card) return null;
 
@@ -378,11 +461,11 @@
     menuTarget = target;
 
     const isLive = isTargetCurrentlyLive(target);
-    const live = isLive ? getCurrentLiveState() : null;
     const TE = getTE();
-    const activeEmph = (isLive && live && live.emphasis && TE && TE.hasEmphasis(live.emphasis)) ? live.emphasis : null;
+    const activeEmph = getEffectiveEmphasisForTarget(target);
     const hasHl = Boolean(activeEmph && Array.isArray(activeEmph.highlights) && activeEmph.highlights.length > 0);
     const hasPartial = Boolean(activeEmph && activeEmph.partial);
+    const totalSavedCount = getSavedEmphasisCount();
     const isTable = isTableTarget(target);
 
     const safeTitle = TE ? TE.escapeHtml(target.title || 'Slide') : (target.title || 'Slide');
@@ -413,7 +496,7 @@
         </button>
       `;
 
-      if (isLive && (hasHl || hasPartial))
+      if (hasHl || hasPartial)
       {
         html += `<div class="em-ctx-divider"></div>`;
         if (hasHl)
@@ -437,13 +520,24 @@
         if (hasHl && hasPartial)
         {
           html += `
-            <button type="button" class="em-ctx-item em-ctx-item-danger" data-em-action="clear-all">
+            <button type="button" class="em-ctx-item em-ctx-item-danger" data-em-action="clear-slide">
               <span class="em-ctx-icon">↺</span>
-              <span>Clear All Focus</span>
+              <span>Clear Slide Focus</span>
             </button>
           `;
         }
       }
+    }
+
+    if (totalSavedCount > 0)
+    {
+      html += `<div class="em-ctx-divider"></div>`;
+      html += `
+        <button type="button" class="em-ctx-item em-ctx-item-danger" data-em-action="clear-all-session">
+          <span class="em-ctx-icon">⌫</span>
+          <span>Clear All Focus (${totalSavedCount})</span>
+        </button>
+      `;
     }
 
     contextMenuEl.innerHTML = html;
@@ -479,8 +573,7 @@
     closeContextMenu();
     if (!target) return;
 
-    const live = getCurrentLiveState();
-    const activeEmph = (isTargetCurrentlyLive(target) && live && live.emphasis) ? live.emphasis : null;
+    const activeEmph = getEffectiveEmphasisForTarget(target);
 
     if (action === 'open-highlight')
     {
@@ -495,18 +588,22 @@
       const next = (activeEmph && activeEmph.partial)
         ? { partial: activeEmph.partial, highlights: [] }
         : null;
-      emitLiveEmphasis(target, next);
+      emitEmphasisUpdate(target, next);
     }
     else if (action === 'clear-partial')
     {
       const next = (activeEmph && Array.isArray(activeEmph.highlights) && activeEmph.highlights.length > 0)
         ? { partial: null, highlights: activeEmph.highlights }
         : null;
-      emitLiveEmphasis(target, next);
+      emitEmphasisUpdate(target, next);
     }
-    else if (action === 'clear-all')
+    else if (action === 'clear-slide' || action === 'clear-all')
     {
-      emitLiveEmphasis(target, null);
+      emitEmphasisUpdate(target, null);
+    }
+    else if (action === 'clear-all-session')
+    {
+      openManageEmphasisDialog();
     }
   }
 
@@ -547,15 +644,8 @@
       return;
     }
 
-    if (wasLiveWhenOpened)
-    {
-      const live = getCurrentLiveState();
-      loadEmphasisIntoLocal(live ? live.emphasis : null, totalWordCount);
-    }
-    else
-    {
-      loadEmphasisIntoLocal(null, totalWordCount);
-    }
+    const existingEmph = getEffectiveEmphasisForTarget(target);
+    loadEmphasisIntoLocal(existingEmph, totalWordCount);
 
     modalOpen = true;
     dialogEl.style.display = 'flex';
@@ -587,7 +677,7 @@
     if (!modalOpen || !modalTarget) return;
     if (!isTargetCurrentlyLive(modalTarget)) return;
     const payload = buildEmphasisPayload();
-    emitLiveEmphasis(modalTarget, payload);
+    emitEmphasisUpdate(modalTarget, payload);
   }
 
   function renderModalContents()
@@ -613,7 +703,7 @@
     const btnClearHl = document.getElementById('em-btn-clear-hl');
     const btnClearAll = document.getElementById('em-btn-clear-all');
     const footerSyncNote = document.getElementById('em-footer-sync-note');
-    const btnPresentFocus = document.getElementById('em-btn-present-focus');
+    const btnSaveFocus = document.getElementById('em-btn-save-focus');
     const btnDone = document.getElementById('em-btn-done');
 
     if (titleEl) titleEl.textContent = modalTarget.title || 'Highlight & Partial Focus';
@@ -689,7 +779,7 @@
 
     // Footer buttons
     if (footerSyncNote) footerSyncNote.style.display = isLive ? 'inline-flex' : 'none';
-    if (btnPresentFocus) btnPresentFocus.style.display = isLive ? 'none' : 'inline-flex';
+    if (btnSaveFocus) btnSaveFocus.style.display = isLive ? 'none' : 'inline-flex';
     if (btnDone) btnDone.textContent = isLive ? 'Done' : 'Cancel';
 
     renderWordCanvas();
@@ -1021,19 +1111,17 @@
       });
     }
 
-    // Present with Focus (for non-live target)
-    const btnPresentFocus = document.getElementById('em-btn-present-focus');
-    if (btnPresentFocus)
+    // Save Focus (for non-live target — saves in server session memory without going live)
+    const btnSaveFocus = document.getElementById('em-btn-save-focus');
+    if (btnSaveFocus)
     {
-      btnPresentFocus.addEventListener('click', () =>
+      btnSaveFocus.addEventListener('click', () =>
       {
         if (!modalTarget) return;
         const payload = buildEmphasisPayload();
-        const sent = emitPresentWithEmphasis(modalTarget, payload);
+        const sent = emitEmphasisUpdate(modalTarget, payload);
         if (sent)
         {
-          wasLiveWhenOpened = true;
-          remoteSlideChangedTo = null;
           closeEmphasisDialog();
         }
       });
@@ -1052,8 +1140,238 @@
   }
 
   // -------------------------------------------------------------------------
-  // Multi-User Real-Time Synchronization Hook (called from socket.js)
+  // Saved Highlights & Partial Slides Review / Clear All Confirmation Dialog
   // -------------------------------------------------------------------------
+  function closeManageEmphasisDialog()
+  {
+    if (!manageDialogEl) return;
+    const wasOpen = manageOpen;
+    manageOpen = false;
+    manageDialogEl.style.display = 'none';
+    if (wasOpen && window.DialogBackManager)
+    {
+      window.DialogBackManager.pop('emphasis-manage-dialog');
+    }
+  }
+
+  function renderManageEmphasisItems(items)
+  {
+    const listEl = document.getElementById('em-manage-list');
+    const countBadge = document.getElementById('em-manage-count-badge');
+    const confirmBtn = document.getElementById('em-manage-btn-confirm-clear');
+    const TE = getTE();
+    if (!listEl || !TE) return;
+
+    const safeItems = Array.isArray(items) ? items : [];
+    if (countBadge) countBadge.textContent = String(safeItems.length);
+    if (confirmBtn)
+    {
+      confirmBtn.disabled = safeItems.length === 0;
+      confirmBtn.textContent = safeItems.length > 0 ? `Clear All (${safeItems.length})` : 'Clear All';
+    }
+
+    if (safeItems.length === 0)
+    {
+      listEl.innerHTML = `<div class="em-manage-empty">No highlighted or partial slides right now.</div>`;
+      return;
+    }
+
+    let html = '';
+    for (let i = 0; i < safeItems.length; i++)
+    {
+      const item = safeItems[i];
+      const safeKey = TE.escapeHtml(item.key || '');
+      const safeTitle = TE.escapeHtml(item.title || item.key || 'Slide');
+      const isBible = item.type === 'bible';
+      const titleClass = isBible ? 'em-manage-card-title is-bible' : 'em-manage-card-title is-song';
+      const verHtml = (isBible && item.versionName)
+        ? `<span class="em-manage-card-ver">(${TE.escapeHtml(item.versionName)})</span>`
+        : '';
+      const liveTagHtml = item.isLive
+        ? `<span class="em-ctx-live-tag">LIVE</span>`
+        : '';
+
+      const previewLines = TE.renderPresenterPreviewLines(item.lines || [], item.emphasis);
+      let bodyHtml = '';
+      if (isBible)
+      {
+        const vNum = item.verseInfo && item.verseInfo.verseNum ? item.verseInfo.verseNum : '';
+        const verseHtml = previewLines.filter(Boolean).join(' ');
+        bodyHtml = vNum
+          ? `<span class="verse-number">${TE.escapeHtml(String(vNum))}</span>${verseHtml}`
+          : verseHtml;
+      }
+      else
+      {
+        bodyHtml = previewLines.map((line) => (
+          line ? `<div>${line}</div>` : `<div class="slide-line-gap">&nbsp;</div>`
+        )).join('');
+      }
+
+      const fontFam = resolveFontFamily(item);
+      const cardClass = item.isLive ? 'slide-card live has-emphasis' : 'slide-card has-emphasis';
+
+      html += `
+        <div class="${cardClass}" data-em-key="${safeKey}">
+          <div class="em-manage-card-header">
+            <div class="em-manage-card-title-group">
+              <span class="${titleClass}" title="${safeTitle}">${safeTitle}</span>
+              ${verHtml}
+              ${liveTagHtml}
+            </div>
+            <div class="em-manage-card-actions">
+              <button type="button" class="em-manage-btn-clear-one" data-clear-key="${safeKey}" title="Clear focus from this slide">Clear</button>
+            </div>
+          </div>
+          <div class="slide-card-content" style="font-family: ${fontFam};">${bodyHtml}</div>
+        </div>
+      `;
+    }
+
+    listEl.innerHTML = html;
+  }
+
+  async function refreshManageEmphasisDialog()
+  {
+    if (!manageOpen || !manageDialogEl) return;
+    const myFetchId = ++manageFetchId;
+    const listEl = document.getElementById('em-manage-list');
+
+    try
+    {
+      const res = await fetch('/api/emphasis/details');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!manageOpen || myFetchId !== manageFetchId) return;
+      renderManageEmphasisItems(data && Array.isArray(data.items) ? data.items : []);
+    }
+    catch (err)
+    {
+      if (!manageOpen || myFetchId !== manageFetchId) return;
+      console.warn('Could not load saved emphasis details:', err);
+      if (listEl)
+      {
+        listEl.innerHTML = `<div class="em-manage-empty">Could not load highlighted slides.</div>`;
+      }
+    }
+  }
+
+  function openManageEmphasisDialog()
+  {
+    if (!manageDialogEl) return;
+    const listEl = document.getElementById('em-manage-list');
+    const countBadge = document.getElementById('em-manage-count-badge');
+    const confirmBtn = document.getElementById('em-manage-btn-confirm-clear');
+    const count = getSavedEmphasisCount();
+
+    if (countBadge) countBadge.textContent = String(count);
+    if (confirmBtn)
+    {
+      confirmBtn.disabled = count === 0;
+      confirmBtn.textContent = count > 0 ? `Clear All (${count})` : 'Clear All';
+    }
+    if (listEl)
+    {
+      listEl.innerHTML = `<div class="em-manage-empty">Loading highlighted slides...</div>`;
+    }
+
+    const wasOpen = manageOpen;
+    manageOpen = true;
+    manageDialogEl.style.display = 'flex';
+
+    if (!wasOpen && window.DialogBackManager)
+    {
+      window.DialogBackManager.push('emphasis-manage-dialog', closeManageEmphasisDialog);
+    }
+
+    refreshManageEmphasisDialog();
+  }
+
+  function bindManageDialogEvents()
+  {
+    if (!manageDialogEl) return;
+
+    const btnClose = document.getElementById('em-manage-btn-close');
+    const btnCancel = document.getElementById('em-manage-btn-cancel');
+    const btnConfirm = document.getElementById('em-manage-btn-confirm-clear');
+    const listEl = document.getElementById('em-manage-list');
+
+    if (btnClose) btnClose.addEventListener('click', closeManageEmphasisDialog);
+    if (btnCancel) btnCancel.addEventListener('click', closeManageEmphasisDialog);
+
+    if (btnConfirm)
+    {
+      btnConfirm.addEventListener('click', () =>
+      {
+        const sent = emitClearAllEmphasis();
+        if (sent)
+        {
+          closeManageEmphasisDialog();
+        }
+      });
+    }
+
+    if (listEl)
+    {
+      listEl.addEventListener('click', (e) =>
+      {
+        const clearBtn = e.target.closest('[data-clear-key]');
+        if (!clearBtn) return;
+        const targetKey = clearBtn.getAttribute('data-clear-key');
+        if (!targetKey) return;
+
+        if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+        {
+          if (typeof window.showOfflineToast === 'function')
+          {
+            window.showOfflineToast('Offline — emphasis update ignored');
+          }
+          return;
+        }
+        if (!window.socket || !window.socket.connected)
+        {
+          if (typeof window.showOfflineToast === 'function')
+          {
+            window.showOfflineToast('Offline — emphasis update ignored');
+          }
+          return;
+        }
+
+        window.socket.emit('action:emphasis', {
+          targetKey,
+          emphasis: null
+        });
+      });
+    }
+
+    manageDialogEl.addEventListener('click', (e) =>
+    {
+      if (e.target === manageDialogEl) closeManageEmphasisDialog();
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Multi-User Real-Time Synchronization Hooks (called from socket.js)
+  // -------------------------------------------------------------------------
+  function onEmphasisMapUpdate(mapObj)
+  {
+    sessionEmphasisMap = (mapObj && typeof mapObj === 'object') ? { ...mapObj } : {};
+    updateClearAllTopButton();
+    refreshDeckEmphasisPreviews();
+
+    if (manageOpen)
+    {
+      if (getSavedEmphasisCount() === 0)
+      {
+        closeManageEmphasisDialog();
+      }
+      else
+      {
+        refreshManageEmphasisDialog();
+      }
+    }
+  }
+
   function onEmphasisLiveStateUpdate(state)
   {
     if (!modalOpen || !modalTarget) return;
@@ -1066,13 +1384,14 @@
 
     if (modalKey && liveKey && modalKey === liveKey)
     {
+      const alreadyLive = wasLiveWhenOpened;
       wasLiveWhenOpened = true;
       remoteSlideChangedTo = null;
-      if (!isPainting)
+      if (alreadyLive && !isPainting)
       {
         loadEmphasisIntoLocal(state.emphasis, totalWordCount);
-        renderModalContents();
       }
+      renderModalContents();
     }
     else if (wasLiveWhenOpened)
     {
@@ -1088,7 +1407,6 @@
   function isEligibleTriggerTarget(el)
   {
     if (!el || !el.closest) return false;
-    if (el.closest('#live-indicator-pill')) return true;
     const card = el.closest('.slide-card');
     if (!card) return false;
     return Boolean(
@@ -1115,6 +1433,7 @@
 
     contextMenuEl = document.getElementById('emphasis-context-menu');
     dialogEl = document.getElementById('emphasis-focus-dialog');
+    manageDialogEl = document.getElementById('emphasis-manage-dialog');
 
     if (contextMenuEl)
     {
@@ -1208,6 +1527,10 @@
         {
           closeContextMenu();
         }
+        else if (manageOpen)
+        {
+          closeManageEmphasisDialog();
+        }
         else if (modalOpen)
         {
           closeEmphasisDialog();
@@ -1215,10 +1538,27 @@
       }
     });
 
+    // Top bar conditional Clear All Saved Focus button (opens review/confirm dialog)
+    const btnClearAllTop = document.getElementById('btn-clear-all-emphasis');
+    if (btnClearAllTop)
+    {
+      btnClearAllTop.addEventListener('click', () =>
+      {
+        openManageEmphasisDialog();
+      });
+    }
+    updateClearAllTopButton();
+
     bindModalEvents();
+    bindManageDialogEvents();
   }
 
   window.initEmphasis = initEmphasis;
   window.openEmphasisDialog = openEmphasisDialog;
+  window.openManageEmphasisDialog = openManageEmphasisDialog;
   window.onEmphasisLiveStateUpdate = onEmphasisLiveStateUpdate;
+  window.onEmphasisMapUpdate = onEmphasisMapUpdate;
+  window.refreshDeckEmphasisPreviews = refreshDeckEmphasisPreviews;
+  window.getSavedEmphasisForKey = getSavedEmphasisForKey;
+  window.getSavedEmphasisCount = getSavedEmphasisCount;
 })();

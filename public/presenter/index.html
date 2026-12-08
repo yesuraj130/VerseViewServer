@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/css/base.css?v=9">
-  <link rel="stylesheet" href="/presenter/css/presenter.css?v=11">
+  <link rel="stylesheet" href="/presenter/css/presenter.css?v=13">
   <style>
     @keyframes vv-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .search-spinning-icon { animation: vv-spin 0.75s linear infinite !important; transform-origin: 50% 50%; }
@@ -106,6 +106,14 @@
               </svg>
             </button>
           </div>
+          <button type="button" class="control-button em-clear-all-top-btn" id="btn-clear-all-emphasis" title="Clear All Saved Highlights &amp; Partial Focus" aria-label="Clear All Saved Focus" style="display: none;">
+            <svg class="vv-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              <line x1="2" y1="2" x2="22" y2="22"></line>
+            </svg>
+            <span class="em-clear-all-count" id="clear-all-emphasis-count">0</span>
+          </button>
           <button type="button" class="control-button" id="btn-clear" title="Clear Screen" aria-label="Clear Screen">
             <svg class="vv-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -458,7 +466,29 @@
         <button type="button" class="btn-secondary" id="em-btn-clear-all" style="margin-right: auto;">Clear All</button>
         <span id="em-footer-sync-note" class="em-footer-sync-note"><span class="em-sync-dot"></span>Live Synced</span>
         <button type="button" class="btn-secondary" id="em-btn-done">Done</button>
-        <button type="button" class="btn-primary" id="em-btn-present-focus" style="display: none;">Present with Focus</button>
+        <button type="button" class="btn-primary" id="em-btn-save-focus" style="display: none;">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Highlights & Partial Focus Review / Clear All Confirmation Dialog -->
+  <div class="dialog-backdrop-cover" id="emphasis-manage-dialog" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="em-manage-title">
+    <div class="dialog-content em-manage-dialog-content">
+      <div class="dialog-header">
+        <div class="em-dialog-header-left">
+          <h3 id="em-manage-title">Highlighted &amp; Partial Slides</h3>
+          <span id="em-manage-count-badge" class="em-dialog-status-badge is-preview">0</span>
+        </div>
+        <button type="button" id="em-manage-btn-close" class="btn-icon-tiny" style="font-size: 20px; color: #fff;" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="em-manage-body">
+        <div id="em-manage-list" class="em-manage-list slides-list"></div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn-secondary" id="em-manage-btn-cancel" style="margin-right: auto;">Cancel</button>
+        <button type="button" class="btn-danger" id="em-manage-btn-confirm-clear">Clear All</button>
       </div>
     </div>
   </div>
@@ -466,16 +496,16 @@
   <!-- Modular Presenter JavaScript -->
   <script src="/js/status-tooltip.js?v=1"></script>
   <script src="/js/slide-table.js?v=1"></script>
-  <script src="/js/text-emphasis.js?v=1"></script>
+  <script src="/js/text-emphasis.js?v=2"></script>
   <script src="/presenter/js/state.js?v=10"></script>
   <script type="module" src="/presenter/js/tamilPhonetic.js?v=9"></script>
-  <script src="/presenter/js/songs.js?v=12"></script>
+  <script src="/presenter/js/songs.js?v=13"></script>
   <script src="/presenter/js/editSong.js?v=11"></script>
-  <script src="/presenter/js/bible.js?v=11"></script>
+  <script src="/presenter/js/bible.js?v=12"></script>
   <script src="/presenter/js/recents.js?v=11"></script>
   <script src="/presenter/js/controls.js?v=10"></script>
-  <script src="/presenter/js/emphasis.js?v=2"></script>
-  <script src="/presenter/js/socket.js?v=13"></script>
+  <script src="/presenter/js/emphasis.js?v=5"></script>
+  <script src="/presenter/js/socket.js?v=15"></script>
   <script src="/presenter/js/main.js?v=10"></script>
 </body>
 </html>
