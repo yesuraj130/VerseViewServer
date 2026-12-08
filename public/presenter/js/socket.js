@@ -205,15 +205,7 @@ async function syncPresenterState()
 {
   try
   {
-    const [res, emphRes] = await Promise.all([
-      fetch('/api/state'),
-      fetch('/api/emphasis').catch(() => null)
-    ]);
-    if (emphRes && emphRes.ok && typeof window.onEmphasisMapUpdate === 'function')
-    {
-      const emphMap = await emphRes.json();
-      window.onEmphasisMapUpdate(emphMap);
-    }
+    const res = await fetch('/api/state');
     if (res.ok)
     {
       const state = await res.json();
