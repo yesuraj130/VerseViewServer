@@ -996,11 +996,17 @@
     renderModalLyricsDiff(songA, songB);
 
     el.modalOverlay.style.display = 'flex';
+    if (window.DialogBackManager) {
+      window.DialogBackManager.push('comparer-diff-modal', closeDiffModal);
+    }
   }
 
   function closeDiffModal() {
     el.modalOverlay.style.display = 'none';
     currentModalSongId = null;
+    if (window.DialogBackManager) {
+      window.DialogBackManager.pop('comparer-diff-modal');
+    }
   }
 
   function renderModalMetadataStrip(songA, songB) {

@@ -175,12 +175,13 @@
         </div>
       </div>
       <div class="cleaner-footer">
-        <button class="btn-secondary" onclick="document.getElementById('cleaner-edit-song-modal').style.display='none'">Cancel</button>
+        <button class="btn-secondary" onclick="window.SongCleanerSuite && window.SongCleanerSuite.closeEditModal()">Cancel</button>
         <button id="btn-save-edit-song" class="btn-primary" style="background: #10b981; font-weight: 700; padding: 8px 20px;">Save Fix to Database</button>
       </div>
     </div>
   </div>
 
+  <script src="/js/dialog-back.js?v=1"></script>
   <script src="/js/cleaner.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {

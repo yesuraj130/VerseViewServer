@@ -1481,7 +1481,7 @@ mark.search-match-hl
   }
 }
 
-/* 12. Song Editor Slide Count Badge */
+/* 12. Song Editor Dialog & Slide Count Badge */
 .edit-song-slide-badge
 {
   background: var(--bg-card);
@@ -1493,6 +1493,212 @@ mark.search-match-hl
   font-weight: 700;
   text-transform: none;
   letter-spacing: normal;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.song-editor-dialog-content
+{
+  max-width: 820px;
+  height: 88dvh;
+  max-height: min(860px, calc(100dvh - 32px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.song-editor-dialog-content .dialog-header,
+.song-editor-dialog-content .dialog-footer
+{
+  flex-shrink: 0;
+}
+
+.song-editor-dialog-body
+{
+  overflow-y: visible;
+  flex: 1 0 auto;
+}
+
+.song-editor-title-grid
+{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.song-editor-font-group
+{
+  margin-bottom: 4px;
+}
+
+.song-editor-lyrics-group
+{
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0;
+}
+
+.song-editor-lyrics-header
+{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.song-editor-lyrics-title-wrap
+{
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.song-editor-slide-hint
+{
+  font-size: 11px;
+  color: var(--color-font-muted);
+}
+
+.song-editor-table-toolbar
+{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+
+.song-editor-lyrics-textarea
+{
+  flex: 1 0 auto;
+  min-height: 260px;
+  font-size: 13px;
+  line-height: 1.5;
+  outline: none;
+  overflow-y: hidden;
+  resize: none;
+}
+
+@media (max-width: 768px), (max-height: 520px)
+{
+  #edit-song-dialog.dialog-backdrop-cover
+  {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  #edit-song-dialog .song-editor-dialog-content
+  {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+
+  #edit-song-dialog .dialog-header
+  {
+    padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  }
+
+  #edit-song-dialog .dialog-footer
+  {
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  }
+
+  #edit-song-dialog .song-editor-dialog-body
+  {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  #edit-song-dialog .song-editor-title-grid
+  {
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  #edit-song-dialog .song-editor-title-grid .form-group,
+  #edit-song-dialog .song-editor-font-group
+  {
+    margin-bottom: 0;
+  }
+
+  #edit-song-dialog .form-label
+  {
+    margin-bottom: 3px;
+    font-size: 10px;
+  }
+
+  #edit-song-dialog .song-editor-lyrics-header
+  {
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  #edit-song-dialog .song-editor-slide-hint
+  {
+    font-size: 10px;
+  }
+
+  #edit-song-dialog .song-editor-slide-hint-extra
+  {
+    display: none;
+  }
+
+  #edit-song-dialog .song-editor-table-toolbar
+  {
+    gap: 5px;
+    margin-bottom: 4px;
+  }
+
+  #edit-song-dialog .song-editor-lyrics-textarea
+  {
+    min-height: 220px;
+    padding: 8px;
+  }
+}
+
+.unsaved-confirm-backdrop
+{
+  z-index: 1100;
+}
+
+.unsaved-confirm-content
+{
+  max-width: 400px;
+  height: auto;
+}
+
+.unsaved-confirm-body
+{
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-font);
+}
+
+.unsaved-confirm-body p
+{
+  margin: 0;
+}
+
+.unsaved-confirm-footer
+{
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.unsaved-confirm-footer #btn-unsaved-discard
+{
+  margin-right: auto;
 }
 
 /* 13. Bible Scripture Search Modal */

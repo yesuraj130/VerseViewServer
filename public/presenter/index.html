@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/css/base.css?v=8">
-  <link rel="stylesheet" href="/presenter/css/presenter.css?v=8">
+  <link rel="stylesheet" href="/presenter/css/presenter.css?v=10">
   <style>
     @keyframes vv-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .search-spinning-icon { animation: vv-spin 0.75s linear infinite !important; transform-origin: 50% 50%; }
@@ -33,7 +33,8 @@
   </script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/config.js?v=7"></script>
-  <script src="/js/pwa.js?v=6"></script>
+  <script src="/js/dialog-back.js?v=1"></script>
+  <script src="/js/pwa.js?v=7"></script>
 </head>
 <body class="presenter-body">
   <div class="presenter-app">
@@ -320,18 +321,18 @@
             <button type="button" class="btn-primary" id="btn-conflict-save-as-new" style="display: none; padding: 5px 10px; font-size: 12px;">Save as New Song</button>
           </div>
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px;">
+        <div class="song-editor-title-grid">
           <div class="form-group">
             <label class="form-label" for="edit-song-title-textbox">Song Title</label>
             <input type="text" id="edit-song-title-textbox" class="input-text" placeholder="e.g. Amazing Grace or English / Romanized title" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" data-form-type="other">
           </div>
           <div class="form-group">
-            <label class="form-label" for="edit-song-secondary-title-textbox">Alternative / Secondary Title <span style="font-weight: normal; font-size: 11px; opacity: 0.7;">(Optional)</span></label>
+            <label class="form-label" for="edit-song-secondary-title-textbox">Secondary Title <span style="font-weight: normal; font-size: 11px; opacity: 0.7;">(Optional)</span></label>
             <input type="text" id="edit-song-secondary-title-textbox" class="input-text" placeholder="e.g. Vernacular script title or alternate title" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" data-form-type="other">
           </div>
         </div>
 
-        <div class="form-group" style="margin-bottom: 10px;">
+        <div class="form-group song-editor-font-group">
           <label class="form-label" for="edit-song-font-textbox">Font Name</label>
           <input type="text" id="edit-song-font-textbox" class="input-text" list="font-list-options" placeholder="e.g. Arial, Baloo Thambi, Latha" autocomplete="off">
           <datalist id="font-list-options">
@@ -345,20 +346,20 @@
           </datalist>
         </div>
 
-        <div class="form-group" style="flex-grow: 1; display: flex; flex-direction: column;">
-          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
+        <div class="form-group song-editor-lyrics-group">
+          <div class="song-editor-lyrics-header">
+            <div class="song-editor-lyrics-title-wrap">
               <label class="form-label" for="edit-song-lyrics-textarea" style="margin-bottom: 0;">Lyrics &amp; Slides</label>
               <span id="edit-song-slide-count-badge" class="edit-song-slide-badge">0 slides</span>
             </div>
-            <span style="font-size: 11px; color: var(--color-font-muted);">Separate slides with <strong>2 blank lines</strong> (two empty lines)</span>
+            <span class="song-editor-slide-hint">Separate slides with <strong>2 blank lines</strong><span class="song-editor-slide-hint-extra"> (two empty lines)</span></span>
           </div>
-          <div class="song-editor-table-toolbar" style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap;">
+          <div class="song-editor-table-toolbar">
             <span style="font-size: 11px; color: var(--color-font-muted); margin-right: 2px;">Insert Table:</span>
             <button type="button" class="btn-toolbar-table" id="btn-insert-table-3col" title="Insert 3-column table (30% / 35% / 35%)">+ 3 Columns</button>
             <button type="button" class="btn-toolbar-table" id="btn-format-table" title="Format & indent HTML table for editing" style="margin-left: auto;">Format Table</button>
           </div>
-          <textarea id="edit-song-lyrics-textarea" class="editsong-textbox" style="flex-grow: 1; min-height: 240px; font-size: 13px; line-height: 1.5; outline: none; resize: vertical;" placeholder="Slide 1 line 1&#10;Slide 1 line 2&#10;&#10;&#10;Slide 2 line 1&#10;Slide 2 line 2"></textarea>
+          <textarea id="edit-song-lyrics-textarea" class="editsong-textbox song-editor-lyrics-textarea" placeholder="Slide 1 line 1&#10;Slide 1 line 2&#10;&#10;&#10;Slide 2 line 1&#10;Slide 2 line 2"></textarea>
         </div>
       </form>
       <div class="dialog-footer">
@@ -369,13 +370,30 @@
     </div>
   </div>
 
+  <!-- Unsaved Changes Confirmation Dialog -->
+  <div class="dialog-backdrop-cover unsaved-confirm-backdrop" id="edit-song-unsaved-dialog" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="unsaved-dialog-title">
+    <div class="dialog-content unsaved-confirm-content">
+      <div class="dialog-header">
+        <h3 id="unsaved-dialog-title">Save Changes?</h3>
+      </div>
+      <div class="unsaved-confirm-body">
+        <p>You have unsaved changes in this song. Do you want to save them before closing?</p>
+      </div>
+      <div class="dialog-footer unsaved-confirm-footer">
+        <button type="button" class="btn-danger" id="btn-unsaved-discard">Discard</button>
+        <button type="button" class="btn-secondary" id="btn-unsaved-keep">Keep Editing</button>
+        <button type="button" class="btn-primary" id="btn-unsaved-save">Save</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modular Presenter JavaScript -->
   <script src="/js/status-tooltip.js?v=1"></script>
   <script src="/js/slide-table.js?v=1"></script>
   <script src="/presenter/js/state.js?v=10"></script>
   <script type="module" src="/presenter/js/tamilPhonetic.js?v=9"></script>
   <script src="/presenter/js/songs.js?v=11"></script>
-  <script src="/presenter/js/editSong.js?v=10"></script>
+  <script src="/presenter/js/editSong.js?v=11"></script>
   <script src="/presenter/js/bible.js?v=10"></script>
   <script src="/presenter/js/recents.js?v=10"></script>
   <script src="/presenter/js/controls.js?v=10"></script>

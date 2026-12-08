@@ -954,6 +954,9 @@
     const closeSimilarDiffModal = () => {
       document.removeEventListener('keydown', handleSimilarDiffKeydown);
       modal.remove();
+      if (window.DialogBackManager) {
+        window.DialogBackManager.pop('cleaner-similar-diff');
+      }
     };
 
     const handleSimilarDiffKeydown = (e) => {
@@ -964,6 +967,9 @@
     };
 
     document.addEventListener('keydown', handleSimilarDiffKeydown);
+    if (window.DialogBackManager) {
+      window.DialogBackManager.push('cleaner-similar-diff', closeSimilarDiffModal);
+    }
 
     modal.querySelectorAll('.btn-close-similar-diff, .cleaner-close-btn, .btn-close-diff-top').forEach(btn => {
       btn.onclick = closeSimilarDiffModal;
@@ -1927,6 +1933,9 @@
     const closeConfirm = () => {
       elements.confirmModal.style.display = 'none';
       document.removeEventListener('keydown', handleConfirmKeydown);
+      if (window.DialogBackManager) {
+        window.DialogBackManager.pop('cleaner-confirm');
+      }
     };
 
     const handleConfirmKeydown = (e) => {
@@ -1937,6 +1946,9 @@
     };
 
     document.addEventListener('keydown', handleConfirmKeydown);
+    if (window.DialogBackManager) {
+      window.DialogBackManager.push('cleaner-confirm', closeConfirm);
+    }
 
     elements.btnConfirmCancel.onclick = closeConfirm;
 
@@ -1994,6 +2006,9 @@
       const closePreviewModal = () => {
         document.removeEventListener('keydown', handlePreviewKeydown);
         modal.remove();
+        if (window.DialogBackManager) {
+          window.DialogBackManager.pop('cleaner-preview');
+        }
       };
 
       const handlePreviewKeydown = (e) => {
@@ -2004,6 +2019,9 @@
       };
 
       document.addEventListener('keydown', handlePreviewKeydown);
+      if (window.DialogBackManager) {
+        window.DialogBackManager.push('cleaner-preview', closePreviewModal);
+      }
 
       modal.querySelectorAll('.btn-close-preview, .cleaner-close-btn').forEach(btn => {
         btn.onclick = closePreviewModal;
@@ -2014,6 +2032,15 @@
       };
     } catch (err) {
       showToast(err.message, 'error');
+    }
+  }
+
+  function closeEditSongModal() {
+    if (elements.editModal) {
+      elements.editModal.style.display = 'none';
+    }
+    if (window.DialogBackManager) {
+      window.DialogBackManager.pop('cleaner-edit-song');
     }
   }
 
@@ -2031,6 +2058,9 @@
       elements.editSongLyrics.value = lyricsToTextareaValue(song.rawLyrics || song.lyrics || '');
 
       elements.editModal.style.display = 'flex';
+      if (window.DialogBackManager) {
+        window.DialogBackManager.push('cleaner-edit-song', closeEditSongModal);
+      }
     } catch (err) {
       showToast(err.message, 'error');
     }
@@ -2097,7 +2127,7 @@
     // Close Main Overlay
     if (elements.closeBtn) {
       elements.closeBtn.onclick = () => {
-        if (elements.overlay) elements.overlay.style.display = 'none';
+        window.SongCleanerSuite.close();
       };
     }
 
@@ -2126,7 +2156,7 @@
           const data = await res.json();
           if (data.success) {
             showToast('Song updated successfully!');
-            elements.editModal.style.display = 'none';
+            closeEditSongModal();
             await loadSummary(true);
             if (currentActiveTab === 'errors') renderSongErrors(true);
           } else {
@@ -2139,15 +2169,13 @@
     }
 
     if (elements.btnCloseEditSong) {
-      elements.btnCloseEditSong.onclick = () => {
-        elements.editModal.style.display = 'none';
-      };
+      elements.btnCloseEditSong.onclick = closeEditSongModal;
     }
 
     if (elements.editModal) {
       elements.editModal.onclick = (e) => {
         if (e.target === elements.editModal) {
-          elements.editModal.style.display = 'none';
+          closeEditSongModal();
         }
       };
     }
@@ -2156,7 +2184,7 @@
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (elements.editModal && elements.editModal.style.display === 'flex') {
-          elements.editModal.style.display = 'none';
+          closeEditSongModal();
         }
       }
     });
@@ -2167,13 +2195,24 @@
     open: function(defaultTab = 'exact') {
       initElements();
       initListeners();
-      if (elements.overlay) elements.overlay.style.display = 'flex';
+      if (elements.overlay) {
+        elements.overlay.style.display = 'flex';
+        if (window.DialogBackManager) {
+          window.DialogBackManager.push('cleaner-suite-overlay', () => window.SongCleanerSuite.close());
+        }
+      }
       loadSummary();
       switchTab(defaultTab);
     },
     close: function() {
-      if (elements.overlay) elements.overlay.style.display = 'none';
-    }
+      if (elements.overlay) {
+        elements.overlay.style.display = 'none';
+        if (window.DialogBackManager) {
+          window.DialogBackManager.pop('cleaner-suite-overlay');
+        }
+      }
+    },
+    closeEditModal: closeEditSongModal
   };
 
   // Auto-init on page load

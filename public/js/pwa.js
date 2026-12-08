@@ -73,6 +73,13 @@
 
   function showIOSInstallModal() {
     let modal = document.getElementById('pwa-ios-modal');
+    const closeIOSModal = () => {
+      const el = document.getElementById('pwa-ios-modal');
+      if (el) el.remove();
+      if (window.DialogBackManager) {
+        window.DialogBackManager.pop('pwa-ios-modal');
+      }
+    };
     if (!modal) {
       modal = document.createElement('div');
       modal.id = 'pwa-ios-modal';
@@ -90,14 +97,15 @@
         </div>
       `;
       document.body.appendChild(modal);
-      document.getElementById('pwa-ios-modal-close').addEventListener('click', () => {
-        modal.remove();
-      });
+      document.getElementById('pwa-ios-modal-close').addEventListener('click', closeIOSModal);
       modal.addEventListener('click', (e) => {
-        if (e.target === modal) modal.remove();
+        if (e.target === modal) closeIOSModal();
       });
     } else {
       modal.style.display = 'flex';
+    }
+    if (window.DialogBackManager) {
+      window.DialogBackManager.push('pwa-ios-modal', closeIOSModal);
     }
   }
 

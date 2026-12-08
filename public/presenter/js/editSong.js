@@ -4,6 +4,7 @@
 
 let activeEditSongId = null;
 let editSongBaseSnapshot = null;
+let editSongInitialState = null;
 let editSongConflictLatest = null;
 let editSongWasDeletedRemotely = false;
 let isSavingSong = false;
@@ -226,6 +227,12 @@ function populateEditSongFormFromServer(song)
     slides: splitNormalizedSlides(normalizedBaseLyrics),
     revision: song.revision || ''
   };
+  editSongInitialState = {
+    name: editSongBaseSnapshot.name,
+    title2: editSongBaseSnapshot.title2,
+    font: editSongBaseSnapshot.font,
+    lyrics: editSongBaseSnapshot.lyrics
+  };
 }
 
 function countSlidesFromText(rawText)
@@ -290,11 +297,104 @@ function textareaValueToLyrics(rawText)
   return slides.join('<slide>') + '<slide>';
 }
 
+function autoResizeEditSongTextarea()
+{
+  const textarea = editSongLyricsTextarea || document.getElementById('edit-song-lyrics-textarea');
+  if (!textarea || !editSongDialog || editSongDialog.style.display !== 'flex') return;
+
+  const scroller = editSongDialog.querySelector('.song-editor-dialog-content');
+  const prevScrollTop = scroller ? scroller.scrollTop : 0;
+
+  textarea.style.height = 'auto';
+  const nextHeight = Math.max(textarea.scrollHeight + 4, 220);
+  textarea.style.height = `${nextHeight}px`;
+
+  if (scroller)
+  {
+    scroller.scrollTop = prevScrollTop;
+  }
+}
+
+function resetEditSongDialogScroll()
+{
+  const scroller = editSongDialog ? editSongDialog.querySelector('.song-editor-dialog-content') : null;
+  if (scroller)
+  {
+    scroller.scrollTop = 0;
+  }
+}
+
+function getCurrentEditSongFormState()
+{
+  return {
+    name: (editSongTitleTextbox ? editSongTitleTextbox.value : '').trim(),
+    title2: (editSongSecondaryTitleTextbox ? editSongSecondaryTitleTextbox.value : '').trim(),
+    font: (editSongFontTextbox ? editSongFontTextbox.value : '').trim(),
+    lyrics: textareaValueToLyrics(editSongLyricsTextarea ? editSongLyricsTextarea.value : '')
+  };
+}
+
+function hasUnsavedEditSongChanges()
+{
+  if (!editSongDialog || editSongDialog.style.display !== 'flex') return false;
+  const initial = editSongInitialState || { name: '', title2: '', font: '', lyrics: '' };
+  const current = getCurrentEditSongFormState();
+  return (
+    current.name !== initial.name ||
+    current.title2 !== initial.title2 ||
+    current.font !== initial.font ||
+    current.lyrics !== initial.lyrics
+  );
+}
+
+function openUnsavedConfirmDialog()
+{
+  const confirmEl = document.getElementById('edit-song-unsaved-dialog');
+  if (!confirmEl) return;
+  confirmEl.style.display = 'flex';
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.push('edit-song-unsaved-confirm', () => closeUnsavedConfirmDialog());
+  }
+}
+
+function closeUnsavedConfirmDialog()
+{
+  const confirmEl = document.getElementById('edit-song-unsaved-dialog');
+  if (confirmEl)
+  {
+    confirmEl.style.display = 'none';
+  }
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.pop('edit-song-unsaved-confirm');
+  }
+}
+
+function requestCloseEditSongDialog(keepOpenFromBack)
+{
+  if (isSavingSong)
+  {
+    if (typeof keepOpenFromBack === 'function') keepOpenFromBack();
+    return;
+  }
+
+  if (hasUnsavedEditSongChanges())
+  {
+    if (typeof keepOpenFromBack === 'function') keepOpenFromBack();
+    openUnsavedConfirmDialog();
+    return;
+  }
+
+  closeEditSongDialog();
+}
+
 function openAddSongDialog()
 {
   resetEditConflictUI();
   activeEditSongId = null;
   editSongBaseSnapshot = null;
+  editSongInitialState = { name: '', title2: '', font: '', lyrics: '' };
   editSongIdHiddenInput.value = '';
   editSongDialogHeading.textContent = 'Add New Song';
   editSongTitleTextbox.value = '';
@@ -304,6 +404,12 @@ function openAddSongDialog()
   updateEditSongSlideCount();
   buttonDeleteSongDialog.style.display = 'none';
   editSongDialog.style.display = 'flex';
+  autoResizeEditSongTextarea();
+  resetEditSongDialogScroll();
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.push('edit-song', (keepOpen) => requestCloseEditSongDialog(keepOpen));
+  }
   editSongTitleTextbox.focus();
 }
 
@@ -357,6 +463,12 @@ async function openEditSongDialog(songId)
     };
 
     editSongDialog.style.display = 'flex';
+    autoResizeEditSongTextarea();
+    resetEditSongDialogScroll();
+    if (window.DialogBackManager)
+    {
+      window.DialogBackManager.push('edit-song', (keepOpen) => requestCloseEditSongDialog(keepOpen));
+    }
     editSongLyricsTextarea.focus();
 
     if (socket && socket.connected)
@@ -376,14 +488,20 @@ async function openEditSongDialog(songId)
 
 function closeEditSongDialog()
 {
+  closeUnsavedConfirmDialog();
   if (activeEditSongId && socket && socket.connected)
   {
     socket.emit('song:edit:end', { songId: activeEditSongId });
   }
   activeEditSongId = null;
   editSongBaseSnapshot = null;
+  editSongInitialState = null;
   resetEditConflictUI();
   editSongDialog.style.display = 'none';
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.pop('edit-song');
+  }
 }
 
 function resyncActiveSongEditPresence()
@@ -671,6 +789,7 @@ function insertTableTemplate()
   textarea.focus();
   textarea.setSelectionRange(newPos, newPos);
   updateEditSongSlideCount();
+  autoResizeEditSongTextarea();
 }
 
 let isSongEditorEventsInitialized = false;
@@ -692,9 +811,21 @@ function initSongEditorEvents()
 
   if (editSongLyricsTextarea)
   {
-    editSongLyricsTextarea.addEventListener('input', updateEditSongSlideCount);
+    editSongLyricsTextarea.addEventListener('input', () =>
+    {
+      updateEditSongSlideCount();
+      autoResizeEditSongTextarea();
+    });
     editSongLyricsTextarea.addEventListener('keyup', updateEditSongSlideCount);
   }
+
+  window.addEventListener('resize', () =>
+  {
+    if (editSongDialog && editSongDialog.style.display === 'flex')
+    {
+      autoResizeEditSongTextarea();
+    }
+  });
 
   // 3-Column Table insertion with width 30% / 35% / 35%
   const btn3Col = document.getElementById('btn-insert-table-3col');
@@ -714,13 +845,68 @@ function initSongEditorEvents()
       {
         textarea.value = window.SlideTable.formatHtmlTable(textarea.value);
         updateEditSongSlideCount();
+        autoResizeEditSongTextarea();
       }
     });
   }
 
-  buttonCloseEditSongDialog.addEventListener('click', closeEditSongDialog);
-  buttonCancelEditSongDialog.addEventListener('click', closeEditSongDialog);
+  buttonCloseEditSongDialog.addEventListener('click', () => requestCloseEditSongDialog());
+  buttonCancelEditSongDialog.addEventListener('click', () => requestCloseEditSongDialog());
   buttonSaveSong.addEventListener('click', () => handleSaveSong('normal'));
+
+  const unsavedDialog = document.getElementById('edit-song-unsaved-dialog');
+  const btnUnsavedDiscard = document.getElementById('btn-unsaved-discard');
+  const btnUnsavedKeep = document.getElementById('btn-unsaved-keep');
+  const btnUnsavedSave = document.getElementById('btn-unsaved-save');
+
+  if (btnUnsavedDiscard)
+  {
+    btnUnsavedDiscard.addEventListener('click', () =>
+    {
+      closeUnsavedConfirmDialog();
+      closeEditSongDialog();
+    });
+  }
+  if (btnUnsavedKeep)
+  {
+    btnUnsavedKeep.addEventListener('click', () =>
+    {
+      closeUnsavedConfirmDialog();
+    });
+  }
+  if (btnUnsavedSave)
+  {
+    btnUnsavedSave.addEventListener('click', () =>
+    {
+      closeUnsavedConfirmDialog();
+      handleSaveSong('normal');
+    });
+  }
+  if (unsavedDialog)
+  {
+    unsavedDialog.addEventListener('click', (e) =>
+    {
+      if (e.target === unsavedDialog)
+      {
+        closeUnsavedConfirmDialog();
+      }
+    });
+  }
+
+  document.addEventListener('keydown', (e) =>
+  {
+    if (e.key !== 'Escape') return;
+    if (unsavedDialog && unsavedDialog.style.display === 'flex')
+    {
+      e.preventDefault();
+      closeUnsavedConfirmDialog();
+    }
+    else if (editSongDialog && editSongDialog.style.display === 'flex')
+    {
+      e.preventDefault();
+      requestCloseEditSongDialog();
+    }
+  });
 
   const conflictEls = getEditBannerEls();
   if (conflictEls.btnReloadLatest)
@@ -731,6 +917,7 @@ function initSongEditorEvents()
       const latest = editSongConflictLatest;
       resetEditConflictUI();
       populateEditSongFormFromServer(latest);
+      autoResizeEditSongTextarea();
       if (typeof window.showPresenterToast === 'function')
       {
         window.showPresenterToast('Loaded latest song version', 'info', 2000);

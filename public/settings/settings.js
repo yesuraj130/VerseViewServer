@@ -287,6 +287,10 @@ function openAddTabModal()
   if (submitBtn) submitBtn.textContent = 'Add Tab';
 
   modal.style.display = 'flex';
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.push('settings-add-tab', closeAddTabModal);
+  }
   if (nameInput) nameInput.focus();
 }
 
@@ -309,6 +313,10 @@ function openEditTabModal(tab)
   if (submitBtn) submitBtn.textContent = 'Save';
 
   modal.style.display = 'flex';
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.push('settings-add-tab', closeAddTabModal);
+  }
   if (nameInput) nameInput.focus();
 }
 
@@ -316,6 +324,10 @@ function closeAddTabModal()
 {
   const modal = document.getElementById('add-tab-modal');
   if (modal) modal.style.display = 'none';
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.pop('settings-add-tab');
+  }
 }
 
 function handleAddOrEditCustomTabSubmit(e)
