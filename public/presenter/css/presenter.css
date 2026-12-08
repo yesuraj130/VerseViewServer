@@ -521,8 +521,11 @@ body.presenter-body
 
 .resizer-handle
 {
-  width: 4px;
-  background-color: var(--border-subtle);
+  width: 6px;
+  box-sizing: border-box;
+  background-color: #335c85;
+  border-left: 2px solid var(--color-canvas);
+  border-right: 2px solid var(--color-canvas);
   cursor: col-resize;
   flex-shrink: 0;
   transition: background-color 0.15s ease;
@@ -533,7 +536,7 @@ body.presenter-body
 .resizer-handle:hover,
 .resizer-handle.dragging
 {
-  background-color: var(--color-blue);
+  background-color: var(--color-blue-light);
 }
 
 /* 6. Slides List Header */
@@ -1143,9 +1146,9 @@ mark.search-match-hl
   display: grid;
   grid-template-columns:
     minmax(96px, var(--bible-col-books, 2fr))
-    4px
+    6px
     minmax(64px, var(--bible-col-chapters, 1fr))
-    4px
+    6px
     minmax(56px, var(--bible-col-verses, 1fr));
   height: 100%;
   overflow: hidden;
@@ -1163,8 +1166,11 @@ mark.search-match-hl
 
 .bible-col-resizer
 {
-  width: 4px;
-  background-color: var(--border-subtle);
+  width: 6px;
+  box-sizing: border-box;
+  background-color: #335c85;
+  border-left: 2px solid var(--color-canvas);
+  border-right: 2px solid var(--color-canvas);
   cursor: col-resize;
   transition: background-color 0.15s ease;
   z-index: 4;
@@ -1175,14 +1181,14 @@ mark.search-match-hl
 .bible-col-resizer:hover,
 .bible-col-resizer.dragging
 {
-  background-color: var(--color-blue);
+  background-color: var(--color-blue-light);
 }
 
 .bible-columns-container.bible-stacked-numbers
 {
   grid-template-columns:
     minmax(96px, var(--bible-col-books, 1fr))
-    4px
+    6px
     minmax(64px, var(--bible-col-numbers, 1fr));
   grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
 }
@@ -1203,7 +1209,7 @@ mark.search-match-hl
 {
   grid-column: 3;
   grid-row: 1;
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 2px solid #335c85;
 }
 
 .bible-columns-container.bible-stacked-numbers .bible-col-resizer[data-resizer-pair="chapters-verses"]
@@ -1596,6 +1602,10 @@ mark.search-match-hl
   {
     width: 100%;
     height: 6px;
+    border-left: none;
+    border-right: none;
+    border-top: 2px solid var(--color-canvas);
+    border-bottom: 2px solid var(--color-canvas);
     cursor: row-resize;
   }
 
