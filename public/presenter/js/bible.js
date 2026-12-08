@@ -938,7 +938,10 @@ function renderBibleBooksList(booksNames)
   const liveVerse = getLiveBibleVerseInfo();
   const isVersionLive = liveVerse && isSameBibleVersion(liveVerse.versionId || liveVerse.version, selectedBibleVersionId);
 
-  for (let i = 0; i < booksNames.length; i++)
+  const totalBooks = booksNames.length;
+  const fallbackPerCol = Math.max(1, Math.ceil(totalBooks / 3));
+
+  for (let i = 0; i < totalBooks; i++)
   {
     const bookNumber = i + 1;
     const bookName = booksNames[i];
@@ -947,6 +950,34 @@ function renderBibleBooksList(booksNames)
     button.className = 'book-button book-item';
     button.title = `${bookName}`;
     button.innerHTML = `${escapeHtml(bookName.trim())}`;
+
+    let bookCol = 1;
+    let bookRow = i + 1;
+    if (totalBooks === 66)
+    {
+      if (i < 20)
+      {
+        bookCol = 1;
+        bookRow = i + 1;
+      }
+      else if (i < 39)
+      {
+        bookCol = 2;
+        bookRow = (i - 20) + 1;
+      }
+      else
+      {
+        bookCol = 3;
+        bookRow = (i - 39) + 1;
+      }
+    }
+    else
+    {
+      bookCol = Math.floor(i / fallbackPerCol) + 1;
+      bookRow = (i % fallbackPerCol) + 1;
+    }
+    button.style.setProperty('--book-col', String(bookCol));
+    button.style.setProperty('--book-row', String(bookRow));
 
     if (isVersionLive && Number(liveVerse.bookNum) === bookNumber)
     {
@@ -1150,13 +1181,14 @@ function scrollToIndexInList(container, index)
   if (index <= 0)
   {
     container.scrollTop = 0;
+    container.scrollLeft = 0;
   }
   else
   {
     const activeItem = container.children[index];
     if (activeItem)
     {
-      activeItem.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      activeItem.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' });
     }
   }
 }

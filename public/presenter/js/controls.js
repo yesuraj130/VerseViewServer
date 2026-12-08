@@ -521,6 +521,7 @@ function initResizer()
 
   initBibleColumnResizers();
   initBookWidthControls();
+  initBibleNumbersWheelScroll();
 }
 
 // ---------------------------------------------------------------------------
@@ -701,12 +702,26 @@ function initBookWidthControls()
   }
   catch (e) {}
 
+  let currentMinColWidth = getDefaultWidth();
+
+  function updateBooksColumnMode()
+  {
+    const clientWidth = booksList.clientWidth;
+    if (clientWidth <= 0) return;
+    // Subtract 8px horizontal padding (4px each side) and require 3 columns + two 4px gaps
+    const innerWidth = clientWidth - 8;
+    const minThreeColWidth = (currentMinColWidth * 3) + 8;
+    booksList.classList.toggle('books-single-col', innerWidth < minThreeColWidth);
+  }
+
   function applyBookWidth(persist)
   {
     const defaultW = getDefaultWidth();
     const effectiveW = (savedWidth !== null)
       ? Math.min(Math.max(savedWidth, defaultW), MAX_WIDTH_PX)
       : defaultW;
+
+    currentMinColWidth = effectiveW;
 
     if (savedWidth === null || effectiveW <= defaultW)
     {
@@ -730,11 +745,13 @@ function initBookWidthControls()
     decBtn.disabled = effectiveW <= defaultW;
     incBtn.disabled = effectiveW >= MAX_WIDTH_PX;
     decBtn.title = effectiveW <= defaultW
-      ? `Book button width at default (${defaultW}px)`
-      : `Decrease book button width (${effectiveW}px)`;
+      ? `Min book column width at default (${defaultW}px)`
+      : `Decrease min book column width (${effectiveW}px)`;
     incBtn.title = effectiveW >= MAX_WIDTH_PX
-      ? `Book button width at maximum (${MAX_WIDTH_PX}px)`
-      : `Increase book button width (${effectiveW}px)`;
+      ? `Min book column width at maximum (${MAX_WIDTH_PX}px)`
+      : `Increase min book column width (${effectiveW}px)`;
+
+    updateBooksColumnMode();
   }
 
   decBtn.addEventListener('click', () =>
@@ -754,6 +771,45 @@ function initBookWidthControls()
     applyBookWidth(true);
   });
 
+  if (typeof ResizeObserver !== 'undefined')
+  {
+    const ro = new ResizeObserver(() => updateBooksColumnMode());
+    ro.observe(booksList);
+  }
+
   window.addEventListener('resize', () => applyBookWidth(false));
   applyBookWidth(false);
+}
+
+// ---------------------------------------------------------------------------
+// 6. Bible Chapters & Verses: Desktop Vertical Wheel -> Horizontal Scroll
+// ---------------------------------------------------------------------------
+function initBibleNumbersWheelScroll()
+{
+  const lists = [
+    document.getElementById('bible-chapters-list'),
+    document.getElementById('bible-verses-list')
+  ].filter(Boolean);
+
+  lists.forEach((listEl) =>
+  {
+    listEl.addEventListener('wheel', (e) =>
+    {
+      if (e.ctrlKey) return;
+
+      const hasHorizontalOverflow = listEl.scrollWidth > listEl.clientWidth + 1;
+      const fitsVertically = listEl.scrollHeight <= listEl.clientHeight + 1;
+      if (!hasHorizontalOverflow || !fitsVertically) return;
+
+      // Only convert vertical wheel input (preserve native horizontal trackpad swipes)
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0)
+      {
+        e.preventDefault();
+        let delta = e.deltaY;
+        if (e.deltaMode === 1) delta *= 24;
+        else if (e.deltaMode === 2) delta *= listEl.clientWidth;
+        listEl.scrollLeft += delta;
+      }
+    }, { passive: false });
+  });
 }
