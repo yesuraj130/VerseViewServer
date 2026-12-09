@@ -72,6 +72,41 @@ function initControlsEvent()
   }
 }
 
+function isElementFullyVisibleInContainer(container, el)
+{
+  if (!container || !el) return false;
+  const cRect = container.getBoundingClientRect();
+  const eRect = el.getBoundingClientRect();
+  if (cRect.height <= 0) return false;
+  if (eRect.height >= cRect.height)
+  {
+    return eRect.top >= (cRect.top - 8) && eRect.top <= (cRect.top + 24);
+  }
+  return eRect.top >= (cRect.top - 1) && eRect.bottom <= (cRect.bottom + 1);
+}
+
+function scrollSongIntoViewIfHidden(targetSongId)
+{
+  if (typeof songListContainer === 'undefined' || !songListContainer) return;
+  if (typeof currentFilteredSongs === 'undefined' || !Array.isArray(currentFilteredSongs)) return;
+  const idx = currentFilteredSongs.findIndex(s => Number(s.id) === Number(targetSongId));
+  if (idx < 0) return;
+
+  const itemH = (typeof SONG_ITEM_HEIGHT !== 'undefined') ? SONG_ITEM_HEIGHT : 42;
+  const itemTop = idx * itemH;
+  const itemBottom = itemTop + itemH;
+  const viewTop = songListContainer.scrollTop;
+  const viewBottom = viewTop + songListContainer.clientHeight;
+
+  if (itemTop < viewTop || itemBottom > viewBottom)
+  {
+    if (typeof scrollToSongInList === 'function')
+    {
+      scrollToSongInList(targetSongId);
+    }
+  }
+}
+
 // Jump to active live slide on clicking live indicator
 async function jumpToLiveSlide()
 {
@@ -85,8 +120,9 @@ async function jumpToLiveSlide()
       selectSong(liveState.songId);
       await loadSongSlides();
     }
-    const slideIdx = Number(liveState.slideIndex) || 1;
+    scrollSongIntoViewIfHidden(liveState.songId);
 
+    const slideIdx = Number(liveState.slideIndex) || 1;
     if (slideDeckSongs)
     {
       for (let i = 0; i < slideDeckSongs.children.length; i++)
@@ -94,7 +130,7 @@ async function jumpToLiveSlide()
         slideDeckSongs.children[i].classList.toggle('selected', (i + 1) === slideIdx);
       }
       const targetSongSlide = slideDeckSongs.children[slideIdx - 1];
-      if (targetSongSlide)
+      if (targetSongSlide && !isElementFullyVisibleInContainer(slideDeckContainer, targetSongSlide))
       {
         smoothScrollToElement(slideDeckContainer, targetSongSlide, 200);
       }
@@ -105,6 +141,9 @@ async function jumpToLiveSlide()
     switchTab('bible');
     const verseInfo = liveState.verseInfo;
     const bibleVersionId = verseInfo.version || verseInfo.versionId || selectedBibleVersionId;
+    const targetBookIdx = Number(verseInfo.bookNum) - 1;
+    const targetChIdx = Number(verseInfo.chNum) - 1;
+    const targetVerseIdx = Number(verseInfo.verseNum) - 1;
 
     if (bibleVersionId !== selectedBibleVersionId)
     {
@@ -113,21 +152,31 @@ async function jumpToLiveSlide()
       if (bibleVersionSelectionDropdown) bibleVersionSelectionDropdown.value = bibleVersionId;
       await loadBibleBooks(selectedBibleVersionId, verseInfo.bookNum, verseInfo.chNum, verseInfo.verseNum);
     }
-    else
+    else if (Number(selectedBookNumber) !== Number(verseInfo.bookNum))
     {
-      if (Number(selectedBookNumber) !== Number(verseInfo.bookNum))
+      await selectBibleBook(verseInfo.bookNum, verseInfo.chNum, verseInfo.verseNum);
+    }
+    else if (Number(selectedChapterNumber) !== Number(verseInfo.chNum))
+    {
+      await selectBibleChapter(verseInfo.chNum, verseInfo.verseNum);
+    }
+    else if (Number(selectedVerseNumber) !== Number(verseInfo.verseNum))
+    {
+      selectBibleVerse(verseInfo.verseNum, true);
+    }
+
+    // Bring Book, Chapter, and Verse buttons into view only if off-screen/clipped
+    scrollToIndexInList(bibleBooksList, targetBookIdx);
+    scrollToIndexInList(bibleChaptersList, targetChIdx);
+    scrollToIndexInList(bibleVersesList, targetVerseIdx);
+
+    // Scroll Bible slide deck only if the live verse card is not already fully visible
+    if (typeof slideDeckBible !== 'undefined' && slideDeckBible)
+    {
+      const targetBibleCard = slideDeckBible.children[targetVerseIdx];
+      if (targetBibleCard && !isElementFullyVisibleInContainer(slideDeckBible, targetBibleCard))
       {
-        await selectBibleBook(verseInfo.bookNum, verseInfo.chNum, verseInfo.verseNum);
-      }
-      else if (Number(selectedChapterNumber) !== Number(verseInfo.chNum))
-      {
-        await selectBibleChapter(verseInfo.chNum, verseInfo.verseNum);
-      }
-      else if (Number(selectedVerseNumber) !== Number(verseInfo.verseNum))
-      {
-        selectBibleVerse(verseInfo.verseNum, true);
-        scrollToIndexInList(bibleVersesList, Number(verseInfo.verseNum) - 1);
-        smoothScrollToIndexInList(slideDeckBible, Number(verseInfo.verseNum) - 1);
+        smoothScrollToElement(slideDeckBible, targetBibleCard, 200, true);
       }
     }
   }
