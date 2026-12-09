@@ -657,6 +657,19 @@
     }
   }
 
+  let applyFeedbackTimer = null;
+
+  function clearApplyFeedback()
+  {
+    if (applyFeedbackTimer)
+    {
+      clearTimeout(applyFeedbackTimer);
+      applyFeedbackTimer = null;
+    }
+    const btnApplyFocus = document.getElementById('em-btn-apply-focus');
+    if (btnApplyFocus) btnApplyFocus.textContent = 'Apply';
+  }
+
   function closeEmphasisDialog()
   {
     if (!dialogEl) return;
@@ -665,19 +678,12 @@
     isPainting = false;
     partialAnchorIdx = null;
     remoteSlideChangedTo = null;
+    clearApplyFeedback();
     dialogEl.style.display = 'none';
     if (wasOpen && window.DialogBackManager)
     {
       window.DialogBackManager.pop('emphasis-focus-dialog');
     }
-  }
-
-  function pushLocalEmphasisIfLive()
-  {
-    if (!modalOpen || !modalTarget) return;
-    if (!isTargetCurrentlyLive(modalTarget)) return;
-    const payload = buildEmphasisPayload();
-    emitEmphasisUpdate(modalTarget, payload);
   }
 
   function renderModalContents()
@@ -702,9 +708,6 @@
     const btnResetFull = document.getElementById('em-btn-reset-full');
     const btnClearHl = document.getElementById('em-btn-clear-hl');
     const btnClearAll = document.getElementById('em-btn-clear-all');
-    const footerSyncNote = document.getElementById('em-footer-sync-note');
-    const btnSaveFocus = document.getElementById('em-btn-save-focus');
-    const btnDone = document.getElementById('em-btn-done');
 
     if (titleEl) titleEl.textContent = modalTarget.title || 'Highlight & Partial Focus';
     if (liveTagEl)
@@ -776,11 +779,6 @@
         partialHintEl.classList.remove('is-picking');
       }
     }
-
-    // Footer buttons
-    if (footerSyncNote) footerSyncNote.style.display = isLive ? 'inline-flex' : 'none';
-    if (btnSaveFocus) btnSaveFocus.style.display = isLive ? 'none' : 'inline-flex';
-    if (btnDone) btnDone.textContent = isLive ? 'Done' : 'Cancel';
 
     renderWordCanvas();
     renderLivePreviewStrip();
@@ -921,7 +919,6 @@
     }
 
     renderModalContents();
-    pushLocalEmphasisIfLive();
   }
 
   function bindModalEvents()
@@ -974,11 +971,7 @@
         if (!isPainting) return;
         isPainting = false;
         lastPaintedWordIdx = -1;
-        if (paintTouched)
-        {
-          paintTouched = false;
-          pushLocalEmphasisIfLive();
-        }
+        paintTouched = false;
       };
 
       window.addEventListener('pointerup', finishPainting);
@@ -1028,7 +1021,6 @@
       {
         localHighlights.clear();
         renderModalContents();
-        pushLocalEmphasisIfLive();
       });
     }
 
@@ -1051,7 +1043,6 @@
           partialAnchorIdx = null;
           localPartial = (minIdx === 0 && maxIdx === totalWordCount - 1) ? null : { start: minIdx, end: maxIdx };
           renderModalContents();
-          pushLocalEmphasisIfLive();
         }
       });
     }
@@ -1065,7 +1056,6 @@
         localPartial = null;
         partialAnchorIdx = null;
         renderModalContents();
-        pushLocalEmphasisIfLive();
       });
     }
 
@@ -1079,7 +1069,6 @@
         localPartial = null;
         partialAnchorIdx = null;
         renderModalContents();
-        pushLocalEmphasisIfLive();
       });
     }
 
@@ -1111,7 +1100,29 @@
       });
     }
 
-    // Save Focus (for non-live target — saves in server session memory without going live)
+    // Apply Focus (saves & updates live screen if live, keeping dialog open)
+    const btnApplyFocus = document.getElementById('em-btn-apply-focus');
+    if (btnApplyFocus)
+    {
+      btnApplyFocus.addEventListener('click', () =>
+      {
+        if (!modalTarget) return;
+        const payload = buildEmphasisPayload();
+        const sent = emitEmphasisUpdate(modalTarget, payload);
+        if (sent)
+        {
+          clearApplyFeedback();
+          btnApplyFocus.textContent = 'Applied';
+          applyFeedbackTimer = setTimeout(() =>
+          {
+            applyFeedbackTimer = null;
+            btnApplyFocus.textContent = 'Apply';
+          }, 1100);
+        }
+      });
+    }
+
+    // Save Focus (saves & updates live screen if live, then closes dialog)
     const btnSaveFocus = document.getElementById('em-btn-save-focus');
     if (btnSaveFocus)
     {
@@ -1384,13 +1395,8 @@
 
     if (modalKey && liveKey && modalKey === liveKey)
     {
-      const alreadyLive = wasLiveWhenOpened;
       wasLiveWhenOpened = true;
       remoteSlideChangedTo = null;
-      if (alreadyLive && !isPainting)
-      {
-        loadEmphasisIntoLocal(state.emphasis, totalWordCount);
-      }
       renderModalContents();
     }
     else if (wasLiveWhenOpened)
