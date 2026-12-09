@@ -461,20 +461,28 @@ function initResizer()
   const resizers = document.querySelectorAll('.resizer-handle');
   if (!workspace || resizers.length === 0) return;
 
-  const savedWidth = localStorage.getItem('presenter_left_panel_width') || localStorage.getItem('vv_left_panel_width');
-  if (savedWidth)
-  {
-    workspace.style.setProperty('--left-panel-width', `${savedWidth}px`);
-  }
-
-  const savedMobileHeight = localStorage.getItem('presenter_mobile_browser_height');
-  if (savedMobileHeight)
-  {
-    workspace.style.setProperty('--mobile-browser-pane-height', savedMobileHeight);
-  }
+  const legacyWidth = localStorage.getItem('presenter_left_panel_width') || localStorage.getItem('vv_left_panel_width');
+  const legacyMobileHeight = localStorage.getItem('presenter_mobile_browser_height');
 
   resizers.forEach((resizer) =>
   {
+    const parentTab = resizer.closest('.tab-item, .workspace-tab-view') || workspace;
+    const tabKey = (parentTab.id || 'default').replace(/^workspace-/, '');
+    const widthStorageKey = `presenter_${tabKey}_left_panel_width`;
+    const mobileHeightStorageKey = `presenter_${tabKey}_mobile_browser_height`;
+
+    const savedWidth = localStorage.getItem(widthStorageKey) || legacyWidth;
+    if (savedWidth)
+    {
+      parentTab.style.setProperty('--left-panel-width', `${savedWidth}px`);
+    }
+
+    const savedMobileHeight = localStorage.getItem(mobileHeightStorageKey) || legacyMobileHeight;
+    if (savedMobileHeight)
+    {
+      parentTab.style.setProperty('--mobile-browser-pane-height', savedMobileHeight);
+    }
+
     let isDragging = false;
     let isMobileHorizontalDrag = false;
     let startPos = 0;
@@ -492,21 +500,21 @@ function initResizer()
       document.body.style.userSelect = 'none';
 
       isMobileHorizontalDrag = window.innerWidth <= 768;
-      const parentTab = resizer.closest('.tab-item, .workspace-tab-view');
+      const browserPane = parentTab.querySelector('.navigation-pane, .browser-pane');
 
       if (isMobileHorizontalDrag)
       {
         document.body.style.cursor = 'row-resize';
         startPos = e.clientY;
-        const browserPane = parentTab ? parentTab.querySelector('.navigation-pane, .browser-pane') : null;
         startDim = browserPane ? browserPane.getBoundingClientRect().height : 180;
-        containerDim = parentTab ? parentTab.getBoundingClientRect().height : 0;
+        containerDim = parentTab.getBoundingClientRect().height || 0;
       }
       else
       {
         document.body.style.cursor = 'col-resize';
         startPos = e.clientX;
-        const currentWidth = parseInt(getComputedStyle(workspace).getPropertyValue('--left-panel-width') || '420', 10);
+        const measuredWidth = browserPane ? browserPane.getBoundingClientRect().width : 0;
+        const currentWidth = measuredWidth || parseInt(getComputedStyle(parentTab).getPropertyValue('--left-panel-width') || '420', 10);
         startDim = currentWidth || 420;
       }
     });
@@ -521,14 +529,14 @@ function initResizer()
         const minH = 80;
         const maxH = containerDim > 0 ? containerDim - 80 : 500;
         const newHeight = Math.min(Math.max(minH, startDim + deltaY), maxH);
-        workspace.style.setProperty('--mobile-browser-pane-height', `${newHeight}px`);
+        parentTab.style.setProperty('--mobile-browser-pane-height', `${newHeight}px`);
       }
       else
       {
         const deltaX = e.clientX - startPos;
         const newWidth = Math.min(Math.max(260, startDim + deltaX), 850);
-        workspace.style.setProperty('--left-panel-width', `${newWidth}px`);
-        if (typeof updateSongDeckColumnWidth === 'function') updateSongDeckColumnWidth();
+        parentTab.style.setProperty('--left-panel-width', `${newWidth}px`);
+        if (tabKey === 'songs' && typeof updateSongDeckColumnWidth === 'function') updateSongDeckColumnWidth();
       }
     });
 
@@ -550,17 +558,17 @@ function initResizer()
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
 
-      if (typeof updateSongDeckColumnWidth === 'function') updateSongDeckColumnWidth();
+      if (tabKey === 'songs' && typeof updateSongDeckColumnWidth === 'function') updateSongDeckColumnWidth();
 
       if (isMobileHorizontalDrag)
       {
-        const finalHeight = workspace.style.getPropertyValue('--mobile-browser-pane-height');
-        if (finalHeight) localStorage.setItem('presenter_mobile_browser_height', finalHeight);
+        const finalHeight = parentTab.style.getPropertyValue('--mobile-browser-pane-height');
+        if (finalHeight) localStorage.setItem(mobileHeightStorageKey, finalHeight);
       }
       else
       {
-        const finalWidth = parseInt(workspace.style.getPropertyValue('--left-panel-width'), 10);
-        if (finalWidth) localStorage.setItem('presenter_left_panel_width', finalWidth);
+        const finalWidth = parseInt(parentTab.style.getPropertyValue('--left-panel-width'), 10);
+        if (finalWidth) localStorage.setItem(widthStorageKey, finalWidth);
       }
     }
 
