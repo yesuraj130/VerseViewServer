@@ -522,6 +522,7 @@ function initResizer()
   initBibleColumnResizers();
   initBookWidthControls();
   initBibleNumbersWheelScroll();
+  initBibleOverlayScrollbars();
 }
 
 // ---------------------------------------------------------------------------
@@ -907,5 +908,211 @@ function initBibleNumbersWheelScroll()
   window.addEventListener('resize', () =>
   {
     lists.forEach(updateNumberRowHeight);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 7. Bible Lists: Zero-Space Floating Overlay Scrollbars (Windows-11-style)
+// ---------------------------------------------------------------------------
+function initBibleOverlayScrollbars()
+{
+  const targets = [
+    { el: document.getElementById('bible-books-list'), vertical: true, horizontal: false },
+    { el: document.getElementById('bible-chapters-list'), vertical: true, horizontal: true },
+    { el: document.getElementById('bible-verses-list'), vertical: true, horizontal: true }
+  ];
+
+  const MIN_THUMB_PX = 24;
+
+  targets.forEach((cfg) =>
+  {
+    const listEl = cfg.el;
+    if (!listEl || !listEl.parentElement) return;
+    const hostEl = listEl.parentElement;
+
+    function createTrack(axis)
+    {
+      const track = document.createElement('div');
+      track.className = `vv-ov-track vv-ov-${axis} is-hidden`;
+      track.setAttribute('aria-hidden', 'true');
+      const thumb = document.createElement('div');
+      thumb.className = 'vv-ov-thumb';
+      track.appendChild(thumb);
+      hostEl.appendChild(track);
+      return { track, thumb };
+    }
+
+    const vBar = cfg.vertical ? createTrack('v') : null;
+    const hBar = cfg.horizontal ? createTrack('h') : null;
+    let rafId = null;
+    let scrollActiveTimer = null;
+
+    function syncBars()
+    {
+      rafId = null;
+      const cw = listEl.clientWidth;
+      const ch = listEl.clientHeight;
+      if (cw <= 0 || ch <= 0)
+      {
+        if (vBar) vBar.track.classList.add('is-hidden');
+        if (hBar) hBar.track.classList.add('is-hidden');
+        return;
+      }
+
+      const maxScrollY = Math.max(0, listEl.scrollHeight - ch);
+      const maxScrollX = Math.max(0, listEl.scrollWidth - cw);
+      const showV = Boolean(vBar && maxScrollY > 1);
+      const showH = Boolean(hBar && maxScrollX > 1);
+      const bothVisible = showV && showH;
+
+      if (vBar)
+      {
+        vBar.track.classList.toggle('is-hidden', !showV);
+        vBar.track.classList.toggle('has-corner-gap', bothVisible);
+        if (showV)
+        {
+          const trackLen = vBar.track.clientHeight || ch;
+          const thumbLen = Math.min(trackLen, Math.max(MIN_THUMB_PX, Math.round((ch / listEl.scrollHeight) * trackLen)));
+          const maxTravel = Math.max(0, trackLen - thumbLen);
+          const pos = maxScrollY > 0 ? Math.round((listEl.scrollTop / maxScrollY) * maxTravel) : 0;
+          vBar.thumb.style.height = `${thumbLen}px`;
+          vBar.thumb.style.transform = `translateY(${pos}px)`;
+        }
+      }
+
+      if (hBar)
+      {
+        hBar.track.classList.toggle('is-hidden', !showH);
+        hBar.track.classList.toggle('has-corner-gap', bothVisible);
+        if (showH)
+        {
+          const trackLen = hBar.track.clientWidth || cw;
+          const thumbLen = Math.min(trackLen, Math.max(MIN_THUMB_PX, Math.round((cw / listEl.scrollWidth) * trackLen)));
+          const maxTravel = Math.max(0, trackLen - thumbLen);
+          const pos = maxScrollX > 0 ? Math.round((listEl.scrollLeft / maxScrollX) * maxTravel) : 0;
+          hBar.thumb.style.width = `${thumbLen}px`;
+          hBar.thumb.style.transform = `translateX(${pos}px)`;
+        }
+      }
+    }
+
+    function scheduleSync()
+    {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(syncBars);
+    }
+
+    function flashScrollingState()
+    {
+      if (vBar) vBar.track.classList.add('is-scrolling');
+      if (hBar) hBar.track.classList.add('is-scrolling');
+      if (scrollActiveTimer) clearTimeout(scrollActiveTimer);
+      scrollActiveTimer = setTimeout(() =>
+      {
+        scrollActiveTimer = null;
+        if (vBar) vBar.track.classList.remove('is-scrolling');
+        if (hBar) hBar.track.classList.remove('is-scrolling');
+      }, 700);
+    }
+
+    function bindTrackDrag(bar, isVertical)
+    {
+      let isDragging = false;
+      let startPointer = 0;
+      let startScroll = 0;
+
+      bar.track.addEventListener('pointerdown', (e) =>
+      {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        const trackRect = bar.track.getBoundingClientRect();
+        const thumbRect = bar.thumb.getBoundingClientRect();
+        const trackLen = isVertical ? trackRect.height : trackRect.width;
+        const thumbLen = isVertical ? thumbRect.height : thumbRect.width;
+        const maxTravel = Math.max(1, trackLen - thumbLen);
+        const maxScroll = isVertical
+          ? Math.max(0, listEl.scrollHeight - listEl.clientHeight)
+          : Math.max(0, listEl.scrollWidth - listEl.clientWidth);
+
+        // Clicking on track outside thumb jumps directly to that scroll position
+        if (e.target !== bar.thumb && maxScroll > 0)
+        {
+          const clickOffset = (isVertical ? (e.clientY - trackRect.top) : (e.clientX - trackRect.left)) - (thumbLen / 2);
+          const ratio = Math.min(1, Math.max(0, clickOffset / maxTravel));
+          if (isVertical) listEl.scrollTop = ratio * maxScroll;
+          else listEl.scrollLeft = ratio * maxScroll;
+          syncBars();
+        }
+
+        isDragging = true;
+        startPointer = isVertical ? e.clientY : e.clientX;
+        startScroll = isVertical ? listEl.scrollTop : listEl.scrollLeft;
+
+        bar.track.setPointerCapture(e.pointerId);
+        bar.track.classList.add('dragging');
+        document.body.style.userSelect = 'none';
+      });
+
+      bar.track.addEventListener('pointermove', (e) =>
+      {
+        if (!isDragging) return;
+        const trackLen = isVertical ? bar.track.clientHeight : bar.track.clientWidth;
+        const thumbLen = isVertical ? bar.thumb.offsetHeight : bar.thumb.offsetWidth;
+        const maxTravel = Math.max(1, trackLen - thumbLen);
+        const maxScroll = isVertical
+          ? Math.max(0, listEl.scrollHeight - listEl.clientHeight)
+          : Math.max(0, listEl.scrollWidth - listEl.clientWidth);
+        if (maxScroll <= 0) return;
+
+        const delta = (isVertical ? e.clientY : e.clientX) - startPointer;
+        const nextScroll = Math.min(maxScroll, Math.max(0, startScroll + (delta / maxTravel) * maxScroll));
+        if (isVertical) listEl.scrollTop = nextScroll;
+        else listEl.scrollLeft = nextScroll;
+      });
+
+      function endTrackDrag(e)
+      {
+        if (!isDragging) return;
+        isDragging = false;
+        try
+        {
+          if (bar.track.hasPointerCapture(e.pointerId))
+          {
+            bar.track.releasePointerCapture(e.pointerId);
+          }
+        }
+        catch (err) {}
+        bar.track.classList.remove('dragging');
+        document.body.style.userSelect = '';
+      }
+
+      bar.track.addEventListener('pointerup', endTrackDrag);
+      bar.track.addEventListener('pointercancel', endTrackDrag);
+    }
+
+    if (vBar) bindTrackDrag(vBar, true);
+    if (hBar) bindTrackDrag(hBar, false);
+
+    listEl.addEventListener('scroll', () =>
+    {
+      flashScrollingState();
+      scheduleSync();
+    }, { passive: true });
+
+    if (typeof ResizeObserver !== 'undefined')
+    {
+      const ro = new ResizeObserver(scheduleSync);
+      ro.observe(listEl);
+    }
+
+    if (typeof MutationObserver !== 'undefined')
+    {
+      const mo = new MutationObserver(scheduleSync);
+      mo.observe(listEl, { childList: true });
+    }
+
+    scheduleSync();
   });
 }

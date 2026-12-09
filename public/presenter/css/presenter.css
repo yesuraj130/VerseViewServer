@@ -1157,6 +1157,7 @@ mark.search-match-hl
 
 .bible-selection-column
 {
+  position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1309,6 +1310,121 @@ mark.search-match-hl
   flex-grow: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.books-grid::-webkit-scrollbar,
+.numbers-grid::-webkit-scrollbar
+{
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Windows-11-style zero-space floating overlay scrollbars for Bible lists */
+.vv-ov-track
+{
+  position: absolute;
+  z-index: 6;
+  user-select: none;
+  touch-action: none;
+  transition: width 0.14s ease, height 0.14s ease, background-color 0.14s ease;
+}
+
+.vv-ov-track.is-hidden
+{
+  display: none;
+  pointer-events: none;
+}
+
+.vv-ov-track.vv-ov-v
+{
+  top: 25px;
+  right: 0;
+  bottom: 0;
+  width: 7px;
+}
+
+.vv-ov-track.vv-ov-v.has-corner-gap
+{
+  bottom: 8px;
+}
+
+.vv-ov-track.vv-ov-v:hover,
+.vv-ov-track.vv-ov-v.dragging
+{
+  width: 11px;
+  background: rgba(11, 17, 32, 0.45);
+}
+
+.vv-ov-track.vv-ov-h
+{
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+}
+
+.vv-ov-track.vv-ov-h.has-corner-gap
+{
+  right: 8px;
+}
+
+.vv-ov-track.vv-ov-h:hover,
+.vv-ov-track.vv-ov-h.dragging
+{
+  height: 11px;
+  background: rgba(11, 17, 32, 0.45);
+}
+
+.vv-ov-thumb
+{
+  position: absolute;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.35);
+  cursor: pointer;
+  transition: width 0.14s ease, height 0.14s ease, background-color 0.14s ease;
+}
+
+.vv-ov-track.is-scrolling .vv-ov-thumb
+{
+  background: rgba(148, 163, 184, 0.6);
+}
+
+.vv-ov-track.vv-ov-v .vv-ov-thumb
+{
+  top: 0;
+  right: 1px;
+  width: 3px;
+}
+
+.vv-ov-track.vv-ov-v:hover .vv-ov-thumb,
+.vv-ov-track.vv-ov-v.dragging .vv-ov-thumb
+{
+  right: 2px;
+  width: 7px;
+  background: rgba(148, 163, 184, 0.78);
+}
+
+.vv-ov-track.vv-ov-h .vv-ov-thumb
+{
+  left: 0;
+  bottom: 1px;
+  height: 3px;
+}
+
+.vv-ov-track.vv-ov-h:hover .vv-ov-thumb,
+.vv-ov-track.vv-ov-h.dragging .vv-ov-thumb
+{
+  bottom: 2px;
+  height: 7px;
+  background: rgba(148, 163, 184, 0.78);
+}
+
+.vv-ov-track.dragging .vv-ov-thumb
+{
+  background: var(--color-blue-light);
 }
 
 .books-grid
