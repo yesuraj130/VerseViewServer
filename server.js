@@ -10,6 +10,7 @@ import compression from 'compression';
 import { Server } from 'socket.io';
 import { isTamilBibleFont, isKnownBaminiFont, baminiToUnicode } from './lib/bamini.js';
 import * as songsCleaner from './lib/songsCleaner.js';
+import { cleanBibleVerseText } from './lib/bibleText.js';
 import { matchContiguousPhoneticPhrase, matchesQueryPhonetic, tokenizeText, getSoundKey, matchWithPrecomputedKeys, matchTokenInfosWithKeys, matchFlatTokenRange, buildTargetTokenInfos, compileQueryPattern } from './public/presenter/js/tamilPhonetic.js';
 
 const isBamini = (f) => isTamilBibleFont(f) || isKnownBaminiFont(f);
@@ -427,7 +428,7 @@ function getVerseFromMemory(versionId = 'tamil', bookNum, chNum, verseNum)
     const row = stmt.get(Number(bookNum) || 1, Number(chNum) || 1, Number(verseNum) || 1);
     if (row && row.word)
     {
-      return { word: row.word };
+      return { word: cleanBibleVerseText(row.word, targetId) };
     }
   }
   catch (e)
@@ -2794,7 +2795,7 @@ app.get('/api/bible/search', async (req, res) =>
         chNum: Number(r.chNum),
         verseNum: Number(r.verseNum),
         bookName: bName,
-        word: r.word,
+        word: cleanBibleVerseText(r.word, versionId),
         versionId: versionId,
         reference: `${bName} ${r.chNum}:${r.verseNum}`,
         matchedTokens: [q],
@@ -2943,6 +2944,7 @@ app.get('/api/bible/versions', (req, res) =>
 
         const verseRows = rows.map(r => ({
           ...r,
+          word: cleanBibleVerseText(r.word, versionId),
           versionId
         }));
 
