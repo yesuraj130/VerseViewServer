@@ -64,8 +64,10 @@
   let ignoreSandhi = false;
 
   let currentPage = 1;
-  const PAGE_SIZE = 40;
+  let pageSize = Number(localStorage.getItem('vv_bible_comparer_page_size')) || 40;
+  if (![20, 40, 100, 250, 500].includes(pageSize)) pageSize = 40;
   let currentFilteredList = [];
+  const loadingTasks = new Map(); // slot 'A'|'B' -> { label, phase, loaded, total }
 
   // Modal state
   let currentModalKey = null;
@@ -135,7 +137,9 @@
     el.booksHeatmap = document.getElementById('bible-books-heatmap');
 
     el.listContainer = document.getElementById('comparer-list-container');
+    el.loadingBanner = document.getElementById('bible-loading-banner');
     el.footerInfo = document.getElementById('comparer-footer-info');
+    el.pageSizeSelect = document.getElementById('bible-page-size');
     el.footerPagination = document.getElementById('comparer-footer-pagination');
 
     el.btnFullscreen = document.getElementById('btn-fullscreen-bible-comparer');
@@ -303,10 +307,65 @@
       .filter(Boolean);
   }
 
+  function renderLoadingBanner()
+  {
+    if (!el.loadingBanner) return;
+    if (loadingTasks.size === 0)
+    {
+      el.loadingBanner.style.display = 'none';
+      el.loadingBanner.innerHTML = '';
+      return;
+    }
+
+    el.loadingBanner.style.display = 'flex';
+    const rows = [];
+    for (const [slot, task] of loadingTasks.entries())
+    {
+      const hasPct = task.phase === 'downloading' && task.total > 0;
+      const pct = hasPct ? Math.min(100, Math.round((task.loaded / task.total) * 100)) : 0;
+      const rightText = hasPct
+        ? `${pct}% (${formatBytes(task.loaded)} / ${formatBytes(task.total)})`
+        : (task.phase === 'downloading' && task.loaded > 0 ? `${formatBytes(task.loaded)} downloaded` : 'Working...');
+
+      rows.push(`
+        <div class="bible-load-row">
+          <div class="bible-load-row-top">
+            <span class="bible-load-label">
+              <span class="bible-spinner"></span>
+              <span>[${slot}] ${escapeHtml(task.statusText)}</span>
+            </span>
+            <span class="bible-load-pct">${escapeHtml(rightText)}</span>
+          </div>
+          <div class="bible-progress-track">
+            <div class="bible-progress-fill ${hasPct ? '' : 'indeterminate'}" style="width: ${hasPct ? pct : 38}%;"></div>
+          </div>
+        </div>
+      `);
+    }
+    el.loadingBanner.innerHTML = rows.join('');
+  }
+
+  function setLoadingTask(slot, info)
+  {
+    if (!info) loadingTasks.delete(slot);
+    else loadingTasks.set(slot, info);
+    renderLoadingBanner();
+  }
+
   async function loadBibleFromBuffer(buffer, meta, slot)
   {
+    const label = meta.name || meta.fileName || `Bible ${slot}`;
     const targetSub = slot === 'A' ? el.subA : el.subB;
-    if (targetSub) targetSub.innerHTML = '<span style="color:#38bdf8;">Reading SQLite...</span>';
+    if (targetSub) targetSub.innerHTML = '<span style="color:#38bdf8;">Parsing SQLite...</span>';
+    setLoadingTask(slot, {
+      phase: 'parsing',
+      statusText: `Parsing ${label} SQLite database...`,
+      loaded: buffer.byteLength,
+      total: 0
+    });
+
+    // Yield one frame so the browser paints the parsing spinner before WASM runs
+    await new Promise(r => setTimeout(r, 20));
 
     const SqlEngine = await initSql();
     const uint8 = new Uint8Array(buffer);
@@ -375,6 +434,7 @@
       if (slot === 'A') dbA = parsed;
       else dbB = parsed;
 
+      setLoadingTask(slot, null);
       updateDbCardUI(slot);
       showToast(`Loaded ${parsed.name} (${parsed.verses.size.toLocaleString()} verses)`, 'success');
 
@@ -390,7 +450,51 @@
     finally
     {
       db.close();
+      setLoadingTask(slot, null);
     }
+  }
+
+  async function fetchArrayBufferWithProgress(url, onProgress)
+  {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status} loading ${url}`);
+
+    const total = Number(res.headers.get('content-length')) || 0;
+    if (!res.body || typeof res.body.getReader !== 'function')
+    {
+      const buf = await res.arrayBuffer();
+      onProgress(buf.byteLength, total || buf.byteLength);
+      return buf;
+    }
+
+    const reader = res.body.getReader();
+    const chunks = [];
+    let received = 0;
+    let lastReport = 0;
+
+    while (true)
+    {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      const now = performance.now();
+      if (now - lastReport > 60)
+      {
+        onProgress(received, total);
+        lastReport = now;
+      }
+    }
+    onProgress(received, total || received);
+
+    const merged = new Uint8Array(received);
+    let offset = 0;
+    for (let i = 0; i < chunks.length; i++)
+    {
+      merged.set(chunks[i], offset);
+      offset += chunks[i].byteLength;
+    }
+    return merged.buffer;
   }
 
   async function loadServerBible(fileName, slot)
@@ -401,11 +505,32 @@
     const targetSub = slot === 'A' ? el.subA : el.subB;
     if (targetSub) targetSub.innerHTML = `<span style="color:#38bdf8;">Downloading ${escapeHtml(fileName)}...</span>`;
 
+    setLoadingTask(slot, {
+      phase: 'downloading',
+      statusText: `Downloading ${label} (${fileName})...`,
+      loaded: 0,
+      total: 0
+    });
+
     try
     {
-      const res = await fetch(`/data/${encodeURIComponent(fileName)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status} loading ${fileName}`);
-      const buf = await res.arrayBuffer();
+      const buf = await fetchArrayBufferWithProgress(`/data/${encodeURIComponent(fileName)}`, (loaded, total) =>
+      {
+        const pct = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
+        if (targetSub)
+        {
+          targetSub.innerHTML = total > 0
+            ? `<span style="color:#38bdf8;">Downloading ${pct}%...</span>`
+            : `<span style="color:#38bdf8;">Downloading ${formatBytes(loaded)}...</span>`;
+        }
+        setLoadingTask(slot, {
+          phase: 'downloading',
+          statusText: `Downloading ${label} (${fileName})...`,
+          loaded,
+          total
+        });
+      });
+
       await loadBibleFromBuffer(buf, {
         name: label,
         fileName,
@@ -416,6 +541,7 @@
     catch (err)
     {
       console.error(err);
+      setLoadingTask(slot, null);
       showToast(`Failed to load ${label}: ${err.message}`, 'error');
       updateDbCardUI(slot);
     }
@@ -424,6 +550,12 @@
   async function loadLocalFile(file, slot)
   {
     if (!file) return;
+    setLoadingTask(slot, {
+      phase: 'downloading',
+      statusText: `Reading local file ${file.name}...`,
+      loaded: 0,
+      total: file.size || 0
+    });
     try
     {
       const buf = await file.arrayBuffer();
@@ -438,6 +570,7 @@
     catch (err)
     {
       console.error(err);
+      setLoadingTask(slot, null);
       showToast(err.message || 'Failed to read SQLite file', 'error');
       updateDbCardUI(slot);
     }
@@ -1118,37 +1251,101 @@
     return ops;
   }
 
+  function formatDiffRun(text, type, isCharInline = false)
+  {
+    if (!text) return '';
+    const isWhitespaceOnly = /^\s+$/.test(text);
+    if (isWhitespaceOnly)
+    {
+      const spaces = text.replace(/ /g, '&nbsp;');
+      return type === 'del'
+        ? `<span class="diff-space-del" title="Removed space">${spaces}</span>`
+        : `<span class="diff-space-add" title="Added space">${spaces}</span>`;
+    }
+    const safe = escapeHtml(text);
+    if (type === 'del')
+    {
+      return `<span class="${isCharInline ? 'diff-char-del' : 'diff-del'}">${safe}</span>`;
+    }
+    return `<span class="${isCharInline ? 'diff-char-add' : 'diff-add'}">${safe}</span>`;
+  }
+
   function renderCharDiffParts(strA, strB)
   {
     const gA = splitGraphemes(strA);
     const gB = splitGraphemes(strB);
     const ops = lcsDiff(gA, gB);
-    let htmlA = '';
-    let htmlB = '';
-    let unified = '';
 
+    // Coalesce consecutive same-type ops so "DE" / "ZY" stay grouped as clean spans
+    const runs = [];
     for (let i = 0; i < ops.length; i++)
     {
       const op = ops[i];
-      const safe = escapeHtml(op.val);
-      if (op.type === 'eq')
+      if (runs.length > 0 && runs[runs.length - 1].type === op.type)
       {
+        runs[runs.length - 1].val += op.val;
+      }
+      else
+      {
+        runs.push({ type: op.type, val: op.val });
+      }
+    }
+
+    let htmlA = '';
+    let htmlB = '';
+    let unified = '';
+    let eqCount = 0;
+
+    for (let i = 0; i < runs.length; i++)
+    {
+      const r = runs[i];
+      if (r.type === 'eq')
+      {
+        eqCount += splitGraphemes(r.val).length;
+        const safe = escapeHtml(r.val);
         htmlA += safe;
         htmlB += safe;
         unified += safe;
       }
-      else if (op.type === 'del')
+      else if (r.type === 'del')
       {
-        htmlA += `<span class="diff-char-del">${safe}</span>`;
-        unified += `<span class="diff-del">${safe}</span>`;
+        htmlA += formatDiffRun(r.val, 'del', false);
+        unified += formatDiffRun(r.val, 'del', false);
       }
       else
       {
-        htmlB += `<span class="diff-char-add">${safe}</span>`;
-        unified += `<span class="diff-add">${safe}</span>`;
+        htmlB += formatDiffRun(r.val, 'add', false);
+        unified += formatDiffRun(r.val, 'add', false);
       }
     }
-    return { htmlA, htmlB, unified };
+
+    const maxLen = Math.max(gA.length, gB.length, 1);
+    return { htmlA, htmlB, unified, ratio: eqCount / maxLen };
+  }
+
+  function countWords(str)
+  {
+    const trimmed = String(str || '').trim();
+    if (!trimmed) return 0;
+    return trimmed.split(/\s+/).length;
+  }
+
+  function isSimpleSingleWordEdit(delStr, addStr)
+  {
+    if (!delStr || !addStr) return false;
+    if (stripSpaces(delStr) === stripSpaces(addStr)) return true;
+    const wA = countWords(delStr);
+    const wB = countWords(addStr);
+    if (wA === 1 && wB === 1)
+    {
+      const gA = splitGraphemes(delStr);
+      const gB = splitGraphemes(addStr);
+      const ops = lcsDiff(gA, gB);
+      let eq = 0;
+      for (let i = 0; i < ops.length; i++) if (ops[i].type === 'eq') eq++;
+      return (eq / Math.max(gA.length, gB.length, 1)) >= 0.45;
+    }
+    return false;
   }
 
   function buildWordAndCharDiff(textA, textB)
@@ -1157,54 +1354,140 @@
     const tokB = tokenizePreserveSpaces(textB);
     const ops = lcsDiff(tokA, tokB);
 
-    let htmlA = '';
-    let htmlB = '';
-    let unified = '';
-
+    // 1. Group into alternating eq and change blocks
+    const blocks = [];
     let i = 0;
     while (i < ops.length)
     {
       if (ops[i].type === 'eq')
       {
-        const safe = escapeHtml(ops[i].val);
-        htmlA += safe;
-        htmlB += safe;
-        unified += safe;
-        i++;
-        continue;
-      }
-
-      // Group contiguous del/add block so substituted words get char-level highlights
-      let delChunk = '';
-      let addChunk = '';
-      while (i < ops.length && ops[i].type !== 'eq')
-      {
-        if (ops[i].type === 'del') delChunk += ops[i].val;
-        else addChunk += ops[i].val;
-        i++;
-      }
-
-      if (delChunk && addChunk && delChunk.length <= 60 && addChunk.length <= 60)
-      {
-        const sub = renderCharDiffParts(delChunk, addChunk);
-        htmlA += `<span class="diff-del">${sub.htmlA}</span>`;
-        htmlB += `<span class="diff-add">${sub.htmlB}</span>`;
-        unified += `<span class="diff-del">${sub.htmlA}</span><span class="diff-add">${sub.htmlB}</span>`;
+        let eqText = '';
+        while (i < ops.length && ops[i].type === 'eq')
+        {
+          eqText += ops[i].val;
+          i++;
+        }
+        blocks.push({ kind: 'eq', text: eqText });
       }
       else
       {
-        if (delChunk)
+        let delText = '';
+        let addText = '';
+        while (i < ops.length && ops[i].type !== 'eq')
         {
-          const sDel = escapeHtml(delChunk);
-          htmlA += `<span class="diff-del">${sDel}</span>`;
-          unified += `<span class="diff-del">${sDel}</span>`;
+          if (ops[i].type === 'del') delText += ops[i].val;
+          else addText += ops[i].val;
+          i++;
         }
-        if (addChunk)
+        blocks.push({ kind: 'chg', del: delText, add: addText });
+      }
+    }
+
+    // 2. Coalesce adjacent change blocks separated ONLY by whitespace
+    // when either side is a multi-word / non-simple replacement (prevents per-word splitting of phrase changes)
+    const merged = [];
+    for (let b = 0; b < blocks.length; b++)
+    {
+      const cur = blocks[b];
+      if (
+        cur.kind === 'eq' &&
+        /^\s+$/.test(cur.text) &&
+        merged.length > 0 &&
+        merged[merged.length - 1].kind === 'chg' &&
+        b + 1 < blocks.length &&
+        blocks[b + 1].kind === 'chg'
+      )
+      {
+        const prevChg = merged[merged.length - 1];
+        const nextChg = blocks[b + 1];
+        const prevSimple = isSimpleSingleWordEdit(prevChg.del, prevChg.add);
+        const nextSimple = isSimpleSingleWordEdit(nextChg.del, nextChg.add);
+        if (!prevSimple || !nextSimple)
         {
-          const sAdd = escapeHtml(addChunk);
-          htmlB += `<span class="diff-add">${sAdd}</span>`;
-          unified += `<span class="diff-add">${sAdd}</span>`;
+          prevChg.del += cur.text + nextChg.del;
+          prevChg.add += cur.text + nextChg.add;
+          b++; // consumed nextChg
+          continue;
         }
+      }
+      merged.push(cur);
+    }
+
+    // 3. Render each block cleanly:
+    // - Simple space/char/single-word edit -> direct grapheme diff (no double words!)
+    // - Whole phrase or >1 unrelated words -> single contiguous red phrase + single green phrase
+    let htmlA = '';
+    let htmlB = '';
+    let unified = '';
+
+    for (let b = 0; b < merged.length; b++)
+    {
+      const blk = merged[b];
+      if (blk.kind === 'eq')
+      {
+        const safe = escapeHtml(blk.text);
+        htmlA += safe;
+        htmlB += safe;
+        unified += safe;
+        continue;
+      }
+
+      const delChunk = blk.del;
+      const addChunk = blk.add;
+
+      if (delChunk && addChunk)
+      {
+        const sameWithoutSpaces = stripSpaces(delChunk) === stripSpaces(addChunk);
+        const wA = countWords(delChunk);
+        const wB = countWords(addChunk);
+
+        let useGraphemeInline = false;
+        let charSub = null;
+
+        if (sameWithoutSpaces)
+        {
+          // e.g. "ABCD EFGH" <-> "ABCDEFGH" -> highlight ONLY the space(s)
+          charSub = renderCharDiffParts(delChunk, addChunk);
+          useGraphemeInline = true;
+        }
+        else if (wA <= 1 && wB <= 1 && delChunk.length <= 60 && addChunk.length <= 60)
+        {
+          // Single word changed -> highlight only changed characters if related (e.g. ABCDEFGH -> ABCZYFGH)
+          charSub = renderCharDiffParts(delChunk, addChunk);
+          if (charSub.ratio >= 0.4) useGraphemeInline = true;
+        }
+        else if (delChunk.length <= 50 && addChunk.length <= 50)
+        {
+          // Small phrase with minor character/space tweak (high overlap >= 75%)
+          charSub = renderCharDiffParts(delChunk, addChunk);
+          if (charSub.ratio >= 0.75) useGraphemeInline = true;
+        }
+
+        if (useGraphemeInline && charSub)
+        {
+          htmlA += charSub.htmlA;
+          htmlB += charSub.htmlB;
+          unified += charSub.unified;
+        }
+        else
+        {
+          // Whole phrase / multi-word replacement: one red block, one green block
+          htmlA += formatDiffRun(delChunk, 'del', false);
+          htmlB += formatDiffRun(addChunk, 'add', false);
+          unified += formatDiffRun(delChunk, 'del', false) + ' ' + formatDiffRun(addChunk, 'add', false);
+        }
+      }
+      else if (delChunk)
+      {
+        const run = formatDiffRun(delChunk, 'del', false);
+        htmlA += run;
+        unified += run;
+      }
+      else if (addChunk)
+      {
+        const run = formatDiffRun(addChunk, 'add', false);
+        htmlB += run;
+        unified += run;
       }
     }
 
@@ -1315,10 +1598,10 @@
     return badges.join('');
   }
 
-  function renderVerseListPage()
+  function renderVerseListPage(scrollToList = false)
   {
     const totalItems = currentFilteredList.length;
-    const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     if (currentPage > totalPages) currentPage = totalPages;
 
     if (totalItems === 0)
@@ -1335,8 +1618,8 @@
       return;
     }
 
-    const startIdx = (currentPage - 1) * PAGE_SIZE;
-    const endIdx = Math.min(totalItems, startIdx + PAGE_SIZE);
+    const startIdx = (currentPage - 1) * pageSize;
+    const endIdx = Math.min(totalItems, startIdx + pageSize);
     const slice = currentFilteredList.slice(startIdx, endIdx);
 
     const frag = document.createDocumentFragment();
@@ -1394,7 +1677,10 @@
 
     el.listContainer.innerHTML = '';
     el.listContainer.appendChild(frag);
-    el.listContainer.scrollTop = 0;
+    if (scrollToList && el.listContainer)
+    {
+      el.listContainer.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
 
     el.footerInfo.textContent = `Showing ${(startIdx + 1).toLocaleString()}–${endIdx.toLocaleString()} of ${totalItems.toLocaleString()} verses`;
     renderPagination(totalPages);
@@ -1418,10 +1704,10 @@
       </div>
     `;
 
-    document.getElementById('btn-page-first')?.addEventListener('click', () => { currentPage = 1; renderVerseListPage(); });
-    document.getElementById('btn-page-prev')?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderVerseListPage(); } });
-    document.getElementById('btn-page-next')?.addEventListener('click', () => { if (currentPage < totalPages) { currentPage++; renderVerseListPage(); } });
-    document.getElementById('btn-page-last')?.addEventListener('click', () => { currentPage = totalPages; renderVerseListPage(); });
+    document.getElementById('btn-page-first')?.addEventListener('click', () => { currentPage = 1; renderVerseListPage(true); });
+    document.getElementById('btn-page-prev')?.addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderVerseListPage(true); } });
+    document.getElementById('btn-page-next')?.addEventListener('click', () => { if (currentPage < totalPages) { currentPage++; renderVerseListPage(true); } });
+    document.getElementById('btn-page-last')?.addEventListener('click', () => { currentPage = totalPages; renderVerseListPage(true); });
   }
 
   // ---------------------------------------------------------------------------
@@ -1752,6 +2038,19 @@
       ignoreSandhi = Boolean(e.target.checked);
       activePageResetAndRender();
     });
+
+    if (el.pageSizeSelect)
+    {
+      el.pageSizeSelect.value = String(pageSize);
+      el.pageSizeSelect.addEventListener('change', (e) =>
+      {
+        const next = Number(e.target.value) || 40;
+        pageSize = next;
+        try { localStorage.setItem('vv_bible_comparer_page_size', String(pageSize)); } catch (err) {}
+        currentPage = 1;
+        renderVerseListPage(true);
+      });
+    }
 
     el.btnExportHtml.addEventListener('click', exportFilteredHtml);
     el.btnExportCsv.addEventListener('click', exportFilteredCsv);

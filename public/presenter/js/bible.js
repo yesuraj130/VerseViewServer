@@ -71,7 +71,7 @@ function setStorageItem(key, value)
 
 function loadBibleLocalStorage()
 {
-  selectedBibleVersionId = getStorageItem('selectedBibleVersionId', 'tamil');
+  selectedBibleVersionId = getStorageItem('selectedBibleVersionId', 'tamil_printed');
   selectedBookNumber = getNumericStorageItem('selectedBookNumber', 1);
   selectedChapterNumber = getNumericStorageItem('selectedChapterNumber', 1);
   selectedVerseNumber = getNumericStorageItem('selectedVerseNumber', 1);
@@ -119,7 +119,7 @@ async function initBible()
 
   try
   {
-    const localVersionId = selectedBibleVersionId || 'tamil';
+    const localVersionId = selectedBibleVersionId || 'tamil_printed';
     const localBookNumber = selectedBookNumber || 1;
     const localChapterNumber = selectedChapterNumber || 1;
     const localVerseNumber = selectedVerseNumber || 1;
@@ -151,7 +151,7 @@ async function initBible()
       }
       else
       {
-        selectedBibleVersionId = 'tamil';
+        selectedBibleVersionId = 'tamil_printed';
       }
     }
 

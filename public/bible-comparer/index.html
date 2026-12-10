@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="/css/hub.css">
   <link rel="stylesheet" href="/css/cleaner.css">
   <link rel="stylesheet" href="/comparer/comparer.css">
-  <link rel="stylesheet" href="/bible-comparer/bible-comparer.css?v=1">
+  <link rel="stylesheet" href="/bible-comparer/bible-comparer.css?v=2">
   <!-- SQLite WebAssembly Engine -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js"></script>
 </head>
@@ -80,6 +80,9 @@
         </div>
       </div>
     </section>
+
+    <!-- Live Download & Parse Progress Banner -->
+    <div class="bible-loading-banner" id="bible-loading-banner" style="display: none;" aria-live="polite"></div>
 
     <!-- Summary Tabs -->
     <nav class="comparer-summary-grid" id="comparer-summary-grid" aria-label="Comparison Categories">
@@ -176,8 +179,20 @@
       <div class="comparer-list-container" id="comparer-list-container"></div>
 
       <!-- Footer -->
-      <footer class="comparer-footer">
-        <div id="comparer-footer-info" style="font-size: 12px; color: #94a3b8;">Ready</div>
+      <footer class="comparer-footer bible-footer">
+        <div class="bible-footer-left">
+          <div id="comparer-footer-info" style="font-size: 12px; color: #94a3b8;">Ready</div>
+          <label class="bible-page-size-wrap" for="bible-page-size" title="Verses displayed per page">
+            <span>Per page:</span>
+            <select id="bible-page-size" class="bible-page-size-select">
+              <option value="20">20</option>
+              <option value="40" selected>40</option>
+              <option value="100">100</option>
+              <option value="250">250</option>
+              <option value="500">500</option>
+            </select>
+          </label>
+        </div>
         <div id="comparer-footer-pagination"></div>
       </footer>
     </main>
@@ -213,6 +228,6 @@
   </div>
 
   <script src="/js/dialog-back.js?v=1"></script>
-  <script src="/bible-comparer/bible-comparer.js?v=1"></script>
+  <script src="/bible-comparer/bible-comparer.js?v=2"></script>
 </body>
 </html>

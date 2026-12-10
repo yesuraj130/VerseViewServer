@@ -3,9 +3,126 @@
    Extends /comparer/comparer.css with Bible grouping, filters & diff cards
    ========================================================================== */
 
+/* Whole-page scrolling so headers/filters scroll away naturally on desktop & mobile */
+html,
+body {
+  height: auto !important;
+  min-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto !important;
+}
+
+.comparer-container {
+  height: auto !important;
+  min-height: 100vh;
+  overflow: visible !important;
+}
+
+.comparer-workspace {
+  height: auto !important;
+  overflow: visible !important;
+  flex: 1 0 auto;
+}
+
+.comparer-list-container {
+  height: auto !important;
+  overflow: visible !important;
+  flex: 1 0 auto;
+}
+
+/* Allow smooth horizontal scroll for Database A & B strip when viewport is narrow */
+.db-upload-strip {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
 .bible-icon-box {
   background: linear-gradient(135deg, #0ea5e9, #10b981);
   box-shadow: 0 2px 8px rgba(14, 165, 233, 0.35);
+}
+
+/* Loading Progress Banner */
+.bible-loading-banner {
+  background: #0c172b;
+  border-bottom: 1px solid #1e3a5f;
+  padding: 8px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.bible-load-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bible-load-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.bible-load-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.bible-load-pct {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: #38bdf8;
+  font-weight: 700;
+}
+
+.bible-spinner {
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(56, 189, 248, 0.28);
+  border-top-color: #38bdf8;
+  border-radius: 50%;
+  display: inline-block;
+  animation: bibleSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes bibleSpin {
+  to { transform: rotate(360deg); }
+}
+
+.bible-progress-track {
+  width: 100%;
+  height: 6px;
+  background: #17253d;
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.bible-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0284c7, #38bdf8, #10b981);
+  border-radius: 999px;
+  transition: width 0.12s linear;
+}
+
+.bible-progress-fill.indeterminate {
+  width: 38% !important;
+  position: absolute;
+  left: -38%;
+  animation: bibleIndeterminate 1.15s ease-in-out infinite;
+}
+
+@keyframes bibleIndeterminate {
+  0% { left: -38%; }
+  100% { left: 100%; }
 }
 
 .bible-db-actions {
@@ -389,6 +506,27 @@
   padding: 0 1px;
 }
 
+.diff-space-del {
+  display: inline-block;
+  min-width: 0.48em;
+  background: rgba(239, 68, 68, 0.62);
+  border-bottom: 2px solid #f87171;
+  border-radius: 2px;
+  text-decoration: none;
+  margin: 0 1px;
+  vertical-align: baseline;
+}
+
+.diff-space-add {
+  display: inline-block;
+  min-width: 0.48em;
+  background: rgba(16, 185, 129, 0.62);
+  border-bottom: 2px solid #34d399;
+  border-radius: 2px;
+  margin: 0 1px;
+  vertical-align: baseline;
+}
+
 /* Empty State Quick Action */
 .bible-empty-state {
   text-align: center;
@@ -540,9 +678,62 @@
   cursor: not-allowed;
 }
 
+/* Footer with Per-Page Selector */
+.bible-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  background: #080d18;
+  border-top: 1px solid var(--comp-border);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bible-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bible-page-size-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.bible-page-size-select {
+  background: #162238;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.bible-page-size-select:hover,
+.bible-page-size-select:focus {
+  border-color: #38bdf8;
+}
+
 @media (max-width: 768px) {
+  .db-upload-strip {
+    grid-template-columns: minmax(255px, 1fr) auto minmax(255px, 1fr) !important;
+    overflow-x: auto !important;
+    padding: 6px 10px;
+  }
+
+  .db-dropzone-card {
+    min-width: 255px;
+  }
+
   .bible-server-select {
-    max-width: 140px;
+    max-width: 145px;
     font-size: 11px;
     padding: 4px 6px;
   }
