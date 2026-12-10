@@ -3560,6 +3560,13 @@ app.get(['/comparer', '/comparer/'], (req, res) =>
   res.sendFile(path.join(__dirname, 'public', 'comparer', 'index.html'));
 });
 
+// Bible Database Comparer & Diff Inspector (Read-Only, 100% Client-Side)
+app.get(['/bible-comparer', '/bible-comparer/'], (req, res) =>
+{
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(__dirname, 'public', 'bible-comparer', 'index.html'));
+});
+
 // Application Settings & Font Mapper
 app.get(['/settings', '/settings/'], (req, res) =>
 {
