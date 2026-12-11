@@ -417,9 +417,9 @@ function getBibleVerseStmt(db)
   return stmt;
 }
 
-function getVerseFromMemory(versionId = 'tamil_printed', bookNum, chNum, verseNum)
+function getVerseFromMemory(versionId = 'tamil_ovr', bookNum, chNum, verseNum)
 {
-  const targetId = (versionId || 'tamil_printed').replace(/\.db$/i, '').trim();
+  const targetId = (versionId || 'tamil_ovr').replace(/\.db$/i, '').trim();
   const db = getBibleDb(targetId);
   if (!db) return null;
   try
@@ -438,9 +438,9 @@ function getVerseFromMemory(versionId = 'tamil_printed', bookNum, chNum, verseNu
   return null;
 }
 
-function getChapterMaxVerseFromMemory(versionId = 'tamil_printed', bookNum, chNum)
+function getChapterMaxVerseFromMemory(versionId = 'tamil_ovr', bookNum, chNum)
 {
-  const targetId = (versionId || 'tamil_printed').replace(/\.db$/i, '').trim();
+  const targetId = (versionId || 'tamil_ovr').replace(/\.db$/i, '').trim();
   const struct = getBibleStructure(targetId);
   if (struct)
   {
@@ -2737,7 +2737,7 @@ app.get('/api/bible/search', async (req, res) =>
       return res.status(400).json({ error: 'Search query too long' });
     }
 
-    const versionId = req.query.versionId || req.query.version || 'tamil_printed';
+    const versionId = req.query.versionId || req.query.version || 'tamil_ovr';
     const fromBook = req.query.fromBook ? parseInt(req.query.fromBook, 10) : 1;
     const toBook = req.query.toBook ? parseInt(req.query.toBook, 10) : 66;
     const limitParam = req.query.limit;
@@ -2880,8 +2880,8 @@ app.get('/api/bible/versions', (req, res) =>
 
     if (!versionId && (parsedReturnStructure === true || (bookNumber && chapterNumber)))
     {
-      const availableVer = versions.find(v => v.id === 'tamil_printed' && v.available) || versions.find(v => v.available);
-      versionId = availableVer ? availableVer.id : 'tamil_printed';
+      const availableVer = versions.find(v => v.id === 'tamil_ovr' && v.available) || versions.find(v => v.available);
+      versionId = availableVer ? availableVer.id : 'tamil_ovr';
     }
 
     let shouldReturnVersion;

@@ -19,7 +19,7 @@ if (typeof window !== 'undefined') {
 
 // Application State
 let liveState = null;
-var selectedBibleVersionId = 'tamil_printed';
+var selectedBibleVersionId = 'tamil_ovr';
 var selectedBookNumber = 1;
 var selectedChapterNumber = 1;
 var selectedVerseNumber = 1;

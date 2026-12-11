@@ -1505,14 +1505,14 @@
     el.footerPagination.innerHTML = '';
 
     const hasTamilPair = serverVersions.some(v => v.file === 'tamil.db') &&
-                         serverVersions.some(v => v.file === 'tamil_printed.db');
+                         serverVersions.some(v => v.file === 'tamil_ovr.db');
 
     let quickBtnHtml = '';
     if (hasTamilPair)
     {
       quickBtnHtml = `
         <button type="button" id="btn-quick-tamil-compare" class="btn-quick-pair">
-          ⚡ Quick Compare: Tamil (BSI) vs Tamil (Printed)
+          ⚡ Quick Compare: Tamil (BSI) vs Tamil (OVR)
         </button>
       `;
     }
@@ -1540,10 +1540,10 @@
       quickTamil.addEventListener('click', async () =>
       {
         el.selectServerA.value = 'tamil.db';
-        el.selectServerB.value = 'tamil_printed.db';
+        el.selectServerB.value = 'tamil_ovr.db';
         await Promise.all([
           loadServerBible('tamil.db', 'A'),
-          loadServerBible('tamil_printed.db', 'B')
+          loadServerBible('tamil_ovr.db', 'B')
         ]);
       });
     }
