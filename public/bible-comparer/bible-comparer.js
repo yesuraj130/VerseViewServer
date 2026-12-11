@@ -630,7 +630,9 @@
 
   function normalizePom(str)
   {
-    return String(str || '').replace(/போகும்/g, 'போம்');
+    return String(str || '')
+      .replace(/போகும்/g, 'போம்')
+      .replace(/பொழு/g, 'போ');
   }
 
   function hasEntityOrArtifact(str)
