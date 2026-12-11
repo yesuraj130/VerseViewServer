@@ -62,6 +62,7 @@
   let ignoreSpaces = false;
   let ignorePunct = false;
   let ignoreSandhi = false;
+  let ignorePom = false;
 
   let currentPage = 1;
   let pageSize = Number(localStorage.getItem('vv_bible_comparer_page_size')) || 40;
@@ -134,6 +135,7 @@
     el.toggleIgnoreSpaces = document.getElementById('toggle-ignore-spaces');
     el.toggleIgnorePunct = document.getElementById('toggle-ignore-punct');
     el.toggleIgnoreSandhi = document.getElementById('toggle-ignore-sandhi');
+    el.toggleIgnorePom = document.getElementById('toggle-ignore-pom');
     el.booksHeatmap = document.getElementById('bible-books-heatmap');
 
     el.listContainer = document.getElementById('comparer-list-container');
@@ -626,6 +628,11 @@
       .replace(/([கசதப])்\1/g, '$1');
   }
 
+  function normalizePom(str)
+  {
+    return String(str || '').replace(/போகும்/g, 'போம்');
+  }
+
   function hasEntityOrArtifact(str)
   {
     if (!str) return false;
@@ -681,6 +688,8 @@
     const sandhiB = normalizeSandhiAndOrtho(lettersB);
     const isSandhiOnly = !isSpaceOrPunctOnly && (sandhiA === sandhiB);
 
+    const isPomOnly = normalizePom(textA) === normalizePom(textB);
+
     const hasArtifacts = hasEntityOrArtifact(textA) || hasEntityOrArtifact(textB);
     const letterLenDiff = lettersB.length - lettersA.length;
     const absLenDiff = Math.abs(letterLenDiff);
@@ -735,6 +744,7 @@
       isPunctOnly,
       isSpaceOrPunctOnly,
       isSandhiOnly,
+      isPomOnly,
       letterLenDiff,
       absLenDiff
     };
@@ -914,6 +924,39 @@
     if (ignorePunct && item.isPunctOnly) return true;
     if (ignoreSpaces && ignorePunct && item.isSpaceOrPunctOnly) return true;
     if (ignoreSandhi && item.isSandhiOnly) return true;
+    if (ignorePom)
+    {
+      if (item.isPomOnly) return true;
+      if (ignoreSpaces || ignorePunct || ignoreSandhi)
+      {
+        let a = normalizePom(item.textA);
+        let b = normalizePom(item.textB);
+        if (ignoreSandhi)
+        {
+          a = normalizeSandhiAndOrtho(normalizeLettersOnly(a));
+          b = normalizeSandhiAndOrtho(normalizeLettersOnly(b));
+        }
+        else
+        {
+          if (ignorePunct)
+          {
+            a = stripPunct(a);
+            b = stripPunct(b);
+          }
+          if (ignoreSpaces)
+          {
+            a = stripSpaces(a);
+            b = stripSpaces(b);
+          }
+          else if (ignorePunct)
+          {
+            a = a.replace(/\s+/g, ' ').trim();
+            b = b.replace(/\s+/g, ' ').trim();
+          }
+        }
+        if (a === b) return true;
+      }
+    }
     return false;
   }
 
@@ -1850,7 +1893,7 @@
       generatedAt: new Date().toISOString(),
       dbA: { name: dbA.name, file: dbA.fileName, verses: dbA.verses.size },
       dbB: { name: dbB.name, file: dbB.fileName, verses: dbB.verses.size },
-      filters: { activeTab, activeGroup, activeBookFilter, ignoreSpaces, ignorePunct, ignoreSandhi, searchQuery },
+      filters: { activeTab, activeGroup, activeBookFilter, ignoreSpaces, ignorePunct, ignoreSandhi, ignorePom, searchQuery },
       totalFiltered: currentFilteredList.length,
       items: currentFilteredList.map(x => ({
         ref: x.displayRef,
@@ -2038,6 +2081,14 @@
       ignoreSandhi = Boolean(e.target.checked);
       activePageResetAndRender();
     });
+    if (el.toggleIgnorePom)
+    {
+      el.toggleIgnorePom.addEventListener('change', (e) =>
+      {
+        ignorePom = Boolean(e.target.checked);
+        activePageResetAndRender();
+      });
+    }
 
     if (el.pageSizeSelect)
     {
