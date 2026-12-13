@@ -42,6 +42,7 @@
   let paintAction = 'add'; // 'add' | 'remove'
   let paintTouched = false;
   let lastPaintedWordIdx = -1;
+  let touchTapState = null;
 
   // Server-synced in-memory session emphasis map: { [slideKey]: emphasis }
   let sessionEmphasisMap = {};
@@ -650,6 +651,8 @@
     modalOpen = true;
     dialogEl.style.display = 'flex';
     renderModalContents();
+    const dialogBody = dialogEl.querySelector('.em-dialog-body');
+    if (dialogBody) dialogBody.scrollTop = 0;
 
     if (window.DialogBackManager)
     {
@@ -676,6 +679,7 @@
     const wasOpen = modalOpen;
     modalOpen = false;
     isPainting = false;
+    touchTapState = null;
     partialAnchorIdx = null;
     remoteSlideChangedTo = null;
     clearApplyFeedback();
@@ -845,7 +849,10 @@
       html += `<div class="em-word-line">${lineHtml}</div>`;
     }
 
+    const dialogBody = dialogEl ? dialogEl.querySelector('.em-dialog-body') : null;
+    const prevScrollTop = dialogBody ? dialogBody.scrollTop : 0;
     canvas.innerHTML = html;
+    if (dialogBody) dialogBody.scrollTop = prevScrollTop;
   }
 
   function renderLivePreviewStrip()
@@ -936,6 +943,19 @@
         const wordIdx = parseInt(wordEl.getAttribute('data-word-idx'), 10);
         if (!Number.isFinite(wordIdx)) return;
 
+        // On touch devices, allow native vertical scrolling and only toggle on tap if finger did not scroll
+        if (e.pointerType === 'touch')
+        {
+          touchTapState = {
+            pointerId: e.pointerId,
+            wordIdx,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false
+          };
+          return;
+        }
+
         e.preventDefault();
 
         if (modalMode === 'partial')
@@ -944,7 +964,7 @@
           return;
         }
 
-        // Highlight mode: drag-to-paint or tap-to-toggle
+        // Highlight mode (mouse/pen): drag-to-paint or click-to-toggle
         isPainting = true;
         paintTouched = false;
         lastPaintedWordIdx = -1;
@@ -954,6 +974,15 @@
 
       window.addEventListener('pointermove', (e) =>
       {
+        if (touchTapState && e.pointerId === touchTapState.pointerId)
+        {
+          if (Math.hypot(e.clientX - touchTapState.startX, e.clientY - touchTapState.startY) > 10)
+          {
+            touchTapState.moved = true;
+          }
+          return;
+        }
+
         if (!isPainting || !modalOpen || modalMode !== 'highlight') return;
         const hit = document.elementFromPoint(e.clientX, e.clientY);
         if (!hit) return;
@@ -974,8 +1003,38 @@
         paintTouched = false;
       };
 
-      window.addEventListener('pointerup', finishPainting);
-      window.addEventListener('pointercancel', finishPainting);
+      window.addEventListener('pointerup', (e) =>
+      {
+        if (touchTapState && e.pointerId === touchTapState.pointerId)
+        {
+          const tap = touchTapState;
+          touchTapState = null;
+          if (!tap.moved && modalOpen)
+          {
+            if (modalMode === 'partial')
+            {
+              handlePartialWordTap(tap.wordIdx);
+            }
+            else
+            {
+              paintAction = (localHighlights.get(tap.wordIdx) === activeColor) ? 'remove' : 'add';
+              lastPaintedWordIdx = -1;
+              applyPaintToWord(tap.wordIdx);
+            }
+          }
+          return;
+        }
+        finishPainting();
+      });
+
+      window.addEventListener('pointercancel', (e) =>
+      {
+        if (touchTapState && e.pointerId === touchTapState.pointerId)
+        {
+          touchTapState = null;
+        }
+        finishPainting();
+      });
     }
 
     // Mode Tabs

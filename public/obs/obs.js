@@ -130,6 +130,82 @@ const CONFIG = {
     return '';
   }
 
+  // Combine adjacent short lines into one line depending on OBS client display dimensions
+  function combineObsLines(items) {
+    if (
+      !Array.isArray(items) ||
+      items.length < 2 ||
+      typeof window.TextEmphasis === 'undefined' ||
+      typeof window.TextEmphasis.combineShortLinesForViewport !== 'function'
+    ) {
+      return items;
+    }
+
+    let availW = 0;
+    let refFontSize = 0;
+
+    if (mode === 1 || mode === 3) {
+      const comp = window.getComputedStyle(viewport);
+      const padX = (parseFloat(comp.paddingLeft) || 0) + (parseFloat(comp.paddingRight) || 0);
+      const padY = (parseFloat(comp.paddingTop) || 0) + (parseFloat(comp.paddingBottom) || 0);
+      availW = Math.max(100, viewport.clientWidth - padX);
+      const availH = Math.max(60, viewport.clientHeight - padY);
+      const cfg = CONFIG.fullScreen;
+      refFontSize = Math.min(cfg.maxFontSize, Math.max(cfg.minFontSize, availH * 0.095));
+    } else {
+      availW = Math.max(100, window.innerWidth - 32);
+      const availH = Math.max(40, window.innerHeight - 16);
+      const cfg = CONFIG.lowerThird;
+      refFontSize = Math.min(cfg.maxFontSize, Math.max(cfg.minFontSize, availH * 0.24));
+    }
+
+    return window.TextEmphasis.combineShortLinesForViewport(items, {
+      maxWidth: availW * 0.94,
+      fontSize: refFontSize,
+      fontFamily: contentEl ? contentEl.style.fontFamily : '',
+      fontWeight: '700',
+      letterSpacing: '-0.01em'
+    });
+  }
+
+  function appendObsLineItems(linesWrapper, lines, emphasis, useEmphasis) {
+    let rawItems = [];
+    if (useEmphasis) {
+      const emphasized = window.TextEmphasis.buildEmphasizedOutput(lines, emphasis);
+      rawItems = emphasized.htmlLines.map((lineHtml, idx) => ({
+        isGap: !lineHtml,
+        isHtml: true,
+        html: lineHtml || '',
+        plain: emphasized.plainLines[idx] || ''
+      }));
+    } else {
+      rawItems = lines.map(lineText => {
+        const trimmed = lineText ? lineText.trim() : '';
+        return {
+          isGap: !trimmed,
+          isHtml: false,
+          html: '',
+          plain: trimmed ? lineText : ''
+        };
+      });
+    }
+
+    const combinedItems = combineObsLines(rawItems);
+    combinedItems.forEach(item => {
+      const lineEl = document.createElement('div');
+      lineEl.className = 'obs-line';
+      if (item.isGap) {
+        lineEl.innerHTML = '&nbsp;';
+        lineEl.classList.add('obs-line-gap');
+      } else if (item.isHtml) {
+        lineEl.innerHTML = item.html;
+      } else {
+        lineEl.textContent = item.plain;
+      }
+      linesWrapper.appendChild(lineEl);
+    });
+  }
+
   // Auto-fit font size algorithm for Mode 1 and Mode 3 (Full Screen)
   function autoFitFullScreen(container, content) {
     if (!container || !content) return;
@@ -342,22 +418,7 @@ function stateChanged(eventdata)
 
         const linesWrapper = document.createElement('div');
         linesWrapper.className = 'obs-lines';
-        if (useEmphasis) {
-          const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
-          htmlLines.forEach(lineHtml => {
-            const lineEl = document.createElement('div');
-            lineEl.className = 'obs-line';
-            lineEl.innerHTML = lineHtml || '&nbsp;';
-            linesWrapper.appendChild(lineEl);
-          });
-        } else {
-          lines.forEach(lineText => {
-            const lineEl = document.createElement('div');
-            lineEl.className = 'obs-line';
-            lineEl.textContent = lineText;
-            linesWrapper.appendChild(lineEl);
-          });
-        }
+        appendObsLineItems(linesWrapper, lines, state.emphasis, useEmphasis);
         contentEl.appendChild(linesWrapper);
       } else {
         // Song or other slide: Check for table or plain lines
@@ -377,26 +438,8 @@ function stateChanged(eventdata)
           empty.className = 'obs-line';
           empty.innerHTML = '&nbsp;';
           linesWrapper.appendChild(empty);
-        } else if (useEmphasis) {
-          const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
-          htmlLines.forEach(lineHtml => {
-            const lineEl = document.createElement('div');
-            lineEl.className = 'obs-line';
-            if (lineHtml) {
-              lineEl.innerHTML = lineHtml;
-            } else {
-              lineEl.innerHTML = '&nbsp;';
-              lineEl.classList.add('obs-line-gap');
-            }
-            linesWrapper.appendChild(lineEl);
-          });
         } else {
-          lines.forEach(lineText => {
-            const lineEl = document.createElement('div');
-            lineEl.className = 'obs-line';
-            lineEl.textContent = lineText;
-            linesWrapper.appendChild(lineEl);
-          });
+          appendObsLineItems(linesWrapper, lines, state.emphasis, useEmphasis);
         }
         contentEl.appendChild(linesWrapper);
       }
@@ -449,26 +492,8 @@ function stateChanged(eventdata)
             lineClassName: 'obs-line',
             gapClassName: 'obs-line-gap'
           });
-        } else if (useEmphasis) {
-          const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
-          htmlLines.forEach(lineHtml => {
-            const lineEl = document.createElement('div');
-            lineEl.className = 'obs-line';
-            if (lineHtml) {
-              lineEl.innerHTML = lineHtml;
-            } else {
-              lineEl.innerHTML = '&nbsp;';
-              lineEl.classList.add('obs-line-gap');
-            }
-            linesWrapper.appendChild(lineEl);
-          });
         } else {
-          lines.forEach(lineText => {
-            const lineEl = document.createElement('div');
-            lineEl.className = 'obs-line';
-            lineEl.textContent = lineText;
-            linesWrapper.appendChild(lineEl);
-          });
+          appendObsLineItems(linesWrapper, lines, state.emphasis, useEmphasis);
         }
         contentEl.appendChild(linesWrapper);
       }

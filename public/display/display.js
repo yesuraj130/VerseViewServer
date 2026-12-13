@@ -8,6 +8,7 @@ const statusText = document.getElementById('display-status-text');
 const statusWidget = document.getElementById('display-status-widget');
 const buttonToggleFullscreen = document.getElementById('btn-toggle-fs');
 let lastRenderedDisplayState = null;
+let displayResizeTimeout = null;
 
 // Initialize Socket.io with direct WebSocket transport and rapid reconnection
 const socket = (typeof io !== 'undefined') ? io({
@@ -99,8 +100,15 @@ function renderDisplayState(state)
     if (useEmphasis)
     {
       const emphasized = window.TextEmphasis.buildEmphasizedOutput(lines, state.emphasis);
-      const htmlLines = emphasized.htmlLines;
-      if (htmlLines.length === 0)
+      const rawItems = emphasized.htmlLines.map((lineHtml, idx) => ({
+        isGap: !lineHtml,
+        isHtml: true,
+        html: lineHtml || '',
+        plain: emphasized.plainLines[idx] || ''
+      }));
+      const combinedItems = combineDisplayLines(rawItems);
+
+      if (combinedItems.length === 0)
       {
         const emptyLine = document.createElement('div');
         emptyLine.className = 'display-line';
@@ -109,13 +117,13 @@ function renderDisplayState(state)
       }
       else
       {
-        htmlLines.forEach((lineHtml) =>
+        combinedItems.forEach((item) =>
         {
           const lineEl = document.createElement('div');
           lineEl.className = 'display-line';
-          if (lineHtml)
+          if (!item.isGap && item.html)
           {
-            lineEl.innerHTML = lineHtml;
+            lineEl.innerHTML = item.html;
           }
           else
           {
@@ -125,18 +133,30 @@ function renderDisplayState(state)
           linesContainer.appendChild(lineEl);
         });
       }
-      adjustTypography(emphasized.plainLines.length > 0 ? emphasized.plainLines : lines);
+      const plainLines = combinedItems.map(item => (item.isGap ? '' : item.plain));
+      adjustTypography(plainLines.length > 0 ? plainLines : lines);
     }
     else
     {
-      lines.forEach((line) =>
+      const rawItems = lines.map((line) =>
+      {
+        const trimmed = line ? line.trim() : '';
+        return {
+          isGap: !trimmed,
+          isHtml: false,
+          html: '',
+          plain: trimmed ? line : ''
+        };
+      });
+      const combinedItems = combineDisplayLines(rawItems);
+
+      combinedItems.forEach((item) =>
       {
         const lineEl = document.createElement('div');
         lineEl.className = 'display-line';
-        const trimmed = line ? line.trim() : '';
-        if (trimmed)
+        if (!item.isGap)
         {
-          lineEl.textContent = line;
+          lineEl.textContent = item.plain;
         }
         else
         {
@@ -146,7 +166,8 @@ function renderDisplayState(state)
         linesContainer.appendChild(lineEl);
       });
       // Adjust font scaling based on line count and max characters
-      adjustTypography(lines);
+      const plainLines = combinedItems.map(item => (item.isGap ? '' : item.plain));
+      adjustTypography(plainLines);
     }
   }
 
@@ -209,6 +230,37 @@ function adjustTableTypography(stats)
   linesContainer.style.fontSize = best + 'px';
   if (tableEl) tableEl.style.fontSize = best + 'px';
   lineEls.forEach((el) => { el.style.fontSize = best + 'px'; });
+}
+
+function combineDisplayLines(items)
+{
+  if (
+    !Array.isArray(items) ||
+    items.length < 2 ||
+    typeof window.TextEmphasis === 'undefined' ||
+    typeof window.TextEmphasis.combineShortLinesForViewport !== 'function'
+  )
+  {
+    return items;
+  }
+
+  const vpComp = window.getComputedStyle(viewport);
+  const padX = (parseFloat(vpComp.paddingLeft) || 0) + (parseFloat(vpComp.paddingRight) || 0);
+  const padY = (parseFloat(vpComp.paddingTop) || 0) + (parseFloat(vpComp.paddingBottom) || 0);
+  const availW = Math.max(120, Math.min(viewport.clientWidth - padX, window.innerWidth * 0.90));
+  const availH = Math.max(120, viewport.clientHeight - padY);
+
+  const vwFontSize = Math.min(76, Math.max(28, window.innerWidth * 0.052));
+  const vhFontSize = Math.min(76, Math.max(28, availH * 0.075));
+  const refFontSize = Math.max(vwFontSize, vhFontSize);
+
+  return window.TextEmphasis.combineShortLinesForViewport(items, {
+    maxWidth: availW * 0.94,
+    fontSize: refFontSize,
+    fontFamily: linesContainer.style.fontFamily,
+    fontWeight: '700',
+    letterSpacing: '-0.01em'
+  });
 }
 
 function adjustTypography(lines)
@@ -510,3 +562,16 @@ if (buttonToggleFullscreen)
 }
 
 document.body.addEventListener('dblclick', toggleFullscreen);
+
+window.addEventListener('resize', () =>
+{
+  if (displayResizeTimeout) clearTimeout(displayResizeTimeout);
+  displayResizeTimeout = setTimeout(() =>
+  {
+    displayResizeTimeout = null;
+    if (lastRenderedDisplayState)
+    {
+      renderDisplayState(lastRenderedDisplayState);
+    }
+  }, 80);
+});

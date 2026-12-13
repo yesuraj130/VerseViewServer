@@ -433,13 +433,13 @@
     {
       if (hasPrefixEllipsis)
       {
-        visibleLineRecords[0].html = `<span class="vv-partial-ellipsis">...</span> ` + visibleLineRecords[0].html;
+        visibleLineRecords[0].html = `... ` + visibleLineRecords[0].html;
         visibleLineRecords[0].plain = `... ` + visibleLineRecords[0].plain;
       }
       if (hasSuffixEllipsis)
       {
         const last = visibleLineRecords[visibleLineRecords.length - 1];
-        last.html = last.html + ` <span class="vv-partial-ellipsis">...</span>`;
+        last.html = last.html + ` ...`;
         last.plain = last.plain + ` ...`;
       }
     }
@@ -595,6 +595,115 @@
     return htmlLines;
   }
 
+  let lineMeasureSpan = null;
+
+  function getLineMeasureSpan()
+  {
+    if (typeof document === 'undefined' || !document.body) return null;
+    if (!lineMeasureSpan || !lineMeasureSpan.isConnected)
+    {
+      lineMeasureSpan = document.createElement('span');
+      lineMeasureSpan.style.position = 'fixed';
+      lineMeasureSpan.style.top = '-9999px';
+      lineMeasureSpan.style.left = '-9999px';
+      lineMeasureSpan.style.visibility = 'hidden';
+      lineMeasureSpan.style.pointerEvents = 'none';
+      lineMeasureSpan.style.whiteSpace = 'nowrap';
+      lineMeasureSpan.style.padding = '0';
+      lineMeasureSpan.style.margin = '0';
+      lineMeasureSpan.style.border = '0';
+      lineMeasureSpan.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(lineMeasureSpan);
+    }
+    return lineMeasureSpan;
+  }
+
+  /**
+   * Combines adjacent pairs of short non-empty lines into a single line with a
+   * wide space separator when both lines fit within the client display's width
+   * at the reference font size.
+   *
+   * Accepts an array of { html, plain, isGap } items and returns the combined array.
+   */
+  function combineShortLinesForViewport(items, options = {})
+  {
+    if (!Array.isArray(items) || items.length < 2)
+    {
+      return Array.isArray(items) ? items : [];
+    }
+
+    const maxWidth = Number(options.maxWidth) || 0;
+    const fontSize = Number(options.fontSize) || 0;
+    if (maxWidth <= 0 || fontSize <= 0)
+    {
+      return items;
+    }
+
+    const measureEl = getLineMeasureSpan();
+    if (!measureEl)
+    {
+      return items;
+    }
+
+    const sep = typeof options.separator === 'string' ? options.separator : '\u00A0 \u00A0';
+    measureEl.style.fontFamily = options.fontFamily || '';
+    measureEl.style.fontSize = `${fontSize}px`;
+    measureEl.style.fontWeight = options.fontWeight || '700';
+    measureEl.style.letterSpacing = options.letterSpacing || '-0.01em';
+
+    const result = [];
+    let i = 0;
+
+    while (i < items.length)
+    {
+      const cur = items[i];
+      if (!cur || cur.isGap || i + 1 >= items.length)
+      {
+        result.push(cur);
+        i += 1;
+        continue;
+      }
+
+      const next = items[i + 1];
+      if (!next || next.isGap)
+      {
+        result.push(cur);
+        i += 1;
+        continue;
+      }
+
+      const useHtml = Boolean(cur.isHtml || next.isHtml);
+      if (useHtml)
+      {
+        measureEl.innerHTML = `${cur.html}${sep}${next.html}`;
+      }
+      else
+      {
+        measureEl.textContent = `${cur.plain}${sep}${next.plain}`;
+      }
+
+      const combinedWidth = measureEl.getBoundingClientRect().width;
+      if (combinedWidth > 0 && combinedWidth <= maxWidth)
+      {
+        result.push({
+          isGap: false,
+          isHtml: useHtml,
+          html: useHtml ? `${cur.html}${sep}${next.html}` : '',
+          plain: `${cur.plain}${sep}${next.plain}`
+        });
+        i += 2;
+      }
+      else
+      {
+        result.push(cur);
+        i += 1;
+      }
+    }
+
+    measureEl.textContent = '';
+    return result;
+  }
+
   return {
     ALLOWED_COLORS,
     DEFAULT_COLOR,
@@ -611,6 +720,7 @@
     renderEmphasizedLines,
     getEmphasizedPlainLines,
     renderEmphasizedInline,
-    renderPresenterPreviewLines
+    renderPresenterPreviewLines,
+    combineShortLinesForViewport
   };
 }));

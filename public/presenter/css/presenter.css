@@ -2876,7 +2876,10 @@ mark.search-match-hl
   gap: 10px;
   padding: 12px 14px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   flex: 1;
+  min-height: 0;
 }
 
 .em-remote-banner
@@ -2891,6 +2894,7 @@ mark.search-match-hl
   border: 1px solid rgba(251, 191, 36, 0.45);
   color: #fde68a;
   font-size: 12px;
+  flex-shrink: 0;
 }
 
 .em-mode-bar
@@ -2902,6 +2906,7 @@ mark.search-match-hl
   padding: 4px;
   border-radius: 7px;
   border: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .em-mode-tab
@@ -2953,6 +2958,7 @@ mark.search-match-hl
   background: rgba(15, 23, 42, 0.7);
   border: 1px solid rgba(51, 65, 85, 0.7);
   border-radius: 6px;
+  flex-shrink: 0;
 }
 
 .em-swatches-group
@@ -3050,19 +3056,13 @@ mark.search-match-hl
   border-radius: 8px;
   padding: 14px 12px;
   min-height: 110px;
-  max-height: 36vh;
-  overflow-y: auto;
+  flex-shrink: 0;
   line-height: 2.0;
   font-size: 17px;
   color: #ffffff;
   user-select: none;
   -webkit-user-select: none;
   touch-action: pan-y;
-}
-
-.em-word-canvas[data-mode="highlight"]
-{
-  touch-action: none;
 }
 
 .em-word-line
@@ -3137,6 +3137,7 @@ mark.search-match-hl
   border-radius: 7px;
   padding: 10px 12px;
   text-align: center;
+  flex-shrink: 0;
 }
 
 .em-live-preview-label
