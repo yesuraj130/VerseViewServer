@@ -116,6 +116,7 @@ async function initBible()
   slideDeckBible = document.getElementById('slide-deck-bible');
 
   loadBibleLocalStorage();
+  initBibleQuickJump();
 
   try
   {
@@ -1213,6 +1214,364 @@ function setSelectedIndexInList(container, activeIndex)
   }
 }
 //#endregion
+
+// ---------------------------------------------------------------------------
+// Quick Bible Reference Jump Bar (Tamil, Tanglish, English) — Optional Device Pref
+// ---------------------------------------------------------------------------
+const BIBLE_BOOK_ALIASES = [
+  ['genesis', 'gen', 'ge', 'gn', 'aathiyagamam', 'athiyagamam', 'athi', 'aathi'],
+  ['exodus', 'exod', 'ex', 'exo', 'yathiragamam', 'yaathiragamam', 'yathira'],
+  ['leviticus', 'lev', 'le', 'lv', 'leviyarkam', 'leviyaragamam', 'levi'],
+  ['numbers', 'num', 'nu', 'nm', 'nb', 'ennagamam', 'enn'],
+  ['deuteronomy', 'deut', 'de', 'dt', 'ubagamam', 'upagamam', 'uba'],
+  ['joshua', 'josh', 'jos', 'jsh', 'yosuva', 'yoshuva'],
+  ['judges', 'judg', 'jdg', 'jg', 'jdgs', 'niyayathipathigal', 'niyaya'],
+  ['ruth', 'rth', 'ru', 'rooth', 'ruthu'],
+  ['1 samuel', '1sam', '1sa', '1s', '1 sam', '1 samuvel', '1samuvel', '1 shamuvel'],
+  ['2 samuel', '2sam', '2sa', '2s', '2 sam', '2 samuvel', '2samuvel', '2 shamuvel'],
+  ['1 kings', '1kgs', '1ki', '1k', '1 king', '1 rajakkal', '1rajakkal', '1 iraajakkal'],
+  ['2 kings', '2kgs', '2ki', '2k', '2 king', '2 rajakkal', '2rajakkal', '2 iraajakkal'],
+  ['1 chronicles', '1chr', '1ch', '1chron', '1 nalagamam', '1nalagamam', '1 naalagamam'],
+  ['2 chronicles', '2chr', '2ch', '2chron', '2 nalagamam', '2nalagamam', '2 naalagamam'],
+  ['ezra', 'ezr', 'ez', 'esra', 'ezra'],
+  ['nehemiah', 'neh', 'ne', 'negemiya', 'nehemiya', 'nehemia'],
+  ['esther', 'esth', 'est', 'es', 'esther', 'esthar'],
+  ['job', 'jb', 'yobu', 'yopu'],
+  ['psalms', 'psalm', 'psa', 'ps', 'psm', 'sangeetham', 'sangitham', 'sang', 'sangeetha'],
+  ['proverbs', 'prov', 'pro', 'prv', 'pr', 'neethimozhigal', 'needhimozhi', 'neethi', 'needhi'],
+  ['ecclesiastes', 'eccl', 'ecc', 'ec', 'qoh', 'prasangi', 'pirasangi'],
+  ['song of solomon', 'song', 'sos', 'so', 'cant', 'unnathapattu', 'unnatha', 'unnathappaattu'],
+  ['isaiah', 'isa', 'is', 'yesaya', 'yesaiya', 'esaya', 'yeshaya'],
+  ['jeremiah', 'jer', 'je', 'jr', 'eremiya', 'yeremiya', 'jeremiya'],
+  ['lamentations', 'lam', 'la', 'pulambal', 'pulampal'],
+  ['ezekiel', 'ezek', 'eze', 'ezk', 'esekkiyel', 'ezekiyel', 'yesekkiyel'],
+  ['daniel', 'dan', 'da', 'dn', 'thaniyel', 'daniyel', 'daniel'],
+  ['hosea', 'hos', 'ho', 'osiya', 'hosea', 'hosiya'],
+  ['joel', 'joe', 'jl', 'yovel', 'yoel'],
+  ['amos', 'amo', 'am', 'amos', 'aamos'],
+  ['obadiah', 'obad', 'ob', 'obathiya', 'obadiya'],
+  ['jonah', 'jon', 'jnh', 'yona', 'yonaa'],
+  ['micah', 'mic', 'mc', 'meega', 'miga', 'meeka'],
+  ['nahum', 'nah', 'na', 'nagum', 'nahum'],
+  ['habakkuk', 'hab', 'hb', 'abakuk', 'habakuk', 'habakkuk'],
+  ['zephaniah', 'zeph', 'zep', 'zp', 'seppaniya', 'zephaniya'],
+  ['haggai', 'hag', 'hg', 'agai', 'hagai', 'aggai'],
+  ['zechariah', 'zech', 'zec', 'zc', 'sakariya', 'sagariya', 'zakariya'],
+  ['malachi', 'mal', 'ml', 'malgiya', 'malaki', 'malagiya'],
+  ['matthew', 'matt', 'mat', 'mt', 'mathai', 'matheyu', 'mathayu', 'mathew'],
+  ['mark', 'mrk', 'mar', 'mk', 'mr', 'marku', 'maarku', 'mark'],
+  ['luke', 'luk', 'lk', 'lu', 'lukka', 'looka', 'luka'],
+  ['john', 'joh', 'jn', 'jhn', 'yovan', 'yovaan', 'yohan'],
+  ['acts', 'act', 'ac', 'apposthalar', 'aposthalar', 'appo', 'apostalar'],
+  ['romans', 'rom', 'ro', 'rm', 'romar', 'roma'],
+  ['1 corinthians', '1cor', '1co', '1 cor', '1 korinthiyar', '1korinthiyar', '1 kori', '1corinthians'],
+  ['2 corinthians', '2cor', '2co', '2 cor', '2 korinthiyar', '2korinthiyar', '2 kori', '2corinthians'],
+  ['galatians', 'gal', 'ga', 'galathiyar', 'galathiar', 'kala'],
+  ['ephesians', 'eph', 'ep', 'epesiyar', 'ebesiyar', 'ephesiyar'],
+  ['philippians', 'phil', 'php', 'pp', 'pilipiyar', 'pilippiyar', 'philipiyar'],
+  ['colossians', 'col', 'co', 'koloseyar', 'kolosaiyar', 'coloseyar'],
+  ['1 thessalonians', '1thess', '1thes', '1th', '1 thes', '1 thesalonikkeyar', '1thesalonikkeyar', '1 thesa'],
+  ['2 thessalonians', '2thess', '2thes', '2th', '2 thes', '2 thesalonikkeyar', '2thesalonikkeyar', '2 thesa'],
+  ['1 timothy', '1tim', '1ti', '1 tim', '1 thimotheyu', '1thimotheyu', '1 thimo', '1timotheyu'],
+  ['2 timothy', '2tim', '2ti', '2 tim', '2 thimotheyu', '2thimotheyu', '2 thimo', '2timotheyu'],
+  ['titus', 'tit', 'ti', 'theethu', 'theetu', 'titu', 'thithu'],
+  ['philemon', 'phlm', 'phm', 'pm', 'pilemon', 'philemon'],
+  ['hebrews', 'heb', 'he', 'ebireyar', 'epireyar', 'hebireyar', 'ebir'],
+  ['james', 'jas', 'jm', 'jam', 'yakkobu', 'yakobu', 'yakob', 'yaakkobu'],
+  ['1 peter', '1pet', '1pe', '1pt', '1p', '1 pet', '1 pethuru', '1pethuru', '1 pedhuru'],
+  ['2 peter', '2pet', '2pe', '2pt', '2p', '2 pet', '2 pethuru', '2pethuru', '2 pedhuru'],
+  ['1 john', '1jn', '1joh', '1jhn', '1jo', '1j', '1 jn', '1 yovan', '1yovan', '1 yovaan'],
+  ['2 john', '2jn', '2joh', '2jhn', '2jo', '2j', '2 jn', '2 yovan', '2yovan', '2 yovaan'],
+  ['3 john', '3jn', '3joh', '3jhn', '3jo', '3j', '3 jn', '3 yovan', '3yovan', '3 yovaan'],
+  ['jude', 'jud', 'jd', 'yutha', 'yootha', 'yuda', 'yooda'],
+  ['revelation', 'rev', 're', 'rv', 'velipaduthal', 'velippaduthal', 'veli', 'velipaduthina']
+];
+
+let bibleQuickJumpInitialized = false;
+
+function normalizeQuickJumpText(str)
+{
+  return String(str || '').toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function getAllVersionBookNamesForBook(bookNum)
+{
+  const names = [];
+  if (!Array.isArray(bibleVersionsCache)) return names;
+  for (let i = 0; i < bibleVersionsCache.length; i++)
+  {
+    const v = bibleVersionsCache[i];
+    if (v && Array.isArray(v.books) && v.books[bookNum - 1])
+    {
+      names.push(v.books[bookNum - 1]);
+    }
+  }
+  return names;
+}
+
+function matchBibleBookNumber(bookQuery)
+{
+  const raw = String(bookQuery || '').trim();
+  if (!raw) return null;
+
+  const norm = normalizeQuickJumpText(raw);
+  const compact = norm.replace(/\s+/g, '');
+
+  // If user typed a pure book number 1-66
+  if (/^\d{1,2}$/.test(compact))
+  {
+    const n = parseInt(compact, 10);
+    if (n >= 1 && n <= 66) return n;
+  }
+
+  let bestBook = null;
+  let bestScore = 0;
+
+  const currentVer = Array.isArray(bibleVersionsCache)
+    ? bibleVersionsCache.find(v => v.id === selectedBibleVersionId)
+    : null;
+  const hasTP = Boolean(window.TamilPhonetic && typeof window.TamilPhonetic.scoreMatch === 'function');
+  const queryPhoneticTokens = hasTP ? window.TamilPhonetic.tokenizeText(raw) : null;
+
+  for (let bookNum = 1; bookNum <= 66; bookNum++)
+  {
+    let score = 0;
+    const aliases = BIBLE_BOOK_ALIASES[bookNum - 1] || [];
+    const versionNames = getAllVersionBookNamesForBook(bookNum);
+    const activeBookName = (currentVer && Array.isArray(currentVer.books) && currentVer.books[bookNum - 1])
+      ? currentVer.books[bookNum - 1]
+      : '';
+
+    // 1. Check built-in English & Tanglish aliases
+    for (let i = 0; i < aliases.length; i++)
+    {
+      const alias = aliases[i];
+      const aliasCompact = alias.replace(/\s+/g, '');
+      if (norm === alias || compact === aliasCompact)
+      {
+        score = Math.max(score, 1000);
+      }
+      else if (alias.startsWith(norm) || aliasCompact.startsWith(compact))
+      {
+        score = Math.max(score, 850 - Math.min(200, aliasCompact.length - compact.length));
+      }
+      else if (compact.length >= 3 && aliasCompact.includes(compact))
+      {
+        score = Math.max(score, 500);
+      }
+    }
+
+    // 2. Check actual book names from current & installed Bible versions (Tamil / English / etc.)
+    const candidateNames = activeBookName ? [activeBookName, ...versionNames] : versionNames;
+    for (let i = 0; i < candidateNames.length; i++)
+    {
+      const cand = candidateNames[i];
+      if (!cand) continue;
+      const candNorm = normalizeQuickJumpText(cand);
+      const candCompact = candNorm.replace(/\s+/g, '');
+      const bonus = (i === 0 && activeBookName) ? 20 : 0;
+
+      if (norm === candNorm || compact === candCompact)
+      {
+        score = Math.max(score, 1020 + bonus);
+      }
+      else if (candNorm.startsWith(norm) || candCompact.startsWith(compact))
+      {
+        score = Math.max(score, 880 + bonus - Math.min(180, candCompact.length - compact.length));
+      }
+      else if (compact.length >= 2 && candCompact.includes(compact))
+      {
+        score = Math.max(score, 540 + bonus);
+      }
+
+      // 3. Phonetic / Tanglish matching against Tamil book names via window.TamilPhonetic
+      if (hasTP && queryPhoneticTokens && queryPhoneticTokens.length > 0 && /[\u0B80-\u0BFF]/.test(cand))
+      {
+        try
+        {
+          const targetTokens = window.TamilPhonetic.tokenizeText(cand);
+          const targetInfos = window.TamilPhonetic.buildTargetTokenInfos(targetTokens);
+          const tpScore = window.TamilPhonetic.scoreMatch(queryPhoneticTokens, targetTokens, targetInfos);
+          if (tpScore > 0)
+          {
+            score = Math.max(score, 620 + Math.min(300, tpScore) + bonus);
+          }
+        }
+        catch (e) {}
+      }
+    }
+
+    if (score > bestScore)
+    {
+      bestScore = score;
+      bestBook = bookNum;
+    }
+  }
+
+  return bestScore >= 450 ? bestBook : null;
+}
+
+function parseQuickBibleReference(inputText)
+{
+  const trimmed = String(inputText || '').trim();
+  if (!trimmed) return null;
+
+  // Match: <book part> [chapter] [:/./space verse]
+  // Handles leading number for numbered books like "1 cor 13 4", "2tim 3:16", "1 யோவான் 4 8"
+  const m = trimmed.match(/^([1-3]?\s*[^\d:]+?)(?:\s+(\d+)(?:[\s:.]+(\d+))?)?$/);
+  let bookPart = '';
+  let chNum = 1;
+  let verseNum = 1;
+
+  if (m)
+  {
+    bookPart = (m[1] || '').trim();
+    if (m[2]) chNum = Math.max(1, parseInt(m[2], 10) || 1);
+    if (m[3]) verseNum = Math.max(1, parseInt(m[3], 10) || 1);
+  }
+  else
+  {
+    // Fallback for compact input like "jn3:16" or "1cor13:4"
+    const mCompact = trimmed.match(/^([1-3]?[^\d:\s]+)\s*(\d+)(?:[\s:.]+(\d+))?$/);
+    if (!mCompact) return null;
+    bookPart = (mCompact[1] || '').trim();
+    chNum = Math.max(1, parseInt(mCompact[2], 10) || 1);
+    verseNum = mCompact[3] ? Math.max(1, parseInt(mCompact[3], 10) || 1) : 1;
+  }
+
+  const bookNum = matchBibleBookNumber(bookPart);
+  if (!bookNum) return null;
+
+  // Clamp chapter & verse to current version's structure if available
+  const structure = bibleStructureCache.get(selectedBibleVersionId);
+  if (structure && structure[bookNum])
+  {
+    const maxCh = Object.keys(structure[bookNum]).length || 1;
+    chNum = Math.min(Math.max(1, chNum), maxCh);
+    const maxV = Number(structure[bookNum][chNum]) || 1;
+    verseNum = Math.min(Math.max(1, verseNum), maxV);
+  }
+
+  const currentVer = Array.isArray(bibleVersionsCache)
+    ? bibleVersionsCache.find(v => v.id === selectedBibleVersionId)
+    : null;
+  const displayBookName = (currentVer && Array.isArray(currentVer.books) && currentVer.books[bookNum - 1])
+    ? currentVer.books[bookNum - 1]
+    : `Book ${bookNum}`;
+
+  return {
+    bookNum,
+    chNum,
+    verseNum,
+    displayName: `${displayBookName} ${chNum}:${verseNum}`
+  };
+}
+
+function syncBibleQuickJumpVisibility()
+{
+  const bar = document.getElementById('bible-quick-jump-bar');
+  if (!bar) return;
+  const prefs = (typeof window.getDevicePrefs === 'function') ? window.getDevicePrefs() : { quickBibleJump: false };
+  bar.style.display = prefs.quickBibleJump ? 'block' : 'none';
+}
+
+function initBibleQuickJump()
+{
+  syncBibleQuickJumpVisibility();
+  if (bibleQuickJumpInitialized) return;
+  bibleQuickJumpInitialized = true;
+
+  const form = document.getElementById('bible-quick-jump-form');
+  const input = document.getElementById('bible-quick-jump-input');
+  const preview = document.getElementById('bible-quick-jump-preview');
+
+  window.addEventListener('vv:device-prefs-changed', syncBibleQuickJumpVisibility);
+
+  if (!form || !input) return;
+
+  const updatePreview = () =>
+  {
+    if (!preview) return;
+    const val = input.value.trim();
+    if (!val)
+    {
+      preview.style.display = 'none';
+      preview.textContent = '';
+      return;
+    }
+    const parsed = parseQuickBibleReference(val);
+    if (parsed)
+    {
+      preview.style.display = 'block';
+      preview.classList.remove('is-invalid');
+      preview.textContent = `→ ${parsed.displayName}  (Enter: jump, Shift+Enter: go live)`;
+    }
+    else
+    {
+      preview.style.display = 'block';
+      preview.classList.add('is-invalid');
+      preview.textContent = 'No matching Bible book found';
+    }
+  };
+
+  const executeJump = async (goLive = false) =>
+  {
+    const parsed = parseQuickBibleReference(input.value);
+    if (!parsed)
+    {
+      if (typeof window.showPresenterToast === 'function')
+      {
+        window.showPresenterToast('Could not match Bible reference', 'warn');
+      }
+      return;
+    }
+
+    await selectBibleBook(parsed.bookNum, parsed.chNum, parsed.verseNum);
+
+    if (goLive)
+    {
+      const versionObj = Array.isArray(bibleVersionsCache)
+        ? bibleVersionsCache.find(v => v.id === selectedBibleVersionId)
+        : null;
+      const chapterKey = `${selectedBibleVersionId}:${parsed.bookNum}:${parsed.chNum}`;
+      const chData = bibleChapterTextCache.get(chapterKey);
+      const verses = chData && Array.isArray(chData.verses) ? chData.verses : [];
+      const targetVerse = verses.find(v => Number(v.verseNum) === Number(parsed.verseNum));
+      presentBibleVerse(
+        selectedBibleVersionId,
+        parsed.bookNum,
+        parsed.chNum,
+        parsed.verseNum,
+        targetVerse ? targetVerse.word : '',
+        versionObj ? versionObj.name : selectedBibleVersionId
+      );
+    }
+
+    input.value = '';
+    updatePreview();
+  };
+
+  input.addEventListener('input', updatePreview);
+  input.addEventListener('keydown', (e) =>
+  {
+    if (e.key === 'Enter' && e.shiftKey)
+    {
+      e.preventDefault();
+      executeJump(true);
+    }
+    else if (e.key === 'Escape')
+    {
+      input.value = '';
+      updatePreview();
+    }
+  });
+
+  form.addEventListener('submit', (e) =>
+  {
+    e.preventDefault();
+    executeJump(false);
+  });
+}
 
 // Expose globally for controls and socket synchronization
 window.initBible = initBible;

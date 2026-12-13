@@ -425,4 +425,38 @@ mark.vv-hl-amber   { --vv-hl-bg: rgba(180, 83, 9, 0.95); }
   letter-spacing: 0.06em;
 }
 
+/* ==========================================================================
+   OBS Dual-Language Secondary Bible Verse (Modes 1, 2, 3)
+   ========================================================================== */
+.obs-secondary-bible {
+  margin-top: 0.35em;
+  padding-top: 0.28em;
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  width: 100%;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: var(--obs-line-height, 1.35);
+  color: #e2e8f0;
+  text-align: center;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.obs-bible-secondary-paragraph {
+  margin: 0.25em 0 0 0;
+  padding: 0.2em 0 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  width: 100%;
+  font-size: 0.84em;
+  line-height: var(--obs-line-height, 1.35);
+  font-weight: 700;
+  color: #e2e8f0;
+  text-align: center;
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+
 

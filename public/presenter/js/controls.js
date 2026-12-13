@@ -4,6 +4,7 @@
 
 // Controls DOM References (Assigned inside initControls)
 let buttonClear = null;
+let buttonUndoClear = null;
 let buttonPreviousSlide = null;
 let buttonNextSlide = null;
 let liveIndicatorPill = null;
@@ -20,6 +21,39 @@ function triggerClear()
   }
   if (socket && socket.connected) socket.emit('action:clear');
 }
+
+function triggerUndoClear()
+{
+  if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+  {
+    if (typeof window.showOfflineToast === 'function') window.showOfflineToast('Offline — restore ignored');
+    return;
+  }
+  if (socket && socket.connected) socket.emit('action:restore');
+}
+
+function updateUndoClearButton(state)
+{
+  if (!buttonUndoClear) buttonUndoClear = document.getElementById('btn-undo-clear');
+  if (!buttonUndoClear) return;
+
+  const prefs = (typeof window.getDevicePrefs === 'function') ? window.getDevicePrefs() : { undoClear: false };
+  const s = state || window.liveState || (typeof liveState !== 'undefined' ? liveState : null);
+  const canShow = Boolean(prefs.undoClear && s && s.status === 'clear' && s.canRestore);
+
+  if (canShow)
+  {
+    buttonUndoClear.style.display = 'inline-flex';
+    const restoreName = (s.restoreTitle || '').trim();
+    buttonUndoClear.title = restoreName ? `Restore "${restoreName}"` : 'Undo Last Clear (Restore previous slide)';
+  }
+  else
+  {
+    buttonUndoClear.style.display = 'none';
+  }
+}
+
+window.updateUndoClearButton = updateUndoClearButton;
 
 function triggerPrevious()
 {
@@ -45,16 +79,23 @@ function initControls()
 {
   // Assign Controls DOM elements
   buttonClear = document.getElementById('btn-clear');
+  buttonUndoClear = document.getElementById('btn-undo-clear');
   buttonPreviousSlide = document.getElementById('btn-prev-slide');
   buttonNextSlide = document.getElementById('btn-next-slide');
   liveIndicatorPill = document.getElementById('live-indicator-pill');
 
   initControlsEvent();
+  updateUndoClearButton();
 }
 
 function initControlsEvent()
 {
   buttonClear.addEventListener('click', triggerClear);
+  if (buttonUndoClear)
+  {
+    buttonUndoClear.addEventListener('click', triggerUndoClear);
+  }
+  window.addEventListener('vv:device-prefs-changed', () => updateUndoClearButton());
   buttonPreviousSlide.addEventListener('click', triggerPrevious);
   buttonNextSlide.addEventListener('click', triggerNext);
   liveIndicatorPill.addEventListener('click', jumpToLiveSlide);
@@ -447,6 +488,11 @@ function switchTab(tabId)
   if (tabId === 'recents' && typeof onRecentsTabOpened === 'function')
   {
     onRecentsTabOpened();
+  }
+
+  if (tabId === 'queue' && typeof window.onQueueTabOpened === 'function')
+  {
+    window.onQueueTabOpened();
   }
 
   setStorageItem('presenter_active_tab', tabId);
@@ -1173,3 +1219,160 @@ function initBibleOverlayScrollbars()
     scheduleSync();
   });
 }
+
+// ---------------------------------------------------------------------------
+// 7. Reusable In-App Confirm & Prompt Dialogs (No native confirm / prompt)
+// ---------------------------------------------------------------------------
+let activeConfirmResolver = null;
+let activePromptResolver = null;
+
+function showPresenterConfirm(options = {})
+{
+  const dialog = document.getElementById('presenter-confirm-dialog');
+  const titleEl = document.getElementById('presenter-confirm-title');
+  const msgEl = document.getElementById('presenter-confirm-message');
+  const btnCancel = document.getElementById('btn-presenter-confirm-cancel');
+  const btnOk = document.getElementById('btn-presenter-confirm-ok');
+
+  if (!dialog || !btnCancel || !btnOk)
+  {
+    return Promise.resolve(false);
+  }
+
+  if (activeConfirmResolver)
+  {
+    const prev = activeConfirmResolver;
+    activeConfirmResolver = null;
+    prev(false);
+  }
+
+  if (titleEl) titleEl.textContent = options.title || 'Confirm Action';
+  if (msgEl) msgEl.textContent = options.message || 'Are you sure?';
+  btnCancel.textContent = options.cancelText || 'Cancel';
+  btnOk.textContent = options.confirmText || 'Confirm';
+  btnOk.className = (options.confirmVariant === 'danger') ? 'btn-danger' : 'btn-primary';
+
+  return new Promise((resolve) =>
+  {
+    activeConfirmResolver = resolve;
+
+    const cleanup = (result) =>
+    {
+      dialog.style.display = 'none';
+      btnCancel.removeEventListener('click', onCancel);
+      btnOk.removeEventListener('click', onOk);
+      dialog.removeEventListener('click', onBackdrop);
+      window.removeEventListener('keydown', onKeydown);
+      if (window.DialogBackManager)
+      {
+        window.DialogBackManager.pop('presenter-confirm-dialog');
+      }
+      if (activeConfirmResolver === resolve)
+      {
+        activeConfirmResolver = null;
+        resolve(result);
+      }
+    };
+
+    const onCancel = () => cleanup(false);
+    const onOk = () => cleanup(true);
+    const onBackdrop = (e) => { if (e.target === dialog) cleanup(false); };
+    const onKeydown = (e) => { if (e.key === 'Escape') cleanup(false); };
+
+    btnCancel.addEventListener('click', onCancel);
+    btnOk.addEventListener('click', onOk);
+    dialog.addEventListener('click', onBackdrop);
+    window.addEventListener('keydown', onKeydown);
+
+    dialog.style.display = 'flex';
+    if (window.DialogBackManager)
+    {
+      window.DialogBackManager.push('presenter-confirm-dialog', () => cleanup(false));
+    }
+    btnOk.focus();
+  });
+}
+
+function showPresenterPrompt(options = {})
+{
+  const dialog = document.getElementById('presenter-prompt-dialog');
+  const titleEl = document.getElementById('presenter-prompt-title');
+  const labelEl = document.getElementById('presenter-prompt-label');
+  const inputEl = document.getElementById('presenter-prompt-input');
+  const formEl = document.getElementById('presenter-prompt-form');
+  const btnCancel = document.getElementById('btn-presenter-prompt-cancel');
+  const btnOk = document.getElementById('btn-presenter-prompt-ok');
+
+  if (!dialog || !formEl || !inputEl || !btnCancel || !btnOk)
+  {
+    return Promise.resolve(null);
+  }
+
+  if (activePromptResolver)
+  {
+    const prev = activePromptResolver;
+    activePromptResolver = null;
+    prev(null);
+  }
+
+  if (titleEl) titleEl.textContent = options.title || 'Enter Name';
+  if (labelEl) labelEl.textContent = options.label || 'Name';
+  inputEl.value = options.defaultValue || '';
+  inputEl.placeholder = options.placeholder || '';
+  btnCancel.textContent = options.cancelText || 'Cancel';
+  btnOk.textContent = options.confirmText || 'Save';
+
+  return new Promise((resolve) =>
+  {
+    activePromptResolver = resolve;
+
+    const cleanup = (result) =>
+    {
+      dialog.style.display = 'none';
+      btnCancel.removeEventListener('click', onCancel);
+      formEl.removeEventListener('submit', onSubmit);
+      dialog.removeEventListener('click', onBackdrop);
+      window.removeEventListener('keydown', onKeydown);
+      if (window.DialogBackManager)
+      {
+        window.DialogBackManager.pop('presenter-prompt-dialog');
+      }
+      if (activePromptResolver === resolve)
+      {
+        activePromptResolver = null;
+        resolve(result);
+      }
+    };
+
+    const onCancel = () => cleanup(null);
+    const onSubmit = (e) =>
+    {
+      e.preventDefault();
+      const val = inputEl.value.trim();
+      if (!val)
+      {
+        inputEl.focus();
+        return;
+      }
+      cleanup(val);
+    };
+    const onBackdrop = (e) => { if (e.target === dialog) cleanup(null); };
+    const onKeydown = (e) => { if (e.key === 'Escape') cleanup(null); };
+
+    btnCancel.addEventListener('click', onCancel);
+    formEl.addEventListener('submit', onSubmit);
+    dialog.addEventListener('click', onBackdrop);
+    window.addEventListener('keydown', onKeydown);
+
+    dialog.style.display = 'flex';
+    if (window.DialogBackManager)
+    {
+      window.DialogBackManager.push('presenter-prompt-dialog', () => cleanup(null));
+    }
+    inputEl.focus();
+    inputEl.select();
+  });
+}
+
+window.showPresenterConfirm = showPresenterConfirm;
+window.showPresenterPrompt = showPresenterPrompt;

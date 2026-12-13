@@ -1186,3 +1186,73 @@
   color: var(--color-font-muted);
   min-height: 14px;
 }
+
+/* Device Feature Preference Toggles & Dual-Language Bible */
+.device-prefs-list
+{
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.device-pref-row
+{
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.device-pref-info
+{
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.device-pref-title
+{
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+  margin-bottom: 2px;
+}
+
+.device-pref-desc
+{
+  font-size: 12px;
+  color: var(--color-font-muted);
+  line-height: 1.45;
+}
+
+.device-pref-desc code
+{
+  background: rgba(255, 255, 255, 0.07);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--color-blue-light);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.device-pref-note
+{
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.dual-bible-row
+{
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.dual-bible-select
+{
+  cursor: pointer;
+}

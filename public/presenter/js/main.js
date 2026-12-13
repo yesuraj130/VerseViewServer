@@ -15,6 +15,14 @@ document.addEventListener('DOMContentLoaded', () =>
   {
     initRecents();
   }
+  if (typeof initQueue === 'function')
+  {
+    initQueue();
+  }
+  if (typeof window.initWakeLockAutoManage === 'function')
+  {
+    window.initWakeLockAutoManage();
+  }
 
   // Load Songs and Bible catalogs concurrently in parallel
   Promise.all([

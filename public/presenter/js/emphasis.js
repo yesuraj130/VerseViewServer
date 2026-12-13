@@ -43,6 +43,8 @@
   let paintTouched = false;
   let lastPaintedWordIdx = -1;
   let touchTapState = null;
+  let hlSelectMode = 'tap'; // 'tap' | 'range'
+  let hlRangeAnchorIdx = null;
 
   // Server-synced in-memory session emphasis map: { [slideKey]: emphasis }
   let sessionEmphasisMap = {};
@@ -297,7 +299,8 @@
     const decks = [
       { id: 'slide-deck-songs', type: 'song' },
       { id: 'slide-deck-bible', type: 'bible-chapter' },
-      { id: 'bible-search-tab-results-list', type: 'bible-search' }
+      { id: 'bible-search-tab-results-list', type: 'bible-search' },
+      { id: 'slide-deck-queue', type: 'auto' }
     ];
 
     for (let i = 0; i < decks.length; i++)
@@ -307,7 +310,15 @@
       const cards = container.querySelectorAll('.slide-card');
       for (let j = 0; j < cards.length; j++)
       {
-        applyEmphasisPreviewToCard(cards[j], decks[i].type);
+        const card = cards[j];
+        let deckType = decks[i].type;
+        if (deckType === 'auto')
+        {
+          deckType = (card._vvEmphasisSource && card._vvEmphasisSource.type === 'bible')
+            ? 'bible-chapter'
+            : 'song';
+        }
+        applyEmphasisPreviewToCard(card, deckType);
       }
     }
   }
@@ -370,6 +381,28 @@
           },
           lines: item.snippet ? [item.snippet] : [],
           needsFullFetch: true
+        };
+      }
+    }
+
+    // Left-pane Song List item (for "Add to Queue")
+    const songRow = el.closest ? el.closest('.song-searchresult') : null;
+    if (songRow && songRow.closest('#song-list-container'))
+    {
+      const songId = Number(songRow.getAttribute('data-id'));
+      if (songId)
+      {
+        const songObj = (typeof songsCache !== 'undefined' && Array.isArray(songsCache))
+          ? songsCache.find(s => Number(s.id) === songId)
+          : null;
+        const nameEl = songRow.querySelector('.song-searchresult-name');
+        const previewEl = songRow.querySelector('.song-searchresult-previewfirstline');
+        return {
+          type: 'song-item',
+          songId,
+          title: (songObj && songObj.name) || (nameEl ? nameEl.textContent.trim() : `Song #${songId}`),
+          subtitle: (songObj && songObj.firstLine) || (previewEl ? previewEl.textContent.trim() : ''),
+          font: (songObj && songObj.font) || ''
         };
       }
     }
@@ -461,13 +494,14 @@
     if (!contextMenuEl || !target) return;
     menuTarget = target;
 
-    const isLive = isTargetCurrentlyLive(target);
+    const isSongListItem = target.type === 'song-item';
+    const isLive = !isSongListItem && isTargetCurrentlyLive(target);
     const TE = getTE();
-    const activeEmph = getEffectiveEmphasisForTarget(target);
+    const activeEmph = isSongListItem ? null : getEffectiveEmphasisForTarget(target);
     const hasHl = Boolean(activeEmph && Array.isArray(activeEmph.highlights) && activeEmph.highlights.length > 0);
     const hasPartial = Boolean(activeEmph && activeEmph.partial);
     const totalSavedCount = getSavedEmphasisCount();
-    const isTable = isTableTarget(target);
+    const isTable = !isSongListItem && isTableTarget(target);
 
     const safeTitle = TE ? TE.escapeHtml(target.title || 'Slide') : (target.title || 'Slide');
 
@@ -478,67 +512,90 @@
       </div>
     `;
 
-    if (isTable)
+    if (isSongListItem)
     {
-      html += `<div class="em-ctx-disabled">Highlight &amp; Partial are not available for table slides</div>`;
+      html += `
+        <button type="button" class="em-ctx-item" data-em-action="add-to-queue">
+          <span class="em-ctx-icon">+</span>
+          <span>Add to Queue</span>
+        </button>
+      `;
     }
     else
     {
-      html += `
-        <button type="button" class="em-ctx-item" data-em-action="open-highlight">
-          <span class="em-ctx-icon em-ctx-icon-hl"></span>
-          <span>Highlight Words…</span>
-          ${hasHl ? '<span class="em-ctx-active-dot">ON</span>' : ''}
-        </button>
-        <button type="button" class="em-ctx-item" data-em-action="open-partial">
-          <span class="em-ctx-icon em-ctx-icon-partial">…</span>
-          <span>Partial Text (… words …)</span>
-          ${hasPartial ? '<span class="em-ctx-active-dot">ON</span>' : ''}
-        </button>
-      `;
-
-      if (hasHl || hasPartial)
+      if (isTable)
       {
-        html += `<div class="em-ctx-divider"></div>`;
-        if (hasHl)
+        html += `<div class="em-ctx-disabled">Highlight &amp; Partial are not available for table slides</div>`;
+      }
+      else
+      {
+        html += `
+          <button type="button" class="em-ctx-item" data-em-action="open-highlight">
+            <span class="em-ctx-icon em-ctx-icon-hl"></span>
+            <span>Highlight Words…</span>
+            ${hasHl ? '<span class="em-ctx-active-dot">ON</span>' : ''}
+          </button>
+          <button type="button" class="em-ctx-item" data-em-action="open-partial">
+            <span class="em-ctx-icon em-ctx-icon-partial">…</span>
+            <span>Partial Text (… words …)</span>
+            ${hasPartial ? '<span class="em-ctx-active-dot">ON</span>' : ''}
+          </button>
+        `;
+
+        if (hasHl || hasPartial)
         {
-          html += `
-            <button type="button" class="em-ctx-item em-ctx-item-muted" data-em-action="clear-highlights">
-              <span class="em-ctx-icon">✕</span>
-              <span>Clear Highlights</span>
-            </button>
-          `;
-        }
-        if (hasPartial)
-        {
-          html += `
-            <button type="button" class="em-ctx-item em-ctx-item-muted" data-em-action="clear-partial">
-              <span class="em-ctx-icon">↔</span>
-              <span>Show Full Text</span>
-            </button>
-          `;
-        }
-        if (hasHl && hasPartial)
-        {
-          html += `
-            <button type="button" class="em-ctx-item em-ctx-item-danger" data-em-action="clear-slide">
-              <span class="em-ctx-icon">↺</span>
-              <span>Clear Slide Focus</span>
-            </button>
-          `;
+          html += `<div class="em-ctx-divider"></div>`;
+          if (hasHl)
+          {
+            html += `
+              <button type="button" class="em-ctx-item em-ctx-item-muted" data-em-action="clear-highlights">
+                <span class="em-ctx-icon">✕</span>
+                <span>Clear Highlights</span>
+              </button>
+            `;
+          }
+          if (hasPartial)
+          {
+            html += `
+              <button type="button" class="em-ctx-item em-ctx-item-muted" data-em-action="clear-partial">
+                <span class="em-ctx-icon">↔</span>
+                <span>Show Full Text</span>
+              </button>
+            `;
+          }
+          if (hasHl && hasPartial)
+          {
+            html += `
+              <button type="button" class="em-ctx-item em-ctx-item-danger" data-em-action="clear-slide">
+                <span class="em-ctx-icon">↺</span>
+                <span>Clear Slide Focus</span>
+              </button>
+            `;
+          }
         }
       }
-    }
 
-    if (totalSavedCount > 0)
-    {
-      html += `<div class="em-ctx-divider"></div>`;
-      html += `
-        <button type="button" class="em-ctx-item em-ctx-item-danger" data-em-action="clear-all-session">
-          <span class="em-ctx-icon">⌫</span>
-          <span>Clear All Focus (${totalSavedCount})</span>
-        </button>
-      `;
+      if (typeof window.addTargetToQueue === 'function' && (target.type === 'song' || target.type === 'bible'))
+      {
+        html += `<div class="em-ctx-divider"></div>`;
+        html += `
+          <button type="button" class="em-ctx-item" data-em-action="add-to-queue">
+            <span class="em-ctx-icon">+</span>
+            <span>Add to Queue</span>
+          </button>
+        `;
+      }
+
+      if (totalSavedCount > 0)
+      {
+        html += `<div class="em-ctx-divider"></div>`;
+        html += `
+          <button type="button" class="em-ctx-item em-ctx-item-danger" data-em-action="clear-all-session">
+            <span class="em-ctx-icon">⌫</span>
+            <span>Clear All Focus (${totalSavedCount})</span>
+          </button>
+        `;
+      }
     }
 
     contextMenuEl.innerHTML = html;
@@ -605,6 +662,13 @@
     else if (action === 'clear-all-session')
     {
       openManageEmphasisDialog();
+    }
+    else if (action === 'add-to-queue')
+    {
+      if (typeof window.addTargetToQueue === 'function')
+      {
+        window.addTargetToQueue(target);
+      }
     }
   }
 
@@ -681,6 +745,7 @@
     isPainting = false;
     touchTapState = null;
     partialAnchorIdx = null;
+    hlRangeAnchorIdx = null;
     remoteSlideChangedTo = null;
     clearApplyFeedback();
     dialogEl.style.display = 'none';
@@ -762,7 +827,43 @@
     if (btnClearHl) btnClearHl.disabled = hlCount === 0;
     if (btnResetFull) btnResetFull.disabled = !localPartial && partialAnchorIdx === null;
     if (btnUseHlForPartial) btnUseHlForPartial.disabled = hlCount === 0;
-    if (btnClearAll) btnClearAll.disabled = (hlCount === 0 && !localPartial && partialAnchorIdx === null);
+    if (btnClearAll) btnClearAll.disabled = (hlCount === 0 && !localPartial && partialAnchorIdx === null && hlRangeAnchorIdx === null);
+
+    // Highlight Tap / Range toggle buttons & hint
+    const btnHlTap = document.getElementById('em-hl-mode-tap');
+    const btnHlRange = document.getElementById('em-hl-mode-range');
+    const hlRangeHintEl = document.getElementById('em-hl-range-hint');
+    if (btnHlTap) btnHlTap.classList.toggle('active', hlSelectMode === 'tap');
+    if (btnHlRange) btnHlRange.classList.toggle('active', hlSelectMode === 'range');
+    if (hlRangeHintEl)
+    {
+      if (modalMode === 'highlight' && hlSelectMode === 'range')
+      {
+        hlRangeHintEl.style.display = 'block';
+        if (hlRangeAnchorIdx !== null)
+        {
+          hlRangeHintEl.textContent = 'Now tap the ending word to highlight/clear the range (or tap the same word again).';
+          hlRangeHintEl.classList.add('is-picking');
+        }
+        else
+        {
+          hlRangeHintEl.textContent = 'Range mode: tap start word, then end word to highlight or clear the span.';
+          hlRangeHintEl.classList.remove('is-picking');
+        }
+      }
+      else
+      {
+        hlRangeHintEl.style.display = 'none';
+        hlRangeHintEl.classList.remove('is-picking');
+      }
+    }
+
+    // Save & Go Live button: visible only when editing a slide that is NOT currently live
+    const btnSaveAndLive = document.getElementById('em-btn-save-and-live');
+    if (btnSaveAndLive)
+    {
+      btnSaveAndLive.style.display = isLive ? 'none' : 'inline-flex';
+    }
 
     if (partialHintEl)
     {
@@ -838,7 +939,7 @@
             if (idx === localPartial.end) classes.push('em-partial-edge-end');
           }
         }
-        if (partialAnchorIdx === idx)
+        if (partialAnchorIdx === idx || hlRangeAnchorIdx === idx)
         {
           classes.push('em-partial-anchor');
         }
@@ -895,6 +996,37 @@
       {
         localHighlights.set(wordIdx, activeColor);
         paintTouched = true;
+      }
+    }
+
+    renderModalContents();
+  }
+
+  function handleHighlightRangeTap(wordIdx)
+  {
+    if (wordIdx < 0 || wordIdx >= totalWordCount) return;
+
+    if (hlRangeAnchorIdx === null)
+    {
+      hlRangeAnchorIdx = wordIdx;
+      renderModalContents();
+      return;
+    }
+
+    const start = Math.min(hlRangeAnchorIdx, wordIdx);
+    const end = Math.max(hlRangeAnchorIdx, wordIdx);
+    const shouldRemove = localHighlights.get(hlRangeAnchorIdx) === activeColor && localHighlights.get(wordIdx) === activeColor;
+    hlRangeAnchorIdx = null;
+
+    for (let i = start; i <= end; i++)
+    {
+      if (shouldRemove)
+      {
+        localHighlights.delete(i);
+      }
+      else
+      {
+        localHighlights.set(i, activeColor);
       }
     }
 
@@ -964,6 +1096,12 @@
           return;
         }
 
+        if (hlSelectMode === 'range')
+        {
+          handleHighlightRangeTap(wordIdx);
+          return;
+        }
+
         // Highlight mode (mouse/pen): drag-to-paint or click-to-toggle
         isPainting = true;
         paintTouched = false;
@@ -1015,6 +1153,10 @@
             {
               handlePartialWordTap(tap.wordIdx);
             }
+            else if (hlSelectMode === 'range')
+            {
+              handleHighlightRangeTap(tap.wordIdx);
+            }
             else
             {
               paintAction = (localHighlights.get(tap.wordIdx) === activeColor) ? 'remove' : 'add';
@@ -1054,6 +1196,29 @@
       tabPartial.addEventListener('click', () =>
       {
         modalMode = 'partial';
+        hlRangeAnchorIdx = null;
+        renderModalContents();
+      });
+    }
+
+    // Highlight Selection Mode Toggle (Tap vs Range)
+    const btnHlTap = document.getElementById('em-hl-mode-tap');
+    const btnHlRange = document.getElementById('em-hl-mode-range');
+    if (btnHlTap)
+    {
+      btnHlTap.addEventListener('click', () =>
+      {
+        hlSelectMode = 'tap';
+        hlRangeAnchorIdx = null;
+        renderModalContents();
+      });
+    }
+    if (btnHlRange)
+    {
+      btnHlRange.addEventListener('click', () =>
+      {
+        hlSelectMode = 'range';
+        hlRangeAnchorIdx = null;
         renderModalContents();
       });
     }
@@ -1127,6 +1292,7 @@
         localHighlights.clear();
         localPartial = null;
         partialAnchorIdx = null;
+        hlRangeAnchorIdx = null;
         renderModalContents();
       });
     }
@@ -1192,6 +1358,69 @@
         const sent = emitEmphasisUpdate(modalTarget, payload);
         if (sent)
         {
+          closeEmphasisDialog();
+        }
+      });
+    }
+
+    // Save & Go Live (shown when slide is NOT currently live; confirms before projecting live)
+    const btnSaveAndLive = document.getElementById('em-btn-save-and-live');
+    if (btnSaveAndLive)
+    {
+      btnSaveAndLive.addEventListener('click', async () =>
+      {
+        if (!modalTarget) return;
+        if (typeof window.isServerConnected === 'function' && !window.isServerConnected())
+        {
+          if (typeof window.showOfflineToast === 'function')
+          {
+            window.showOfflineToast('Offline — cannot project live');
+          }
+          return;
+        }
+        if (!window.socket || !window.socket.connected)
+        {
+          if (typeof window.showOfflineToast === 'function')
+          {
+            window.showOfflineToast('Offline — cannot project live');
+          }
+          return;
+        }
+
+        const confirmed = (typeof window.showPresenterConfirm === 'function')
+          ? await window.showPresenterConfirm({
+            title: 'Save & Go Live?',
+            message: `Save focus changes and project "${modalTarget.title || 'this slide'}" live on screen now?`,
+            confirmText: 'Go Live',
+            confirmVariant: 'primary'
+          })
+          : true;
+
+        if (!confirmed || !modalTarget) return;
+
+        const emphasisPayload = buildEmphasisPayload();
+        let presentPayload = null;
+        if (modalTarget.type === 'song' && modalTarget.songId)
+        {
+          presentPayload = {
+            type: 'song',
+            songId: Number(modalTarget.songId),
+            slideIndex: Number(modalTarget.slideIndex) || 1,
+            emphasis: emphasisPayload
+          };
+        }
+        else if (modalTarget.type === 'bible' && modalTarget.verseInfo)
+        {
+          presentPayload = {
+            type: 'bible',
+            verseInfo: { ...modalTarget.verseInfo },
+            emphasis: emphasisPayload
+          };
+        }
+
+        if (presentPayload)
+        {
+          window.socket.emit('action:present', presentPayload);
           closeEmphasisDialog();
         }
       });
@@ -1472,13 +1701,19 @@
   function isEligibleTriggerTarget(el)
   {
     if (!el || !el.closest) return false;
+    const songRow = el.closest('.song-searchresult');
+    if (songRow && songRow.closest('#song-list-container'))
+    {
+      return true;
+    }
     const card = el.closest('.slide-card');
     if (!card) return false;
     return Boolean(
       card.closest('#slide-deck-songs') ||
       card.closest('#slide-deck-bible') ||
       card.closest('#bible-search-tab-results-list') ||
-      card.closest('#recents-timeline-list')
+      card.closest('#recents-timeline-list') ||
+      card.closest('#slide-deck-queue')
     );
   }
 

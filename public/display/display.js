@@ -134,7 +134,8 @@ function renderDisplayState(state)
         });
       }
       const plainLines = combinedItems.map(item => (item.isGap ? '' : item.plain));
-      adjustTypography(plainLines.length > 0 ? plainLines : lines);
+      const secText = appendSecondaryBibleIfPresent(state);
+      adjustTypography(plainLines.length > 0 ? plainLines : lines, secText);
     }
     else
     {
@@ -167,7 +168,8 @@ function renderDisplayState(state)
       });
       // Adjust font scaling based on line count and max characters
       const plainLines = combinedItems.map(item => (item.isGap ? '' : item.plain));
-      adjustTypography(plainLines);
+      const secText = appendSecondaryBibleIfPresent(state);
+      adjustTypography(plainLines, secText);
     }
   }
 
@@ -181,6 +183,27 @@ function renderDisplayState(state)
   {
     displayRef.style.display = 'none';
   }
+}
+
+function appendSecondaryBibleIfPresent(state)
+{
+  if (!state || state.type !== 'bible' || !state.secondaryBible || !state.secondaryBible.text)
+  {
+    return '';
+  }
+  const sec = state.secondaryBible;
+  const secText = String(sec.text || '').trim();
+  if (!secText) return '';
+
+  const secEl = document.createElement('div');
+  secEl.className = 'display-secondary-bible';
+  const secFont = (sec.versionId && typeof window.getEffectiveBibleFont === 'function')
+    ? window.getEffectiveBibleFont(sec.versionId)
+    : (sec.font || 'Baloo Thambi 2');
+  secEl.style.fontFamily = `"${secFont}", 'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display)`;
+  secEl.textContent = secText;
+  linesContainer.appendChild(secEl);
+  return secText;
 }
 
 function adjustTableTypography(stats)
@@ -263,7 +286,7 @@ function combineDisplayLines(items)
   });
 }
 
-function adjustTypography(lines)
+function adjustTypography(lines, secondaryText = '')
 {
   const lineCount = lines.length;
   let maxLineLength = 0;
@@ -273,6 +296,42 @@ function adjustTypography(lines)
   }
 
   const lineEls = linesContainer.querySelectorAll('.display-line');
+  const secEl = linesContainer.querySelector('.display-secondary-bible');
+
+  if (secEl && secondaryText)
+  {
+    // Fit both primary and secondary Bible verses comfortably inside the display viewport
+    const comp = window.getComputedStyle(viewport);
+    const padY = (parseFloat(comp.paddingTop) || 20) + (parseFloat(comp.paddingBottom) || 20);
+    const refH = (displayRef && displayRef.style.display !== 'none') ? (displayRef.offsetHeight || 40) : 40;
+    const maxH = Math.max(120, viewport.clientHeight - padY - refH - 24);
+
+    let low = 18;
+    let high = 64;
+    let best = 24;
+    while (low <= high)
+    {
+      const mid = Math.floor((low + high) / 2);
+      const secPx = Math.max(16, Math.round(mid * 0.82));
+      lineEls.forEach((el) => { el.style.fontSize = mid + 'px'; });
+      secEl.style.fontSize = secPx + 'px';
+
+      const isOverflowH = (contentContainer ? contentContainer.scrollHeight : linesContainer.scrollHeight) > maxH;
+      if (!isOverflowH)
+      {
+        best = mid;
+        low = mid + 1;
+      }
+      else
+      {
+        high = mid - 1;
+      }
+    }
+    const finalSecPx = Math.max(16, Math.round(best * 0.82));
+    lineEls.forEach((el) => { el.style.fontSize = best + 'px'; });
+    secEl.style.fontSize = finalSecPx + 'px';
+    return;
+  }
 
   let fontSize = 'clamp(28px, 5.2vw, 76px)';
   if (lineCount >= 6 || maxLineLength > 60)
@@ -575,3 +634,8 @@ window.addEventListener('resize', () =>
     }
   }, 80);
 });
+
+if (typeof window.initWakeLockAutoManage === 'function')
+{
+  window.initWakeLockAutoManage();
+}

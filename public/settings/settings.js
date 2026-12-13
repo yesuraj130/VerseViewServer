@@ -42,6 +42,7 @@ let currentSettings = {
     bible: {},
     songOverrides: {}
   },
+  secondaryBibleVersion: '',
   presentationActions: []
 };
 
@@ -99,6 +100,7 @@ async function initSettingsPage()
   {
     currentAppConfig = window.getCachedAppConfig();
   }
+  initDevicePrefsControls();
   renderExternalTabsList();
   renderPresentationActionsList();
 
@@ -427,6 +429,148 @@ function handleDeleteCustomTab()
   showAlert(`Deleted "${removedName}" tab.`);
 }
 
+function initDevicePrefsControls()
+{
+  if (typeof window.getDevicePrefs !== 'function') return;
+
+  const chkQuickJump = document.getElementById('pref-quick-bible-jump');
+  const chkWakeLock = document.getElementById('pref-wake-lock');
+  const chkUndoClear = document.getElementById('pref-undo-clear');
+  const btnResetDevice = document.getElementById('btn-reset-device-prefs');
+  const wakeNote = document.getElementById('wake-lock-support-note');
+
+  const syncCheckboxes = () =>
+  {
+    const prefs = window.getDevicePrefs();
+    if (chkQuickJump) chkQuickJump.checked = Boolean(prefs.quickBibleJump);
+    if (chkWakeLock) chkWakeLock.checked = Boolean(prefs.wakeLock);
+    if (chkUndoClear) chkUndoClear.checked = Boolean(prefs.undoClear);
+  };
+
+  if (wakeNote)
+  {
+    const hasWakeLockApi = (typeof navigator !== 'undefined' && navigator.wakeLock && typeof navigator.wakeLock.request === 'function');
+    const isSecure = (typeof window !== 'undefined' && window.isSecureContext);
+    if (!hasWakeLockApi || !isSecure)
+    {
+      wakeNote.textContent = '(Requires HTTPS or localhost in this browser.)';
+    }
+    else
+    {
+      wakeNote.textContent = '(Supported on this browser.)';
+    }
+  }
+
+  syncCheckboxes();
+
+  if (chkQuickJump)
+  {
+    chkQuickJump.addEventListener('change', () =>
+    {
+      window.saveDevicePrefs({ quickBibleJump: chkQuickJump.checked });
+      showAlert(chkQuickJump.checked ? 'Quick Bible Jump Bar enabled on this device.' : 'Quick Bible Jump Bar disabled on this device.');
+    });
+  }
+
+  if (chkWakeLock)
+  {
+    chkWakeLock.addEventListener('change', () =>
+    {
+      window.saveDevicePrefs({ wakeLock: chkWakeLock.checked });
+      showAlert(chkWakeLock.checked ? 'Keep Screen Awake enabled on this device.' : 'Keep Screen Awake disabled on this device.');
+    });
+  }
+
+  if (chkUndoClear)
+  {
+    chkUndoClear.addEventListener('change', () =>
+    {
+      window.saveDevicePrefs({ undoClear: chkUndoClear.checked });
+      showAlert(chkUndoClear.checked ? 'Undo Last Clear button enabled on this device.' : 'Undo Last Clear button disabled on this device.');
+    });
+  }
+
+  if (btnResetDevice)
+  {
+    btnResetDevice.addEventListener('click', () =>
+    {
+      window.resetDevicePrefs();
+      syncCheckboxes();
+      showAlert('Device feature preferences reset to defaults (all off).');
+    });
+  }
+}
+
+function renderSecondaryBibleSelector()
+{
+  const selectEl = document.getElementById('secondary-bible-version-select');
+  if (!selectEl) return;
+
+  const selectedVal = (typeof currentSettings.secondaryBibleVersion === 'string')
+    ? currentSettings.secondaryBibleVersion.trim()
+    : '';
+
+  selectEl.innerHTML = '<option value="">None (Disabled)</option>';
+  bibleVersionsList.forEach((v) =>
+  {
+    const opt = document.createElement('option');
+    opt.value = v.id;
+    opt.textContent = v.available ? `${v.name} (${v.file || v.id + '.db'})` : `${v.name} (DB missing)`;
+    if (v.id === selectedVal) opt.selected = true;
+    selectEl.appendChild(opt);
+  });
+
+  if (!selectEl._vvDualBound)
+  {
+    selectEl._vvDualBound = true;
+    selectEl.addEventListener('change', () =>
+    {
+      saveSecondaryBibleSetting(selectEl.value);
+    });
+  }
+}
+
+async function saveSecondaryBibleSetting(secondaryVersionId)
+{
+  const cleanVal = typeof secondaryVersionId === 'string' ? secondaryVersionId.trim() : '';
+  try
+  {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secondaryBibleVersion: cleanVal })
+    });
+    if (!res.ok)
+    {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || `HTTP ${res.status}`);
+    }
+    const resData = await res.json();
+    if (resData && resData.config)
+    {
+      currentSettings = resData.config;
+      if (typeof localStorage !== 'undefined')
+      {
+        localStorage.setItem('vv_config_settings', JSON.stringify(currentSettings));
+      }
+    }
+    if (cleanVal)
+    {
+      const match = bibleVersionsList.find(v => v.id === cleanVal);
+      showAlert(`Dual-language secondary Bible set to ${match ? match.name : cleanVal}.`);
+    }
+    else
+    {
+      showAlert('Dual-language secondary Bible disabled.');
+    }
+  }
+  catch (err)
+  {
+    console.error('Failed to save secondary Bible setting:', err);
+    showAlert('Error saving secondary Bible: ' + err.message, 'error');
+  }
+}
+
 function handleResetTabPrefs()
 {
   window.resetClientTabPrefs();
@@ -450,12 +594,14 @@ async function fetchSettings()
         bible: {},
         songOverrides: {}
       },
+      secondaryBibleVersion: '',
       presentationActions: []
     };
 
     if (!currentSettings.fontMapping) currentSettings.fontMapping = {};
     if (!currentSettings.fontMapping.bible) currentSettings.fontMapping.bible = {};
     if (!currentSettings.fontMapping.songOverrides) currentSettings.fontMapping.songOverrides = {};
+    if (typeof currentSettings.secondaryBibleVersion !== 'string') currentSettings.secondaryBibleVersion = '';
     if (!Array.isArray(currentSettings.presentationActions))
     {
       currentSettings.presentationActions = Array.isArray(data.presentationActions) ? data.presentationActions : [];
@@ -464,6 +610,7 @@ async function fetchSettings()
     bibleVersionsList = data.bibleVersions || [];
     detectedSongFontsList = data.detectedSongFonts || [];
 
+    renderSecondaryBibleSelector();
     renderBibleVersionsTable();
     renderSongOverridesList();
     renderDetectedFontsChips();
@@ -762,11 +909,13 @@ async function saveSettings()
       }
     });
 
+    const secBibleSelect = document.getElementById('secondary-bible-version-select');
     const payload = {
       fontMapping: {
         bible: bibleMappings,
         songOverrides: songOverrides
-      }
+      },
+      secondaryBibleVersion: secBibleSelect ? secBibleSelect.value.trim() : (currentSettings.secondaryBibleVersion || '')
     };
 
     const res = await fetch('/api/settings', {

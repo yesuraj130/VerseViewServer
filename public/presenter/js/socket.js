@@ -387,6 +387,14 @@ if (socket)
     }
   });
 
+  socket.on('queues:update', (queuesData) =>
+  {
+    if (typeof window.onQueuesUpdate === 'function')
+    {
+      window.onQueuesUpdate(queuesData);
+    }
+  });
+
   socket.on('sync:meta', (meta) =>
   {
     if (!meta) return;
@@ -624,6 +632,11 @@ function updateLiveMonitor(state)
       liveLineText.title = firstLine || 'Ready for presentation';
     }
   }
+
+  if (typeof window.updateUndoClearButton === 'function')
+  {
+    window.updateUndoClearButton(state);
+  }
 }
 
 function isSameBibleVersion(v1, v2)
@@ -857,7 +870,13 @@ function highlightActiveInDecks(state)
     });
   }
 
-  // 6. Refresh slide-list emphasis previews across all decks
+  // 6. Sync Service Queue deck & list live highlights
+  if (typeof window.syncQueueLiveState === 'function')
+  {
+    window.syncQueueLiveState(state);
+  }
+
+  // 7. Refresh slide-list emphasis previews across all decks
   if (typeof window.refreshDeckEmphasisPreviews === 'function')
   {
     window.refreshDeckEmphasisPreviews();

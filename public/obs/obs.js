@@ -420,6 +420,16 @@ function stateChanged(eventdata)
         linesWrapper.className = 'obs-lines';
         appendObsLineItems(linesWrapper, lines, state.emphasis, useEmphasis);
         contentEl.appendChild(linesWrapper);
+
+        if (state.secondaryBible && state.secondaryBible.text) {
+          const secEl = document.createElement('div');
+          secEl.className = 'obs-secondary-bible';
+          if (state.secondaryBible.font) {
+            secEl.style.fontFamily = `"${state.secondaryBible.font}", var(--font-obs)`;
+          }
+          secEl.textContent = state.secondaryBible.text;
+          contentEl.appendChild(secEl);
+        }
       } else {
         // Song or other slide: Check for table or plain lines
         const rawSlide = state.rawSlide || (Array.isArray(state.lines) ? state.lines.join('<BR>') : '');
@@ -479,6 +489,16 @@ function stateChanged(eventdata)
         }
 
         contentEl.appendChild(p);
+
+        if (state.secondaryBible && state.secondaryBible.text) {
+          const secP = document.createElement('p');
+          secP.className = 'obs-bible-secondary-paragraph';
+          if (state.secondaryBible.font) {
+            secP.style.fontFamily = `"${state.secondaryBible.font}", var(--font-obs)`;
+          }
+          secP.textContent = state.secondaryBible.text;
+          contentEl.appendChild(secP);
+        }
       } else {
         // Song slide in bottom dock: Check for table or plain lines
         const rawSlide = state.rawSlide || (Array.isArray(state.lines) ? state.lines.join('<BR>') : '');

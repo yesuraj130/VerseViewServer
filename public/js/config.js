@@ -305,6 +305,161 @@ function getEffectivePresenterTabs(appConfigOverride)
   };
 }
 
+// ---------------------------------------------------------------------------
+// Per-Device Feature Preferences (localStorage — OFF by default) & Wake Lock
+// ---------------------------------------------------------------------------
+const DEVICE_PREFS_STORAGE_KEY = 'vv_device_prefs';
+const DEFAULT_DEVICE_PREFS = {
+  quickBibleJump: false,
+  wakeLock: false,
+  undoClear: false
+};
+
+function getDevicePrefs()
+{
+  const result = { ...DEFAULT_DEVICE_PREFS };
+  if (typeof localStorage === 'undefined') return result;
+  try
+  {
+    const raw = localStorage.getItem(DEVICE_PREFS_STORAGE_KEY);
+    if (!raw) return result;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object')
+    {
+      result.quickBibleJump = Boolean(parsed.quickBibleJump);
+      result.wakeLock = Boolean(parsed.wakeLock);
+      result.undoClear = Boolean(parsed.undoClear);
+    }
+  }
+  catch (e) {}
+  return result;
+}
+
+function saveDevicePrefs(partial)
+{
+  const next = { ...getDevicePrefs(), ...(partial && typeof partial === 'object' ? partial : {}) };
+  if (typeof localStorage !== 'undefined')
+  {
+    try
+    {
+      localStorage.setItem(DEVICE_PREFS_STORAGE_KEY, JSON.stringify(next));
+    }
+    catch (e) {}
+  }
+  if (typeof window !== 'undefined')
+  {
+    try
+    {
+      window.dispatchEvent(new CustomEvent('vv:device-prefs-changed', { detail: next }));
+    }
+    catch (e) {}
+  }
+  return next;
+}
+
+function resetDevicePrefs()
+{
+  if (typeof localStorage !== 'undefined')
+  {
+    try
+    {
+      localStorage.removeItem(DEVICE_PREFS_STORAGE_KEY);
+    }
+    catch (e) {}
+  }
+  const next = { ...DEFAULT_DEVICE_PREFS };
+  if (typeof window !== 'undefined')
+  {
+    try
+    {
+      window.dispatchEvent(new CustomEvent('vv:device-prefs-changed', { detail: next }));
+    }
+    catch (e) {}
+  }
+  return next;
+}
+
+let activeWakeLockSentinel = null;
+let wakeLockManaged = false;
+
+async function syncWakeLockFromPrefs()
+{
+  if (typeof navigator === 'undefined' || !navigator.wakeLock || typeof navigator.wakeLock.request !== 'function')
+  {
+    return false;
+  }
+  const prefs = getDevicePrefs();
+  if (!prefs.wakeLock)
+  {
+    if (activeWakeLockSentinel)
+    {
+      try
+      {
+        await activeWakeLockSentinel.release();
+      }
+      catch (e) {}
+      activeWakeLockSentinel = null;
+    }
+    return false;
+  }
+  if (typeof document !== 'undefined' && document.visibilityState !== 'visible')
+  {
+    return false;
+  }
+  if (activeWakeLockSentinel && !activeWakeLockSentinel.released)
+  {
+    return true;
+  }
+  try
+  {
+    activeWakeLockSentinel = await navigator.wakeLock.request('screen');
+    activeWakeLockSentinel.addEventListener('release', () =>
+    {
+      activeWakeLockSentinel = null;
+    });
+    return true;
+  }
+  catch (e)
+  {
+    activeWakeLockSentinel = null;
+    return false;
+  }
+}
+
+function initWakeLockAutoManage()
+{
+  if (wakeLockManaged || typeof window === 'undefined') return;
+  wakeLockManaged = true;
+
+  syncWakeLockFromPrefs();
+
+  document.addEventListener('visibilitychange', () =>
+  {
+    if (document.visibilityState === 'visible')
+    {
+      syncWakeLockFromPrefs();
+    }
+  });
+
+  window.addEventListener('vv:device-prefs-changed', () =>
+  {
+    syncWakeLockFromPrefs();
+  });
+
+  window.addEventListener('storage', (e) =>
+  {
+    if (e.key === DEVICE_PREFS_STORAGE_KEY)
+    {
+      syncWakeLockFromPrefs();
+      try
+      {
+        window.dispatchEvent(new CustomEvent('vv:device-prefs-changed', { detail: getDevicePrefs() }));
+      }
+      catch (err) {}
+    }
+  });
+}
+
 if (typeof window !== 'undefined')
 {
   window.APP_CONFIG = APP_CONFIG;
@@ -321,6 +476,11 @@ if (typeof window !== 'undefined')
   window.resetClientTabPrefs = resetClientTabPrefs;
   window.resolveExternalTabUrl = resolveExternalTabUrl;
   window.getEffectivePresenterTabs = getEffectivePresenterTabs;
+  window.getDevicePrefs = getDevicePrefs;
+  window.saveDevicePrefs = saveDevicePrefs;
+  window.resetDevicePrefs = resetDevicePrefs;
+  window.syncWakeLockFromPrefs = syncWakeLockFromPrefs;
+  window.initWakeLockAutoManage = initWakeLockAutoManage;
 
   // Trigger non-blocking settings refresh on startup
   refreshAppSettings();

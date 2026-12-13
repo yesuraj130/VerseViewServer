@@ -455,7 +455,15 @@ async function openEditSongDialog(songId)
         }
         return;
       }
-      if (confirm(`Are you sure you want to delete song "${song.name}"? This action cannot be undone.`))
+      const confirmed = (typeof window.showPresenterConfirm === 'function')
+        ? await window.showPresenterConfirm({
+          title: 'Delete Song?',
+          message: `Are you sure you want to delete song "${song.name}"? This action cannot be undone.`,
+          confirmText: 'Delete Song',
+          confirmVariant: 'danger'
+        })
+        : false;
+      if (confirmed)
       {
         const deleted = await deleteSong(song.id);
         if (deleted) closeEditSongDialog();
@@ -569,14 +577,20 @@ async function handleSaveSong(saveMode = 'normal')
 
   if (!title)
   {
-    alert('Please enter a song title.');
+    if (typeof window.showPresenterToast === 'function')
+    {
+      window.showPresenterToast('Please enter a song title.', 'warn');
+    }
     editSongTitleTextbox.focus();
     return;
   }
 
   if (!lyrics || countSlidesFromText(editSongLyricsTextarea.value) === 0)
   {
-    alert('Please enter at least one valid slide of lyrics.');
+    if (typeof window.showPresenterToast === 'function')
+    {
+      window.showPresenterToast('Please enter at least one valid slide of lyrics.', 'warn');
+    }
     editSongLyricsTextarea.focus();
     return;
   }
@@ -707,9 +721,9 @@ async function handleSaveSong(saveMode = 'normal')
     {
       window.showOfflineToast('Connection lost — song not saved (your edits are kept open)');
     }
-    else
+    else if (typeof window.showPresenterToast === 'function')
     {
-      alert('Failed to save song: ' + err.message);
+      window.showPresenterToast('Failed to save song: ' + err.message, 'error', 3600);
     }
   }
   finally

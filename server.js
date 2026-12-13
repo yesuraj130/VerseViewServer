@@ -289,6 +289,7 @@ function getDefaultConfig()
       bible: defaultBibleFonts,
       songOverrides: {}
     },
+    secondaryBibleVersion: '',
     presentationActions: []
   };
 }
@@ -305,6 +306,7 @@ function loadConfig()
         if (!parsed.fontMapping) parsed.fontMapping = {};
         if (!parsed.fontMapping.bible) parsed.fontMapping.bible = {};
         if (!parsed.fontMapping.songOverrides) parsed.fontMapping.songOverrides = {};
+        if (typeof parsed.secondaryBibleVersion !== 'string') parsed.secondaryBibleVersion = '';
         parsed.presentationActions = normalizePresentationActions(parsed.presentationActions);
         cachedServerConfig = parsed;
         return parsed;
@@ -341,6 +343,163 @@ function saveConfig(config)
   {
     console.error('Error saving config.json:', err);
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Multi-Playlist Service Queue Persistence (data/queues.json)
+// ---------------------------------------------------------------------------
+const queuesFilePath = path.join(dataDir, 'queues.json');
+let cachedQueuesData = null;
+
+function generateQueueId(prefix = 'q')
+{
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function normalizeQueueItem(raw)
+{
+  if (!raw || typeof raw !== 'object') return null;
+  const type = raw.type === 'bible' ? 'bible' : (raw.type === 'song' ? 'song' : null);
+  if (!type) return null;
+
+  const id = (typeof raw.id === 'string' && raw.id.trim()) ? raw.id.trim() : generateQueueId('qi');
+
+  if (type === 'song')
+  {
+    const songId = Number(raw.songId);
+    if (!Number.isFinite(songId) || songId <= 0) return null;
+    return {
+      id,
+      type: 'song',
+      songId,
+      title: String(raw.title || `Song #${songId}`).trim().slice(0, 200),
+      subtitle: String(raw.subtitle || raw.snippet || '').trim().slice(0, 200),
+      font: String(raw.font || '').trim().slice(0, 100),
+      addedAt: Number(raw.addedAt) || Date.now()
+    };
+  }
+
+  const v = raw.verseInfo || {};
+  const bookNum = Number(v.bookNum);
+  const chNum = Number(v.chNum);
+  const verseNum = Number(v.verseNum);
+  const versionId = String(v.versionId || v.version || 'tamil').trim();
+  if (!Number.isFinite(bookNum) || !Number.isFinite(chNum) || !Number.isFinite(verseNum)) return null;
+
+  return {
+    id,
+    type: 'bible',
+    title: String(raw.title || raw.reference || `Book ${bookNum} ${chNum}:${verseNum}`).trim().slice(0, 200),
+    subtitle: String(raw.subtitle || raw.snippet || '').trim().slice(0, 240),
+    versionName: String(raw.versionName || versionId).trim().slice(0, 120),
+    verseInfo: {
+      version: versionId,
+      versionId: versionId,
+      bookNum,
+      chNum,
+      verseNum
+    },
+    addedAt: Number(raw.addedAt) || Date.now()
+  };
+}
+
+function normalizeQueuesData(raw)
+{
+  const playlists = [];
+  const seenIds = new Set();
+
+  if (raw && Array.isArray(raw.playlists))
+  {
+    for (const pl of raw.playlists)
+    {
+      if (!pl || typeof pl !== 'object') continue;
+      let id = (typeof pl.id === 'string' && pl.id.trim()) ? pl.id.trim() : generateQueueId('pl');
+      if (seenIds.has(id)) id = generateQueueId('pl');
+      seenIds.add(id);
+
+      const name = String(pl.name || 'Untitled Queue').trim().slice(0, 80) || 'Untitled Queue';
+      const items = Array.isArray(pl.items)
+        ? pl.items.map(normalizeQueueItem).filter(Boolean)
+        : [];
+
+      playlists.push({
+        id,
+        name,
+        updatedAt: Number(pl.updatedAt) || Date.now(),
+        items
+      });
+    }
+  }
+
+  if (playlists.length === 0)
+  {
+    playlists.push({
+      id: 'default',
+      name: 'Service Queue',
+      updatedAt: Date.now(),
+      items: []
+    });
+  }
+
+  const requestedActive = (raw && typeof raw.activePlaylistId === 'string') ? raw.activePlaylistId : '';
+  const activePlaylistId = playlists.some(p => p.id === requestedActive)
+    ? requestedActive
+    : playlists[0].id;
+
+  return {
+    activePlaylistId,
+    playlists
+  };
+}
+
+function loadQueues()
+{
+  if (cachedQueuesData) return cachedQueuesData;
+  try
+  {
+    if (fs.existsSync(queuesFilePath))
+    {
+      const parsed = JSON.parse(fs.readFileSync(queuesFilePath, 'utf8'));
+      cachedQueuesData = normalizeQueuesData(parsed);
+      return cachedQueuesData;
+    }
+  }
+  catch (err)
+  {
+    console.error('Error reading queues.json:', err);
+  }
+  cachedQueuesData = normalizeQueuesData(null);
+  saveQueues(cachedQueuesData);
+  return cachedQueuesData;
+}
+
+function saveQueues(data)
+{
+  const normalized = normalizeQueuesData(data);
+  try
+  {
+    fs.writeFileSync(queuesFilePath, JSON.stringify(normalized, null, 2), 'utf8');
+    cachedQueuesData = normalized;
+    return true;
+  }
+  catch (err)
+  {
+    console.error('Error saving queues.json:', err);
+    return false;
+  }
+}
+
+function getQueuesSnapshot()
+{
+  return loadQueues();
+}
+
+function broadcastQueues()
+{
+  if (io)
+  {
+    io.emit('queues:update', getQueuesSnapshot());
   }
 }
 
@@ -936,6 +1095,58 @@ function resolveLiveState(payload)
     const bibleKey = `bible:${String(versionId).replace(/\.db$/i, '').trim().toLowerCase()}:${bookNum}:${chNum}:${verseNum}`;
     const resolvedEmphasis = resolveSlideEmphasis(bibleKey, explicitEmphasis);
 
+    // Dual-Language Bible: fetch secondary version verse if configured in server settings
+    let secondaryBible = null;
+    try
+    {
+      const cfg = getCachedConfig();
+      const secVerSetting = (cfg && typeof cfg.secondaryBibleVersion === 'string') ? cfg.secondaryBibleVersion.trim() : '';
+      const normPrimary = String(ver ? ver.id : versionId).replace(/\.db$/i, '').trim().toLowerCase();
+      const normSec = secVerSetting.replace(/\.db$/i, '').trim().toLowerCase();
+      if (secVerSetting && normSec !== normPrimary)
+      {
+        const secVer = versions.find(v => v.id === secVerSetting || v.file === secVerSetting || v.dbFile === secVerSetting);
+        if (secVer)
+        {
+          let secText = '';
+          const secMemVerse = getVerseFromMemory(secVer.id, bookNum, chNum, verseNum);
+          if (secMemVerse && secMemVerse.word)
+          {
+            secText = secMemVerse.word;
+          }
+          else
+          {
+            const secDb = getBibleDb(secVer.id);
+            if (secDb)
+            {
+              const secStmt = getBibleVerseStmt(secDb);
+              const secRow = secStmt.get(bookNum, chNum, verseNum);
+              if (secRow && secRow.word) secText = secRow.word;
+            }
+          }
+          if (secText && secText.trim())
+          {
+            const secBookName = (secVer.books && secVer.books[bookNum - 1]) ? secVer.books[bookNum - 1] : `Book ${bookNum}`;
+            const secFont = (cfg.fontMapping && cfg.fontMapping.bible && cfg.fontMapping.bible[secVer.id])
+              || secVer.selectedfont
+              || 'Baloo Thambi 2';
+            secondaryBible = {
+              versionId: secVer.id,
+              versionName: secVer.name || secVer.id,
+              bookName: secBookName,
+              reference: `${secBookName} ${chNum}:${verseNum}`,
+              text: secText.trim(),
+              font: secFont
+            };
+          }
+        }
+      }
+    }
+    catch (secErr)
+    {
+      console.error('Error resolving secondary Bible verse:', secErr);
+    }
+
     return {
       type: 'bible',
       status: 'live',
@@ -955,6 +1166,7 @@ function resolveLiveState(payload)
         chNum,
         verseNum
       },
+      secondaryBible: secondaryBible,
       emphasis: resolvedEmphasis,
       updatedAt: Date.now()
     };
@@ -1109,6 +1321,9 @@ function getSyncMeta()
   };
 }
 
+// Tracks the immediately preceding live slide when the screen is cleared (for Undo Last Clear)
+let lastClearedLivePayload = null;
+
 // ---------------------------------------------------------------------------
 // 4. Socket.io Real-Time Synchronization ("Last-Click-Wins")
 // ---------------------------------------------------------------------------
@@ -1125,10 +1340,11 @@ io.on('connection', (socket) =>
   });
   broadcastStats();
 
-  // Immediately push current authoritative state, sync metadata, and session emphasis map upon connection
+  // Immediately push current authoritative state, sync metadata, session emphasis map, and service queues upon connection
   socket.emit('display:update', currentState);
   socket.emit('sync:meta', getSyncMeta());
   socket.emit('emphasis:map', getSessionEmphasisSnapshot());
+  socket.emit('queues:update', getQueuesSnapshot());
 
   socket.on('role:register', (data) =>
   {
@@ -1153,6 +1369,7 @@ io.on('connection', (socket) =>
     socket.emit('display:update', currentState);
     socket.emit('sync:meta', getSyncMeta());
     socket.emit('emphasis:map', getSessionEmphasisSnapshot());
+    socket.emit('queues:update', getQueuesSnapshot());
   });
 
   socket.on('song:edit:start', (data) =>
@@ -1196,6 +1413,7 @@ io.on('connection', (socket) =>
   socket.on('action:present', (payload) =>
   {
     if (!payload) return;
+    lastClearedLivePayload = null;
     const hadExplicitEmphasis = Object.prototype.hasOwnProperty.call(payload, 'emphasis');
     currentState = resolveLiveState(payload);
     broadcastState();
@@ -1377,6 +1595,27 @@ io.on('connection', (socket) =>
   // Action: Clear Screen (Sets state to No Slide Presented)
   socket.on('action:clear', () =>
   {
+    if (currentState && currentState.status === 'live' && currentState.type !== 'none')
+    {
+      if (currentState.type === 'song' && currentState.songId)
+      {
+        lastClearedLivePayload = {
+          type: 'song',
+          songId: Number(currentState.songId),
+          slideIndex: Number(currentState.slideIndex) || 1,
+          title: currentState.title || ''
+        };
+      }
+      else if (currentState.type === 'bible' && currentState.verseInfo)
+      {
+        lastClearedLivePayload = {
+          type: 'bible',
+          verseInfo: { ...currentState.verseInfo },
+          title: currentState.title || ''
+        };
+      }
+    }
+
     currentState = {
       type: 'none',
       status: 'clear',
@@ -1388,10 +1627,23 @@ io.on('connection', (socket) =>
       totalSlides: 0,
       songId: null,
       verseInfo: null,
+      secondaryBible: null,
       emphasis: null,
+      canRestore: Boolean(lastClearedLivePayload),
+      restoreTitle: lastClearedLivePayload ? (lastClearedLivePayload.title || '') : '',
       updatedAt: Date.now()
     };
     broadcastState();
+  });
+
+  // Action: Undo Last Clear (Restores the slide that was live immediately before Clear)
+  socket.on('action:restore', () =>
+  {
+    if (!lastClearedLivePayload) return;
+    const payloadToRestore = lastClearedLivePayload;
+    lastClearedLivePayload = null;
+    currentState = resolveLiveState(payloadToRestore);
+    broadcastState({ skipRecent: true });
   });
 
   socket.on('disconnect', () =>
@@ -3390,8 +3642,9 @@ app.post('/api/settings', (req, res) =>
 {
   try
   {
-    const { fontMapping, presentationActions } = req.body || {};
+    const { fontMapping, presentationActions, secondaryBibleVersion } = req.body || {};
     const currentConfig = loadConfig();
+    const prevSecondaryBible = currentConfig.secondaryBibleVersion || '';
     if (fontMapping && typeof fontMapping === 'object')
     {
       currentConfig.fontMapping = {
@@ -3402,6 +3655,10 @@ app.post('/api/settings', (req, res) =>
     if (Array.isArray(presentationActions))
     {
       currentConfig.presentationActions = normalizePresentationActions(presentationActions);
+    }
+    if (typeof secondaryBibleVersion === 'string')
+    {
+      currentConfig.secondaryBibleVersion = secondaryBibleVersion.trim();
     }
     const saved = saveConfig(currentConfig);
     if (!saved)
@@ -3414,11 +3671,186 @@ app.post('/api/settings', (req, res) =>
     {
       io.emit('settings:changed', { config: currentConfig });
     }
+    // If a Bible verse is currently live and secondary Bible setting or font changed, refresh live state immediately
+    if (
+      currentState &&
+      currentState.status === 'live' &&
+      currentState.type === 'bible' &&
+      currentState.verseInfo &&
+      (prevSecondaryBible !== (currentConfig.secondaryBibleVersion || '') || fontMapping)
+    )
+    {
+      currentState = resolveLiveState({
+        type: 'bible',
+        verseInfo: currentState.verseInfo
+      });
+      broadcastState({ skipRecent: true });
+    }
     res.json({ success: true, config: currentConfig });
   }
   catch (err)
   {
     console.error('Error saving settings:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Multi-Playlist Service Queue API (data/queues.json)
+app.get('/api/queues', (req, res) =>
+{
+  try
+  {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getQueuesSnapshot());
+  }
+  catch (err)
+  {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/queues/playlist', (req, res) =>
+{
+  try
+  {
+    const { action, playlistId, name } = req.body || {};
+    const data = loadQueues();
+
+    if (action === 'create')
+    {
+      const cleanName = String(name || '').trim().slice(0, 80);
+      if (!cleanName) return res.status(400).json({ error: 'Playlist name is required' });
+      const newPlaylist = {
+        id: generateQueueId('pl'),
+        name: cleanName,
+        updatedAt: Date.now(),
+        items: []
+      };
+      data.playlists.push(newPlaylist);
+      data.activePlaylistId = newPlaylist.id;
+      saveQueues(data);
+      broadcastQueues();
+      return res.json({ success: true, playlist: newPlaylist, queues: getQueuesSnapshot() });
+    }
+
+    if (action === 'select')
+    {
+      const found = data.playlists.find(p => p.id === playlistId);
+      if (!found) return res.status(404).json({ error: 'Playlist not found' });
+      data.activePlaylistId = found.id;
+      saveQueues(data);
+      broadcastQueues();
+      return res.json({ success: true, queues: getQueuesSnapshot() });
+    }
+
+    if (action === 'rename')
+    {
+      const cleanName = String(name || '').trim().slice(0, 80);
+      if (!cleanName) return res.status(400).json({ error: 'Playlist name is required' });
+      const found = data.playlists.find(p => p.id === playlistId);
+      if (!found) return res.status(404).json({ error: 'Playlist not found' });
+      found.name = cleanName;
+      found.updatedAt = Date.now();
+      saveQueues(data);
+      broadcastQueues();
+      return res.json({ success: true, playlist: found, queues: getQueuesSnapshot() });
+    }
+
+    if (action === 'clear')
+    {
+      const found = data.playlists.find(p => p.id === (playlistId || data.activePlaylistId));
+      if (!found) return res.status(404).json({ error: 'Playlist not found' });
+      found.items = [];
+      found.updatedAt = Date.now();
+      saveQueues(data);
+      broadcastQueues();
+      return res.json({ success: true, queues: getQueuesSnapshot() });
+    }
+
+    if (action === 'delete')
+    {
+      const idx = data.playlists.findIndex(p => p.id === playlistId);
+      if (idx === -1) return res.status(404).json({ error: 'Playlist not found' });
+      data.playlists.splice(idx, 1);
+      if (data.playlists.length === 0)
+      {
+        data.playlists.push({
+          id: 'default',
+          name: 'Service Queue',
+          updatedAt: Date.now(),
+          items: []
+        });
+      }
+      if (!data.playlists.some(p => p.id === data.activePlaylistId))
+      {
+        data.activePlaylistId = data.playlists[0].id;
+      }
+      saveQueues(data);
+      broadcastQueues();
+      return res.json({ success: true, queues: getQueuesSnapshot() });
+    }
+
+    return res.status(400).json({ error: 'Invalid playlist action' });
+  }
+  catch (err)
+  {
+    console.error('Error updating queue playlists:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/queues/items', (req, res) =>
+{
+  try
+  {
+    const { action, playlistId, item, itemId, direction } = req.body || {};
+    const data = loadQueues();
+    const targetPlaylist = data.playlists.find(p => p.id === (playlistId || data.activePlaylistId)) || data.playlists[0];
+    if (!targetPlaylist) return res.status(404).json({ error: 'Playlist not found' });
+
+    if (action === 'add')
+    {
+      const normalized = normalizeQueueItem(item);
+      if (!normalized) return res.status(400).json({ error: 'Invalid queue item' });
+      targetPlaylist.items.push(normalized);
+      targetPlaylist.updatedAt = Date.now();
+      saveQueues(data);
+      broadcastQueues();
+      return res.json({ success: true, item: normalized, playlistName: targetPlaylist.name, queues: getQueuesSnapshot() });
+    }
+
+    if (action === 'remove')
+    {
+      const idx = targetPlaylist.items.findIndex(x => x.id === itemId);
+      if (idx === -1) return res.status(404).json({ error: 'Queue item not found' });
+      targetPlaylist.items.splice(idx, 1);
+      targetPlaylist.updatedAt = Date.now();
+      saveQueues(data);
+      broadcastQueues();
+      return res.json({ success: true, queues: getQueuesSnapshot() });
+    }
+
+    if (action === 'move')
+    {
+      const idx = targetPlaylist.items.findIndex(x => x.id === itemId);
+      if (idx === -1) return res.status(404).json({ error: 'Queue item not found' });
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx >= 0 && targetIdx < targetPlaylist.items.length)
+      {
+        const [moved] = targetPlaylist.items.splice(idx, 1);
+        targetPlaylist.items.splice(targetIdx, 0, moved);
+        targetPlaylist.updatedAt = Date.now();
+        saveQueues(data);
+        broadcastQueues();
+      }
+      return res.json({ success: true, queues: getQueuesSnapshot() });
+    }
+
+    return res.status(400).json({ error: 'Invalid queue item action' });
+  }
+  catch (err)
+  {
+    console.error('Error updating queue items:', err);
     res.status(500).json({ error: err.message });
   }
 });

@@ -12,12 +12,12 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
-  <link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/settings/settings.css">
+  <link rel="stylesheet" href="/css/base.css?v=10">
+  <link rel="stylesheet" href="/settings/settings.css?v=2">
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/config.js"></script>
+  <script src="/js/config.js?v=9"></script>
   <script src="/js/dialog-back.js?v=1"></script>
-  <script src="/js/pwa.js"></script>
+  <script src="/js/pwa.js?v=7"></script>
 </head>
 <body class="settings-body">
   <div class="settings-shell">
@@ -104,6 +104,51 @@
             <!-- Populated dynamically with configured + user tabs and Add Tab last row -->
           </div>
         </section>
+
+        <section class="settings-card">
+          <div class="settings-card-header settings-card-header-compact">
+            <div>
+              <h2 class="settings-card-title">Presenter &amp; Display Features</h2>
+              <p class="settings-card-desc">Optional per-device tools saved in this browser (disabled by default).</p>
+            </div>
+            <button type="button" id="btn-reset-device-prefs" class="btn-secondary settings-compact-btn">Reset Defaults</button>
+          </div>
+
+          <div class="device-prefs-list">
+            <div class="device-pref-row">
+              <div class="device-pref-info">
+                <div class="device-pref-title">Quick Bible Reference Jump Bar</div>
+                <div class="device-pref-desc">Show a quick jump bar on the Bible tab supporting Tamil, Tanglish, and English references (e.g. <code>யோவான் 3 16</code>, <code>yovan 3 16</code>, <code>jn 3 16</code>).</div>
+              </div>
+              <label class="toggle-switch" aria-label="Toggle Quick Bible Reference Jump Bar">
+                <input type="checkbox" id="pref-quick-bible-jump">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="device-pref-row">
+              <div class="device-pref-info">
+                <div class="device-pref-title">Keep Screen Awake (Wake Lock)</div>
+                <div class="device-pref-desc">Prevent this device's screen from dimming or sleeping while Presenter or Display is open. <span id="wake-lock-support-note" class="device-pref-note"></span></div>
+              </div>
+              <label class="toggle-switch" aria-label="Toggle Keep Screen Awake">
+                <input type="checkbox" id="pref-wake-lock">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="device-pref-row">
+              <div class="device-pref-info">
+                <div class="device-pref-title">Undo Last Clear Button</div>
+                <div class="device-pref-desc">Show a conditional Restore (↺) button next to Clear in the Presenter bar whenever the screen is cleared.</div>
+              </div>
+              <label class="toggle-switch" aria-label="Toggle Undo Last Clear Button">
+                <input type="checkbox" id="pref-undo-clear">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+        </section>
       </div>
 
       <!-- ==================== SECTION 2: FONTS & TYPOGRAPHY (SERVER) ==================== -->
@@ -118,6 +163,22 @@
             <button type="button" id="btn-save-settings-top" class="btn-primary settings-compact-btn">Save Font Settings</button>
           </div>
         </div>
+
+        <!-- Card 2.0: Dual-Language Bible Projection -->
+        <section class="settings-card" id="section-dual-bible">
+          <div class="settings-card-header settings-card-header-compact">
+            <div>
+              <h3 class="settings-card-title">Dual-Language Bible Projection</h3>
+              <p class="settings-card-desc">Optionally display a second Bible translation below the primary verse on Display and all OBS outputs.</p>
+            </div>
+          </div>
+          <div class="dual-bible-row">
+            <label class="field-label" for="secondary-bible-version-select">Secondary Bible Version</label>
+            <select id="secondary-bible-version-select" class="settings-input dual-bible-select">
+              <option value="">None (Disabled)</option>
+            </select>
+          </div>
+        </section>
 
         <!-- Card 2A: Bible Versions Font Mapper -->
         <section class="settings-card" id="section-bible-fonts">
@@ -471,6 +532,6 @@
     </div>
   </div>
 
-  <script src="/settings/settings.js"></script>
+  <script src="/settings/settings.js?v=2"></script>
 </body>
 </html>

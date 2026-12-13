@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/css/base.css?v=10">
-  <link rel="stylesheet" href="/presenter/css/presenter.css?v=22">
+  <link rel="stylesheet" href="/presenter/css/presenter.css?v=23">
   <style>
     @keyframes vv-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .search-spinning-icon { animation: vv-spin 0.75s linear infinite !important; transform-origin: 50% 50%; }
@@ -32,7 +32,7 @@
     });
   </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/config.js?v=8"></script>
+  <script src="/js/config.js?v=9"></script>
   <script src="/js/dialog-back.js?v=1"></script>
   <script src="/js/pwa.js?v=7"></script>
 </head>
@@ -114,6 +114,12 @@
             </svg>
             <span class="em-clear-all-count" id="clear-all-emphasis-count">0</span>
           </button>
+          <button type="button" class="control-button undo-clear-btn" id="btn-undo-clear" title="Undo Last Clear (Restore previous slide)" aria-label="Undo Last Clear" style="display: none;">
+            <svg class="vv-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+          </button>
           <button type="button" class="control-button" id="btn-clear" title="Clear Screen" aria-label="Clear Screen">
             <svg class="vv-icon" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -131,6 +137,7 @@
         <button type="button" class="tab-button" data-tab="bible" id="tab-btn-bible">Bible</button>
         <button type="button" class="tab-button" data-tab="biblesearch" id="tab-btn-biblesearch">Bible Search</button>
         <button type="button" class="tab-button" data-tab="recents" id="tab-btn-recents">Recents</button>
+        <button type="button" class="tab-button" data-tab="queue" id="tab-btn-queue">Queue</button>
       </div>
     </nav>
 
@@ -193,6 +200,13 @@
       <!-- ==================== TAB 2: BIBLE ==================== -->
       <div class="tab-item" id="workspace-bible">
         <aside class="navigation-pane">
+          <div class="bible-quick-jump-bar" id="bible-quick-jump-bar" style="display: none;">
+            <form class="bible-quick-jump-form" id="bible-quick-jump-form" role="search" action="javascript:void(0);" autocomplete="off" onsubmit="event.preventDefault();">
+              <input type="text" id="bible-quick-jump-input" class="input-search bible-quick-jump-input" placeholder="Jump: யோவான் 3 16 / yovan 3 16 / jn 3 16" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go">
+              <button type="submit" id="btn-bible-quick-jump-go" class="bible-quick-jump-go-btn" title="Jump to scripture (Enter)">Go</button>
+            </form>
+            <div class="bible-quick-jump-preview" id="bible-quick-jump-preview" style="display: none;"></div>
+          </div>
 
           <div class="recent-strip" id="bible-recent-strip">
             <span style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">Recent:</span>
@@ -312,6 +326,42 @@
             </button>
           </div>
         </div>
+      </div>
+
+      <!-- ==================== TAB 5: SERVICE QUEUE (MULTI-PLAYLIST) ==================== -->
+      <div class="tab-item" id="workspace-queue">
+        <aside class="navigation-pane queue-navigation-pane">
+          <div class="queue-playlist-bar">
+            <select id="queue-playlist-select" class="queue-playlist-select" aria-label="Select Queue Playlist"></select>
+            <div class="queue-playlist-actions">
+              <button type="button" class="queue-bar-btn" id="btn-queue-new-playlist" title="Create New Playlist" aria-label="Create New Playlist">+</button>
+              <button type="button" class="queue-bar-btn" id="btn-queue-rename-playlist" title="Rename Playlist" aria-label="Rename Playlist">
+                <svg viewBox="0 0 24 24" width="13" height="13" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+              </button>
+              <button type="button" class="queue-bar-btn" id="btn-queue-clear-playlist" title="Clear All Items in Playlist" aria-label="Clear Playlist">Clear</button>
+              <button type="button" class="queue-bar-btn queue-bar-btn-danger" id="btn-queue-delete-playlist" title="Delete Playlist" aria-label="Delete Playlist">&times;</button>
+            </div>
+          </div>
+
+          <div class="queue-items-list" id="queue-items-list">
+            <div class="queue-empty-hint">Right-click or long-press any Song or Bible verse to add it to this queue.</div>
+          </div>
+        </aside>
+
+        <div class="resizer-handle" title="Drag to resize panel"></div>
+
+        <section class="slides-pane" id="deck-pane-queue">
+          <div class="slides-list-header">
+            <h2 class="song-list-title" id="queue-active-item-title">Service Queue</h2>
+          </div>
+
+          <div class="slides-list" id="slide-deck-queue">
+            <div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 48px;">Select a queued song or scripture on the left to view its slides or full chapter.</div>
+          </div>
+        </section>
       </div>
 
     </main>
@@ -449,9 +499,14 @@
             <button type="button" class="em-color-swatch em-swatch-amber" data-color="amber" title="Burnt Amber (White Text)" aria-label="Burnt Amber"></button>
           </div>
           <div class="em-tools-actions">
+            <div class="em-select-mode-toggle" role="group" aria-label="Highlight selection mode">
+              <button type="button" class="em-select-mode-btn active" id="em-hl-mode-tap" title="Tap individual words (or drag with mouse)">Tap</button>
+              <button type="button" class="em-select-mode-btn" id="em-hl-mode-range" title="Tap start word, then end word to highlight a range">Range</button>
+            </div>
             <button type="button" class="em-mini-btn" id="em-btn-clear-hl">Clear Highlights</button>
           </div>
         </div>
+        <div class="em-hl-range-hint" id="em-hl-range-hint" style="display: none;"></div>
 
         <!-- Partial Mode Tools -->
         <div class="em-tools-row" id="em-tools-partial" style="display: none;">
@@ -472,11 +527,12 @@
         </div>
       </div>
 
-      <div class="dialog-footer">
+      <div class="dialog-footer em-dialog-footer">
         <button type="button" class="btn-secondary" id="em-btn-clear-all" style="margin-right: auto;">Clear All</button>
         <button type="button" class="btn-secondary" id="em-btn-done">Cancel</button>
         <button type="button" class="btn-secondary" id="em-btn-apply-focus">Apply</button>
         <button type="button" class="btn-primary" id="em-btn-save-focus">Save</button>
+        <button type="button" class="btn-live-action" id="em-btn-save-and-live" style="display: none;">Save &amp; Go Live</button>
       </div>
     </div>
   </div>
@@ -503,6 +559,39 @@
     </div>
   </div>
 
+  <!-- Reusable In-App Confirmation Dialog (No native confirm) -->
+  <div class="dialog-backdrop-cover unsaved-confirm-backdrop" id="presenter-confirm-dialog" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="presenter-confirm-title">
+    <div class="dialog-content unsaved-confirm-content">
+      <div class="dialog-header">
+        <h3 id="presenter-confirm-title">Confirm Action</h3>
+      </div>
+      <div class="unsaved-confirm-body">
+        <p id="presenter-confirm-message"></p>
+      </div>
+      <div class="dialog-footer unsaved-confirm-footer">
+        <button type="button" class="btn-secondary" id="btn-presenter-confirm-cancel">Cancel</button>
+        <button type="button" class="btn-primary" id="btn-presenter-confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable In-App Text Prompt Dialog (No native prompt) -->
+  <div class="dialog-backdrop-cover unsaved-confirm-backdrop" id="presenter-prompt-dialog" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="presenter-prompt-title">
+    <div class="dialog-content unsaved-confirm-content">
+      <div class="dialog-header">
+        <h3 id="presenter-prompt-title">Enter Name</h3>
+      </div>
+      <form id="presenter-prompt-form" class="unsaved-confirm-body" autocomplete="off">
+        <label class="form-label" for="presenter-prompt-input" id="presenter-prompt-label" style="display: block; margin-bottom: 6px;">Name</label>
+        <input type="text" id="presenter-prompt-input" class="input-text" maxlength="80" autocomplete="off">
+        <div class="dialog-footer unsaved-confirm-footer" style="padding: 14px 0 0 0; border-top: none; background: transparent;">
+          <button type="button" class="btn-secondary" id="btn-presenter-prompt-cancel">Cancel</button>
+          <button type="submit" class="btn-primary" id="btn-presenter-prompt-ok">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modular Presenter JavaScript -->
   <script src="/js/status-tooltip.js?v=1"></script>
   <script src="/js/slide-table.js?v=1"></script>
@@ -510,12 +599,13 @@
   <script src="/presenter/js/state.js?v=13"></script>
   <script type="module" src="/presenter/js/tamilPhonetic.js?v=9"></script>
   <script src="/presenter/js/songs.js?v=14"></script>
-  <script src="/presenter/js/editSong.js?v=12"></script>
-  <script src="/presenter/js/bible.js?v=17"></script>
+  <script src="/presenter/js/editSong.js?v=13"></script>
+  <script src="/presenter/js/bible.js?v=18"></script>
   <script src="/presenter/js/recents.js?v=11"></script>
-  <script src="/presenter/js/controls.js?v=17"></script>
-  <script src="/presenter/js/emphasis.js?v=7"></script>
-  <script src="/presenter/js/socket.js?v=17"></script>
-  <script src="/presenter/js/main.js?v=10"></script>
+  <script src="/presenter/js/queue.js?v=1"></script>
+  <script src="/presenter/js/controls.js?v=18"></script>
+  <script src="/presenter/js/emphasis.js?v=8"></script>
+  <script src="/presenter/js/socket.js?v=18"></script>
+  <script src="/presenter/js/main.js?v=11"></script>
 </body>
 </html>
