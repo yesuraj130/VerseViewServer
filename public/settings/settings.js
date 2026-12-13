@@ -41,7 +41,8 @@ let currentSettings = {
   fontMapping: {
     bible: {},
     songOverrides: {}
-  }
+  },
+  presentationActions: []
 };
 
 let currentAppConfig = {
@@ -50,12 +51,23 @@ let currentAppConfig = {
 
 let bibleVersionsList = [];
 let detectedSongFontsList = [];
+let obsStatusState = {
+  enabled: false,
+  connected: false,
+  connecting: false,
+  lastError: ''
+};
+let obsScenesCache = [];
+let obsInputsCache = [];
+let obsSourcesRequestSeq = 0;
+let obsFiltersRequestSeq = 0;
 let alertHideTimer = null;
 
 async function initSettingsPage()
 {
   initSettingsSections();
   initAddTabModal();
+  initActionModal();
 
   // Font settings buttons
   const btnSaveTop = document.getElementById('btn-save-settings-top');
@@ -75,16 +87,25 @@ async function initSettingsPage()
     btnResetTabPrefs.addEventListener('click', handleResetTabPrefs);
   }
 
+  // OBS reconnect button
+  const btnObsReconnect = document.getElementById('btn-obs-reconnect');
+  if (btnObsReconnect)
+  {
+    btnObsReconnect.addEventListener('click', handleObsReconnect);
+  }
+
   // Render immediately from cached config + localStorage, then fetch fresh server data in parallel
   if (typeof window.getCachedAppConfig === 'function')
   {
     currentAppConfig = window.getCachedAppConfig();
   }
   renderExternalTabsList();
+  renderPresentationActionsList();
 
   await Promise.all([
     loadAppConfigForSettings(),
-    fetchSettings()
+    fetchSettings(),
+    fetchObsStatus()
   ]);
 }
 
@@ -108,7 +129,12 @@ function initSettingsSections()
   {
     btn.addEventListener('click', () =>
     {
-      activateSection(btn.getAttribute('data-section') || 'tabs');
+      const nextSection = btn.getAttribute('data-section') || 'tabs';
+      activateSection(nextSection);
+      if (nextSection === 'actions')
+      {
+        fetchObsStatus();
+      }
     });
   });
 
@@ -116,7 +142,7 @@ function initSettingsSections()
   try
   {
     const stored = localStorage.getItem('vv_settings_active_section');
-    if (stored === 'tabs' || stored === 'fonts') savedSection = stored;
+    if (stored === 'tabs' || stored === 'fonts' || stored === 'actions') savedSection = stored;
   }
   catch (e) {}
 
@@ -423,12 +449,17 @@ async function fetchSettings()
       fontMapping: {
         bible: {},
         songOverrides: {}
-      }
+      },
+      presentationActions: []
     };
 
     if (!currentSettings.fontMapping) currentSettings.fontMapping = {};
     if (!currentSettings.fontMapping.bible) currentSettings.fontMapping.bible = {};
     if (!currentSettings.fontMapping.songOverrides) currentSettings.fontMapping.songOverrides = {};
+    if (!Array.isArray(currentSettings.presentationActions))
+    {
+      currentSettings.presentationActions = Array.isArray(data.presentationActions) ? data.presentationActions : [];
+    }
 
     bibleVersionsList = data.bibleVersions || [];
     detectedSongFontsList = data.detectedSongFonts || [];
@@ -436,11 +467,12 @@ async function fetchSettings()
     renderBibleVersionsTable();
     renderSongOverridesList();
     renderDetectedFontsChips();
+    renderPresentationActionsList();
   }
   catch (err)
   {
     console.error('Error fetching settings:', err);
-    showAlert('Failed to load font settings: ' + err.message, 'error');
+    showAlert('Failed to load settings: ' + err.message, 'error');
   }
 }
 
@@ -790,6 +822,1105 @@ async function resetSettingsToDefaults()
   renderSongOverridesList();
 
   await saveSettings();
+}
+
+// ---------------------------------------------------------------------------
+// 3. Presentation Actions (data/config.json) & Read-Only OBS Status
+// ---------------------------------------------------------------------------
+async function fetchObsStatus()
+{
+  try
+  {
+    const res = await fetch('/api/obs/status', { cache: 'no-store' });
+    if (res.ok)
+    {
+      obsStatusState = await res.json();
+    }
+  }
+  catch (err)
+  {
+    obsStatusState = {
+      enabled: false,
+      connected: false,
+      connecting: false,
+      lastError: err.message || 'Status check failed'
+    };
+  }
+  renderObsStatus();
+}
+
+function renderObsStatus()
+{
+  const pill = document.getElementById('obs-status-pill');
+  const textEl = document.getElementById('obs-status-text');
+  const btnReconnect = document.getElementById('btn-obs-reconnect');
+  if (!pill || !textEl) return;
+
+  pill.classList.remove('is-connected', 'is-connecting', 'is-disconnected', 'is-disabled');
+
+  if (!obsStatusState.enabled)
+  {
+    pill.classList.add('is-disabled');
+    textEl.textContent = 'OBS: Disabled in config.js';
+    pill.title = 'Set obs.enabled = true in config.js to connect to OBS WebSocket';
+    if (btnReconnect) btnReconnect.disabled = true;
+  }
+  else if (obsStatusState.connected)
+  {
+    pill.classList.add('is-connected');
+    textEl.textContent = obsStatusState.obsVersion
+      ? `OBS: Connected (v${obsStatusState.obsVersion})`
+      : 'OBS: Connected';
+    pill.title = 'Connected to OBS WebSocket v5';
+    if (btnReconnect) btnReconnect.disabled = false;
+  }
+  else if (obsStatusState.connecting)
+  {
+    pill.classList.add('is-connecting');
+    textEl.textContent = 'OBS: Connecting...';
+    pill.title = 'Connecting to OBS WebSocket...';
+    if (btnReconnect) btnReconnect.disabled = true;
+  }
+  else
+  {
+    pill.classList.add('is-disconnected');
+    textEl.textContent = 'OBS: Disconnected';
+    pill.title = obsStatusState.lastError || 'OBS WebSocket is not reachable';
+    if (btnReconnect) btnReconnect.disabled = false;
+  }
+}
+
+async function handleObsReconnect()
+{
+  const btn = document.getElementById('btn-obs-reconnect');
+  if (btn) btn.disabled = true;
+
+  try
+  {
+    const res = await fetch('/api/obs/reconnect', { method: 'POST' });
+    if (res.ok)
+    {
+      obsStatusState = await res.json();
+      renderObsStatus();
+      if (obsStatusState.connected)
+      {
+        showAlert('Connected to OBS WebSocket.');
+      }
+      else if (!obsStatusState.enabled)
+      {
+        showAlert('OBS integration is disabled in config.js.', 'warn');
+      }
+      else
+      {
+        showAlert(obsStatusState.lastError || 'Could not reach OBS WebSocket.', 'warn');
+      }
+    }
+  }
+  catch (err)
+  {
+    showAlert('OBS reconnect failed: ' + err.message, 'error');
+  }
+  finally
+  {
+    if (btn) btn.disabled = !obsStatusState.enabled;
+  }
+}
+
+function formatContentFilterLabel(filter)
+{
+  if (filter === 'song') return 'Songs Only';
+  if (filter === 'bible') return 'Bible Only';
+  return 'All';
+}
+
+function getActionDisplayMeta(action)
+{
+  const type = action.type || 'obs_source_visibility';
+  const chips = [formatContentFilterLabel(action.contentFilter)];
+  let typeLabel = 'OBS Source';
+  let targetText = '';
+  let openEnabled = false;
+  let closeEnabled = false;
+
+  if (type === 'obs_source_visibility')
+  {
+    typeLabel = 'OBS Source';
+    targetText = `${action.sceneName || ''} › ${action.sourceName || ''}`;
+    const openLabel = action.onOpen === 'show' ? 'Show' : (action.onOpen === 'hide' ? 'Hide' : 'None');
+    const closeLabel = action.onClose === 'show' ? 'Show' : (action.onClose === 'hide' ? 'Hide' : 'None');
+    chips.push(`Open: ${openLabel}`);
+    chips.push(`Close: ${closeLabel}`);
+    openEnabled = Boolean(action.onOpen && action.onOpen !== 'none');
+    closeEnabled = Boolean(action.onClose && action.onClose !== 'none');
+  }
+  else if (type === 'obs_scene_switch')
+  {
+    typeLabel = 'OBS Scene';
+    const parts = [];
+    if (action.openMode === 'switch' && action.openScene)
+    {
+      parts.push(`Open -> ${action.openScene}`);
+      openEnabled = true;
+    }
+    else if (action.openMode === 'restore')
+    {
+      parts.push('Open -> Restore');
+      openEnabled = true;
+    }
+    if (action.closeMode === 'switch' && action.closeScene)
+    {
+      parts.push(`Close -> ${action.closeScene}`);
+      closeEnabled = true;
+    }
+    else if (action.closeMode === 'restore')
+    {
+      parts.push('Close -> Restore');
+      closeEnabled = true;
+    }
+    targetText = parts.join('  |  ') || 'OBS Scene Switch';
+    if (action.openOnlyIfScene) chips.push(`Open if: ${action.openOnlyIfScene}`);
+    if (action.closeOnlyIfScene) chips.push(`Close if: ${action.closeOnlyIfScene}`);
+  }
+  else if (type === 'obs_source_filter')
+  {
+    typeLabel = 'OBS Filter';
+    targetText = `${action.sourceName || ''} › ${action.filterName || ''}`;
+    const openLabel = action.onOpen === 'enable' ? 'Enable' : (action.onOpen === 'disable' ? 'Disable' : 'None');
+    const closeLabel = action.onClose === 'enable' ? 'Enable' : (action.onClose === 'disable' ? 'Disable' : 'None');
+    chips.push(`Open: ${openLabel}`);
+    chips.push(`Close: ${closeLabel}`);
+    openEnabled = Boolean(action.onOpen && action.onOpen !== 'none');
+    closeEnabled = Boolean(action.onClose && action.onClose !== 'none');
+  }
+  else if (type === 'obs_audio_mute')
+  {
+    typeLabel = 'OBS Audio';
+    targetText = action.inputName || '';
+    const openLabel = action.onOpen === 'mute' ? 'Mute' : (action.onOpen === 'unmute' ? 'Unmute' : 'None');
+    const closeLabel = action.onClose === 'mute' ? 'Mute' : (action.onClose === 'unmute' ? 'Unmute' : 'None');
+    chips.push(`Open: ${openLabel}`);
+    chips.push(`Close: ${closeLabel}`);
+    openEnabled = Boolean(action.onOpen && action.onOpen !== 'none');
+    closeEnabled = Boolean(action.onClose && action.onClose !== 'none');
+  }
+  else if (type === 'http_webhook')
+  {
+    typeLabel = `HTTP ${action.method || 'POST'}`;
+    targetText = action.openUrl || action.closeUrl || '';
+    if (action.openUrl)
+    {
+      chips.push('Open URL');
+      openEnabled = true;
+    }
+    if (action.closeUrl)
+    {
+      chips.push('Close URL');
+      closeEnabled = true;
+    }
+  }
+
+  if (action.openDelayMs > 0) chips.push(`Open +${action.openDelayMs}ms`);
+  if (action.closeDelayMs > 0) chips.push(`Close +${action.closeDelayMs}ms`);
+
+  return { typeLabel, targetText, chips, openEnabled, closeEnabled };
+}
+
+function renderPresentationActionsList()
+{
+  const container = document.getElementById('presentation-actions-list');
+  if (!container) return;
+
+  const actions = Array.isArray(currentSettings.presentationActions)
+    ? currentSettings.presentationActions
+    : [];
+
+  container.innerHTML = '';
+
+  if (actions.length === 0)
+  {
+    const empty = document.createElement('div');
+    empty.className = 'settings-empty-box';
+    empty.textContent = 'No presentation actions configured yet. Add an action to control OBS sources, scenes, filters, audio, or HTTP webhooks on presentation open and close.';
+    container.appendChild(empty);
+  }
+  else
+  {
+    actions.forEach((action) =>
+    {
+      const row = document.createElement('div');
+      row.className = 'action-item-row' + (action.enabled === false ? ' is-disabled' : '');
+
+      const meta = getActionDisplayMeta(action);
+      const chipsHtml = meta.chips
+        .map(c => `<span class="action-rule-chip">${escapeHtml(c)}</span>`)
+        .join('');
+
+      row.innerHTML = `
+        <div class="action-item-info">
+          <div class="action-item-header">
+            <span class="action-item-name">${escapeHtml(action.name || meta.targetText || 'Action')}</span>
+            <span class="action-type-tag">${escapeHtml(meta.typeLabel)}</span>
+          </div>
+          <div class="action-item-meta">
+            ${meta.targetText ? `<span class="action-target-text">${escapeHtml(meta.targetText)}</span>` : ''}
+            ${chipsHtml}
+          </div>
+        </div>
+        <div class="action-item-controls">
+          <button type="button" class="btn-action-test btn-test-open" ${meta.openEnabled ? '' : 'disabled'} title="Test Open action now">Test Open</button>
+          <button type="button" class="btn-action-test btn-test-close" ${meta.closeEnabled ? '' : 'disabled'} title="Test Close action now">Test Close</button>
+          <label class="toggle-switch" aria-label="Toggle ${escapeHtml(action.name || 'action')}">
+            <input type="checkbox" class="action-item-toggle" ${action.enabled !== false ? 'checked' : ''}>
+            <span class="toggle-slider"></span>
+          </label>
+          <button type="button" class="btn-row-edit btn-edit-action" title="Edit action" aria-label="Edit action">
+            <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+          </button>
+        </div>
+      `;
+
+      const toggle = row.querySelector('.action-item-toggle');
+      const editBtn = row.querySelector('.btn-edit-action');
+      const testOpenBtn = row.querySelector('.btn-test-open');
+      const testCloseBtn = row.querySelector('.btn-test-close');
+
+      toggle.addEventListener('change', async () =>
+      {
+        const nextActions = (currentSettings.presentationActions || []).map((item) =>
+        {
+          if (item.id === action.id)
+          {
+            return { ...item, enabled: toggle.checked };
+          }
+          return item;
+        });
+        await savePresentationActions(nextActions, `${toggle.checked ? 'Enabled' : 'Disabled'} "${action.name || 'action'}".`);
+      });
+
+      editBtn.addEventListener('click', () => openEditActionModal(action));
+      if (meta.openEnabled)
+      {
+        testOpenBtn.addEventListener('click', () => runActionTest(action, 'open', testOpenBtn));
+      }
+      if (meta.closeEnabled)
+      {
+        testCloseBtn.addEventListener('click', () => runActionTest(action, 'close', testCloseBtn));
+      }
+
+      container.appendChild(row);
+    });
+  }
+
+  // Last row: Add Action button (same pattern as External Tab)
+  const addRowBtn = document.createElement('button');
+  addRowBtn.type = 'button';
+  addRowBtn.className = 'external-tab-add-row';
+  addRowBtn.id = 'btn-open-add-action-modal';
+  addRowBtn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+    <span>Add Action</span>
+  `;
+  addRowBtn.addEventListener('click', openAddActionModal);
+  container.appendChild(addRowBtn);
+}
+
+async function savePresentationActions(nextActions, successMessage)
+{
+  try
+  {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        presentationActions: nextActions
+      })
+    });
+
+    if (!res.ok)
+    {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || `HTTP ${res.status}`);
+    }
+
+    const resData = await res.json();
+    if (resData.config)
+    {
+      currentSettings = resData.config;
+    }
+    else
+    {
+      currentSettings.presentationActions = nextActions;
+    }
+
+    renderPresentationActionsList();
+    if (successMessage)
+    {
+      showAlert(successMessage);
+    }
+    return true;
+  }
+  catch (err)
+  {
+    console.error('Failed to save presentation actions:', err);
+    showAlert('Error saving presentation actions: ' + err.message, 'error');
+    renderPresentationActionsList();
+    return false;
+  }
+}
+
+async function runActionTest(action, trigger, btnEl)
+{
+  if (btnEl) btnEl.disabled = true;
+  try
+  {
+    const res = await fetch('/api/actions/test', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ action, trigger })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success)
+    {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    if (data.skipped)
+    {
+      showAlert(data.reason || 'Action skipped.', 'warn');
+    }
+    else
+    {
+      showAlert(data.message || `Tested ${trigger} action.`);
+    }
+    fetchObsStatus();
+  }
+  catch (err)
+  {
+    showAlert('Test failed: ' + err.message, 'error');
+    fetchObsStatus();
+  }
+  finally
+  {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3b. Add / Edit Presentation Action Popup Modal
+// ---------------------------------------------------------------------------
+function initActionModal()
+{
+  const modal = document.getElementById('action-modal');
+  const form = document.getElementById('action-modal-form');
+  const btnClose = document.getElementById('btn-close-action-modal');
+  const btnCancel = document.getElementById('btn-cancel-action-modal');
+  const btnDelete = document.getElementById('btn-delete-action-modal');
+  const btnRefreshObs = document.getElementById('btn-refresh-obs-pickers');
+  const typeInput = document.getElementById('modal-action-type-input');
+  const sceneInput = document.getElementById('modal-action-scene-input');
+  const filterSourceInput = document.getElementById('modal-filter-source-input');
+  const sceneOpenMode = document.getElementById('modal-scene-open-mode');
+  const sceneCloseMode = document.getElementById('modal-scene-close-mode');
+  const webhookMethod = document.getElementById('modal-webhook-method-input');
+
+  if (btnClose) btnClose.addEventListener('click', closeActionModal);
+  if (btnCancel) btnCancel.addEventListener('click', closeActionModal);
+  if (btnDelete) btnDelete.addEventListener('click', handleDeleteAction);
+  if (btnRefreshObs) btnRefreshObs.addEventListener('click', () => loadObsPickers(true));
+
+  if (typeInput)
+  {
+    typeInput.addEventListener('change', () =>
+    {
+      updateActionModalTypeVisibility();
+      if (typeInput.value !== 'http_webhook')
+      {
+        loadObsPickers(false);
+      }
+    });
+  }
+
+  if (sceneOpenMode) sceneOpenMode.addEventListener('change', updateSceneSwitchSubfields);
+  if (sceneCloseMode) sceneCloseMode.addEventListener('change', updateSceneSwitchSubfields);
+  if (webhookMethod) webhookMethod.addEventListener('change', updateWebhookSubfields);
+
+  if (sceneInput)
+  {
+    sceneInput.addEventListener('change', () =>
+    {
+      loadObsSourcesForScene(sceneInput.value.trim());
+    });
+    sceneInput.addEventListener('blur', () =>
+    {
+      const scene = sceneInput.value.trim();
+      if (scene) loadObsSourcesForScene(scene);
+    });
+  }
+
+  if (filterSourceInput)
+  {
+    filterSourceInput.addEventListener('change', () =>
+    {
+      loadObsFiltersForSource(filterSourceInput.value.trim());
+    });
+    filterSourceInput.addEventListener('blur', () =>
+    {
+      const src = filterSourceInput.value.trim();
+      if (src) loadObsFiltersForSource(src);
+    });
+  }
+
+  if (modal)
+  {
+    modal.addEventListener('click', (e) =>
+    {
+      if (e.target === modal) closeActionModal();
+    });
+  }
+
+  document.addEventListener('keydown', (e) =>
+  {
+    if (e.key === 'Escape' && modal && modal.style.display !== 'none')
+    {
+      closeActionModal();
+    }
+  });
+
+  if (form)
+  {
+    form.addEventListener('submit', handleActionFormSubmit);
+  }
+}
+
+function updateActionModalTypeVisibility()
+{
+  const typeInput = document.getElementById('modal-action-type-input');
+  const activeType = typeInput ? typeInput.value : 'obs_source_visibility';
+  const btnRefreshObs = document.getElementById('btn-refresh-obs-pickers');
+  const hintEl = document.getElementById('modal-action-obs-hint');
+
+  const groups = document.querySelectorAll('.action-type-fields');
+  groups.forEach((group) =>
+  {
+    const groupType = group.getAttribute('data-action-fields');
+    group.style.display = (groupType === activeType) ? 'flex' : 'none';
+  });
+
+  const isObsType = activeType !== 'http_webhook';
+  if (btnRefreshObs) btnRefreshObs.style.display = isObsType ? 'inline' : 'none';
+  if (hintEl && !isObsType) hintEl.textContent = '';
+
+  updateSceneSwitchSubfields();
+  updateWebhookSubfields();
+}
+
+function updateSceneSwitchSubfields()
+{
+  const openMode = document.getElementById('modal-scene-open-mode')?.value || 'none';
+  const closeMode = document.getElementById('modal-scene-close-mode')?.value || 'none';
+  const wrapOpenTarget = document.getElementById('wrap-scene-open-target');
+  const wrapOpenOnlyIf = document.getElementById('wrap-scene-open-onlyif');
+  const wrapCloseTarget = document.getElementById('wrap-scene-close-target');
+  const wrapCloseOnlyIf = document.getElementById('wrap-scene-close-onlyif');
+
+  if (wrapOpenTarget) wrapOpenTarget.style.display = (openMode === 'switch') ? 'flex' : 'none';
+  if (wrapOpenOnlyIf) wrapOpenOnlyIf.style.display = (openMode === 'none') ? 'none' : 'flex';
+  if (wrapCloseTarget) wrapCloseTarget.style.display = (closeMode === 'switch') ? 'flex' : 'none';
+  if (wrapCloseOnlyIf) wrapCloseOnlyIf.style.display = (closeMode === 'none') ? 'none' : 'flex';
+}
+
+function updateWebhookSubfields()
+{
+  const method = document.getElementById('modal-webhook-method-input')?.value || 'POST';
+  const showBody = method !== 'GET';
+  const wrapOpenBody = document.getElementById('wrap-webhook-open-body');
+  const wrapCloseBody = document.getElementById('wrap-webhook-close-body');
+
+  if (wrapOpenBody) wrapOpenBody.style.display = showBody ? 'flex' : 'none';
+  if (wrapCloseBody) wrapCloseBody.style.display = showBody ? 'flex' : 'none';
+}
+
+async function loadObsPickers(showFeedback = false)
+{
+  const typeInput = document.getElementById('modal-action-type-input');
+  const activeType = typeInput ? typeInput.value : 'obs_source_visibility';
+  if (activeType === 'http_webhook') return;
+
+  const scenesDatalist = document.getElementById('obs-scenes-datalist');
+  const inputsDatalist = document.getElementById('obs-inputs-datalist');
+  const filterTargetsDatalist = document.getElementById('obs-filter-targets-datalist');
+  const hintEl = document.getElementById('modal-action-obs-hint');
+  const sceneInput = document.getElementById('modal-action-scene-input');
+  const filterSourceInput = document.getElementById('modal-filter-source-input');
+
+  if (hintEl) hintEl.textContent = 'Checking OBS...';
+
+  try
+  {
+    const [scenesRes, inputsRes] = await Promise.all([
+      fetch('/api/obs/scenes', { cache: 'no-store' }),
+      fetch('/api/obs/inputs', { cache: 'no-store' })
+    ]);
+
+    const scenesData = await scenesRes.json().catch(() => ({}));
+    if (!scenesRes.ok)
+    {
+      throw new Error(scenesData.error || 'OBS not connected');
+    }
+
+    const inputsData = inputsRes.ok ? await inputsRes.json().catch(() => ({})) : {};
+    obsScenesCache = Array.isArray(scenesData.scenes) ? scenesData.scenes : [];
+    obsInputsCache = Array.isArray(inputsData.inputs) ? inputsData.inputs : [];
+
+    if (scenesDatalist)
+    {
+      scenesDatalist.innerHTML = obsScenesCache
+        .map(name => `<option value="${escapeHtml(name)}"></option>`)
+        .join('');
+    }
+
+    if (inputsDatalist)
+    {
+      inputsDatalist.innerHTML = obsInputsCache
+        .map(item => `<option value="${escapeHtml(item.inputName)}"></option>`)
+        .join('');
+    }
+
+    if (filterTargetsDatalist)
+    {
+      const combined = Array.from(new Set([
+        ...obsInputsCache.map(i => i.inputName),
+        ...obsScenesCache
+      ]));
+      filterTargetsDatalist.innerHTML = combined
+        .map(name => `<option value="${escapeHtml(name)}"></option>`)
+        .join('');
+    }
+
+    if (hintEl)
+    {
+      hintEl.textContent = `Loaded ${obsScenesCache.length} scene(s) and ${obsInputsCache.length} input(s) from OBS.`;
+    }
+
+    if (activeType === 'obs_source_visibility' && sceneInput && sceneInput.value.trim())
+    {
+      await loadObsSourcesForScene(sceneInput.value.trim());
+    }
+    else if (activeType === 'obs_source_filter' && filterSourceInput && filterSourceInput.value.trim())
+    {
+      await loadObsFiltersForSource(filterSourceInput.value.trim());
+    }
+
+    if (showFeedback)
+    {
+      fetchObsStatus();
+    }
+  }
+  catch (err)
+  {
+    if (hintEl)
+    {
+      hintEl.textContent = 'OBS offline — you can still type exact OBS names manually.';
+    }
+    if (showFeedback)
+    {
+      fetchObsStatus();
+    }
+  }
+}
+
+async function loadObsSourcesForScene(sceneName)
+{
+  const sourcesDatalist = document.getElementById('obs-sources-datalist');
+  const hintEl = document.getElementById('modal-action-obs-hint');
+  if (!sourcesDatalist) return;
+
+  if (!sceneName)
+  {
+    sourcesDatalist.innerHTML = '';
+    return;
+  }
+
+  const seq = ++obsSourcesRequestSeq;
+  try
+  {
+    const res = await fetch(`/api/obs/sources?scene=${encodeURIComponent(sceneName)}`, { cache: 'no-store' });
+    if (seq !== obsSourcesRequestSeq) return;
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok)
+    {
+      sourcesDatalist.innerHTML = '';
+      return;
+    }
+
+    const items = Array.isArray(data.items) ? data.items : [];
+    sourcesDatalist.innerHTML = items.map((item) =>
+    {
+      const label = item.groupName ? `${item.sourceName} (in ${item.groupName})` : item.sourceName;
+      return `<option value="${escapeHtml(item.sourceName)}" label="${escapeHtml(label)}"></option>`;
+    }).join('');
+
+    if (hintEl)
+    {
+      hintEl.textContent = items.length > 0
+        ? `Loaded ${items.length} source(s) in "${sceneName}".`
+        : `No sources found in "${sceneName}".`;
+    }
+  }
+  catch (err)
+  {
+    if (seq !== obsSourcesRequestSeq) return;
+    sourcesDatalist.innerHTML = '';
+  }
+}
+
+async function loadObsFiltersForSource(sourceName)
+{
+  const filtersDatalist = document.getElementById('obs-filters-datalist');
+  const hintEl = document.getElementById('modal-action-obs-hint');
+  if (!filtersDatalist) return;
+
+  if (!sourceName)
+  {
+    filtersDatalist.innerHTML = '';
+    return;
+  }
+
+  const seq = ++obsFiltersRequestSeq;
+  try
+  {
+    const res = await fetch(`/api/obs/filters?source=${encodeURIComponent(sourceName)}`, { cache: 'no-store' });
+    if (seq !== obsFiltersRequestSeq) return;
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok)
+    {
+      filtersDatalist.innerHTML = '';
+      return;
+    }
+
+    const filters = Array.isArray(data.filters) ? data.filters : [];
+    filtersDatalist.innerHTML = filters
+      .map(f => `<option value="${escapeHtml(f.filterName)}"></option>`)
+      .join('');
+
+    if (hintEl)
+    {
+      hintEl.textContent = filters.length > 0
+        ? `Loaded ${filters.length} filter(s) on "${sourceName}".`
+        : `No filters found on "${sourceName}".`;
+    }
+  }
+  catch (err)
+  {
+    if (seq !== obsFiltersRequestSeq) return;
+    filtersDatalist.innerHTML = '';
+  }
+}
+
+function resetActionModalFields()
+{
+  const setVal = (id, val) =>
+  {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+
+  setVal('modal-action-id-input', '');
+  setVal('modal-action-type-input', 'obs_source_visibility');
+  setVal('modal-action-name-input', '');
+
+  // Type 1: OBS Source Visibility
+  setVal('modal-action-scene-input', '');
+  setVal('modal-action-source-input', '');
+  setVal('modal-action-open-input', 'show');
+  setVal('modal-action-close-input', 'hide');
+
+  // Type 2: OBS Scene Switch
+  setVal('modal-scene-open-mode', 'restore');
+  setVal('modal-scene-open-target', '');
+  setVal('modal-scene-open-onlyif', '');
+  setVal('modal-scene-close-mode', 'switch');
+  setVal('modal-scene-close-target', '');
+  setVal('modal-scene-close-onlyif', '');
+
+  // Type 3: OBS Source Filter
+  setVal('modal-filter-source-input', '');
+  setVal('modal-filter-name-input', '');
+  setVal('modal-filter-open-input', 'enable');
+  setVal('modal-filter-close-input', 'disable');
+
+  // Type 4: OBS Audio Mute
+  setVal('modal-audio-input-name', '');
+  setVal('modal-audio-open-input', 'mute');
+  setVal('modal-audio-close-input', 'unmute');
+
+  // Type 5: HTTP Webhook
+  setVal('modal-webhook-method-input', 'POST');
+  setVal('modal-webhook-open-url', '');
+  setVal('modal-webhook-open-body', '');
+  setVal('modal-webhook-close-url', '');
+  setVal('modal-webhook-close-body', '');
+
+  // Shared
+  setVal('modal-action-filter-input', 'all');
+  setVal('modal-action-open-delay', '0');
+  setVal('modal-action-close-delay', '0');
+
+  const sourcesDatalist = document.getElementById('obs-sources-datalist');
+  const filtersDatalist = document.getElementById('obs-filters-datalist');
+  if (sourcesDatalist) sourcesDatalist.innerHTML = '';
+  if (filtersDatalist) filtersDatalist.innerHTML = '';
+}
+
+function openAddActionModal()
+{
+  const modal = document.getElementById('action-modal');
+  const titleEl = document.getElementById('action-modal-title');
+  const deleteBtn = document.getElementById('btn-delete-action-modal');
+  const submitBtn = document.getElementById('btn-submit-action-modal');
+  if (!modal) return;
+
+  resetActionModalFields();
+  if (titleEl) titleEl.textContent = 'Add Action';
+  if (deleteBtn) deleteBtn.style.display = 'none';
+  if (submitBtn) submitBtn.textContent = 'Add Action';
+
+  updateActionModalTypeVisibility();
+
+  modal.style.display = 'flex';
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.push('settings-action-modal', closeActionModal);
+  }
+  loadObsPickers(false);
+}
+
+function openEditActionModal(action)
+{
+  const modal = document.getElementById('action-modal');
+  const titleEl = document.getElementById('action-modal-title');
+  const deleteBtn = document.getElementById('btn-delete-action-modal');
+  const submitBtn = document.getElementById('btn-submit-action-modal');
+  if (!modal || !action) return;
+
+  const setVal = (id, val) =>
+  {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+
+  resetActionModalFields();
+  const type = action.type || 'obs_source_visibility';
+
+  setVal('modal-action-id-input', action.id || '');
+  setVal('modal-action-type-input', type);
+  setVal('modal-action-name-input', action.name || '');
+  setVal('modal-action-filter-input', action.contentFilter || 'all');
+  setVal('modal-action-open-delay', String(action.openDelayMs || 0));
+  setVal('modal-action-close-delay', String(action.closeDelayMs || 0));
+
+  if (type === 'obs_source_visibility')
+  {
+    setVal('modal-action-scene-input', action.sceneName || '');
+    setVal('modal-action-source-input', action.sourceName || '');
+    setVal('modal-action-open-input', action.onOpen || 'show');
+    setVal('modal-action-close-input', action.onClose || 'hide');
+  }
+  else if (type === 'obs_scene_switch')
+  {
+    setVal('modal-scene-open-mode', action.openMode || 'none');
+    setVal('modal-scene-open-target', action.openScene || '');
+    setVal('modal-scene-open-onlyif', action.openOnlyIfScene || '');
+    setVal('modal-scene-close-mode', action.closeMode || 'none');
+    setVal('modal-scene-close-target', action.closeScene || '');
+    setVal('modal-scene-close-onlyif', action.closeOnlyIfScene || '');
+  }
+  else if (type === 'obs_source_filter')
+  {
+    setVal('modal-filter-source-input', action.sourceName || '');
+    setVal('modal-filter-name-input', action.filterName || '');
+    setVal('modal-filter-open-input', action.onOpen || 'enable');
+    setVal('modal-filter-close-input', action.onClose || 'disable');
+  }
+  else if (type === 'obs_audio_mute')
+  {
+    setVal('modal-audio-input-name', action.inputName || '');
+    setVal('modal-audio-open-input', action.onOpen || 'mute');
+    setVal('modal-audio-close-input', action.onClose || 'unmute');
+  }
+  else if (type === 'http_webhook')
+  {
+    setVal('modal-webhook-method-input', action.method || 'POST');
+    setVal('modal-webhook-open-url', action.openUrl || '');
+    setVal('modal-webhook-open-body', action.openBody || '');
+    setVal('modal-webhook-close-url', action.closeUrl || '');
+    setVal('modal-webhook-close-body', action.closeBody || '');
+  }
+
+  if (titleEl) titleEl.textContent = 'Edit Action';
+  if (deleteBtn) deleteBtn.style.display = 'inline-flex';
+  if (submitBtn) submitBtn.textContent = 'Save';
+
+  updateActionModalTypeVisibility();
+
+  modal.style.display = 'flex';
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.push('settings-action-modal', closeActionModal);
+  }
+  loadObsPickers(false);
+}
+
+function closeActionModal()
+{
+  const modal = document.getElementById('action-modal');
+  if (modal) modal.style.display = 'none';
+  if (window.DialogBackManager)
+  {
+    window.DialogBackManager.pop('settings-action-modal');
+  }
+}
+
+function buildActionFromModalForm()
+{
+  const getVal = (id) =>
+  {
+    const el = document.getElementById(id);
+    return el ? el.value : '';
+  };
+
+  const type = getVal('modal-action-type-input') || 'obs_source_visibility';
+  const rawName = getVal('modal-action-name-input').trim();
+  const contentFilter = getVal('modal-action-filter-input') || 'all';
+  const openDelayMs = Math.max(0, Math.min(60000, parseInt(getVal('modal-action-open-delay'), 10) || 0));
+  const closeDelayMs = Math.max(0, Math.min(60000, parseInt(getVal('modal-action-close-delay'), 10) || 0));
+
+  const base = {
+    type,
+    contentFilter,
+    openDelayMs,
+    closeDelayMs
+  };
+
+  if (type === 'obs_source_visibility')
+  {
+    const sceneName = getVal('modal-action-scene-input').trim();
+    const sourceName = getVal('modal-action-source-input').trim();
+    const onOpen = getVal('modal-action-open-input') || 'show';
+    const onClose = getVal('modal-action-close-input') || 'hide';
+    if (!sceneName || !sourceName)
+    {
+      return { error: 'Please enter both an OBS scene name and source name.' };
+    }
+    return {
+      action: {
+        ...base,
+        name: rawName || `${sceneName} / ${sourceName}`,
+        sceneName,
+        sourceName,
+        onOpen,
+        onClose
+      }
+    };
+  }
+
+  if (type === 'obs_scene_switch')
+  {
+    const openMode = getVal('modal-scene-open-mode') || 'none';
+    const openScene = getVal('modal-scene-open-target').trim();
+    const openOnlyIfScene = getVal('modal-scene-open-onlyif').trim();
+    const closeMode = getVal('modal-scene-close-mode') || 'none';
+    const closeScene = getVal('modal-scene-close-target').trim();
+    const closeOnlyIfScene = getVal('modal-scene-close-onlyif').trim();
+
+    if (openMode === 'switch' && !openScene)
+    {
+      return { error: 'Please enter the target scene for Presentation Open.' };
+    }
+    if (closeMode === 'switch' && !closeScene)
+    {
+      return { error: 'Please enter the target scene for Presentation Close.' };
+    }
+    if (openMode === 'none' && closeMode === 'none')
+    {
+      return { error: 'Please configure at least an Open or Close scene action.' };
+    }
+
+    const parts = [];
+    if (openMode === 'switch') parts.push(`Open -> ${openScene}`);
+    else if (openMode === 'restore') parts.push('Open -> Restore');
+    if (closeMode === 'switch') parts.push(`Close -> ${closeScene}`);
+    else if (closeMode === 'restore') parts.push('Close -> Restore');
+
+    return {
+      action: {
+        ...base,
+        name: rawName || parts.join(' | '),
+        openMode,
+        openScene,
+        openOnlyIfScene,
+        closeMode,
+        closeScene,
+        closeOnlyIfScene
+      }
+    };
+  }
+
+  if (type === 'obs_source_filter')
+  {
+    const sourceName = getVal('modal-filter-source-input').trim();
+    const filterName = getVal('modal-filter-name-input').trim();
+    const onOpen = getVal('modal-filter-open-input') || 'enable';
+    const onClose = getVal('modal-filter-close-input') || 'disable';
+    if (!sourceName || !filterName)
+    {
+      return { error: 'Please enter both an OBS source/scene name and filter name.' };
+    }
+    return {
+      action: {
+        ...base,
+        name: rawName || `${sourceName} / ${filterName}`,
+        sourceName,
+        filterName,
+        onOpen,
+        onClose
+      }
+    };
+  }
+
+  if (type === 'obs_audio_mute')
+  {
+    const inputName = getVal('modal-audio-input-name').trim();
+    const onOpen = getVal('modal-audio-open-input') || 'mute';
+    const onClose = getVal('modal-audio-close-input') || 'unmute';
+    if (!inputName)
+    {
+      return { error: 'Please enter an OBS audio input name.' };
+    }
+    return {
+      action: {
+        ...base,
+        name: rawName || `Audio: ${inputName}`,
+        inputName,
+        onOpen,
+        onClose
+      }
+    };
+  }
+
+  if (type === 'http_webhook')
+  {
+    const method = getVal('modal-webhook-method-input') || 'POST';
+    const openUrl = getVal('modal-webhook-open-url').trim();
+    const closeUrl = getVal('modal-webhook-close-url').trim();
+    const openBody = getVal('modal-webhook-open-body');
+    const closeBody = getVal('modal-webhook-close-body');
+
+    if (!openUrl && !closeUrl)
+    {
+      return { error: 'Please enter at least an Open URL or Close URL.' };
+    }
+
+    const isHttp = (u) => /^https?:\/\/.+/i.test(u);
+    if (openUrl && !isHttp(openUrl))
+    {
+      return { error: 'Open URL must start with http:// or https://.' };
+    }
+    if (closeUrl && !isHttp(closeUrl))
+    {
+      return { error: 'Close URL must start with http:// or https://.' };
+    }
+
+    return {
+      action: {
+        ...base,
+        name: rawName || `Webhook (${method})`,
+        method,
+        openUrl,
+        closeUrl,
+        openBody,
+        closeBody
+      }
+    };
+  }
+
+  return { error: 'Unsupported action type.' };
+}
+
+async function handleActionFormSubmit(e)
+{
+  e.preventDefault();
+  const idInput = document.getElementById('modal-action-id-input');
+  const editId = idInput ? idInput.value.trim() : '';
+
+  const built = buildActionFromModalForm();
+  if (built.error)
+  {
+    showAlert(built.error, 'warn');
+    return;
+  }
+
+  const nextData = built.action;
+  const existing = Array.isArray(currentSettings.presentationActions)
+    ? [...currentSettings.presentationActions]
+    : [];
+
+  if (editId)
+  {
+    const updated = existing.map((item) =>
+    {
+      if (item.id === editId)
+      {
+        return {
+          ...nextData,
+          id: editId,
+          enabled: item.enabled !== false
+        };
+      }
+      return item;
+    });
+    const ok = await savePresentationActions(updated, `Saved action "${nextData.name}".`);
+    if (ok) closeActionModal();
+  }
+  else
+  {
+    const id = `act_${Date.now().toString(36)}`;
+    existing.push({
+      ...nextData,
+      id,
+      enabled: true
+    });
+    const ok = await savePresentationActions(existing, `Added action "${nextData.name}".`);
+    if (ok) closeActionModal();
+  }
+}
+
+async function handleDeleteAction()
+{
+  const idInput = document.getElementById('modal-action-id-input');
+  const editId = idInput ? idInput.value.trim() : '';
+  if (!editId) return;
+
+  const existing = Array.isArray(currentSettings.presentationActions)
+    ? currentSettings.presentationActions
+    : [];
+  const target = existing.find(a => a && a.id === editId);
+  const removedName = target ? (target.name || 'Action') : 'Action';
+  const nextActions = existing.filter(a => a && a.id !== editId);
+
+  const ok = await savePresentationActions(nextActions, `Deleted action "${removedName}".`);
+  if (ok) closeActionModal();
 }
 
 function showAlert(message, type = 'success')

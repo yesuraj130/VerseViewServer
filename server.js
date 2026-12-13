@@ -12,6 +12,8 @@ import { isTamilBibleFont, isKnownBaminiFont, baminiToUnicode } from './lib/bami
 import * as songsCleaner from './lib/songsCleaner.js';
 import { cleanBibleVerseText } from './lib/bibleText.js';
 import { matchContiguousPhoneticPhrase, matchesQueryPhonetic, tokenizeText, getSoundKey, matchWithPrecomputedKeys, matchTokenInfosWithKeys, matchFlatTokenRange, buildTargetTokenInfos, compileQueryPattern } from './public/presenter/js/tamilPhonetic.js';
+import { obsClient } from './lib/obsClient.js';
+import { normalizePresentationActions, handlePresentationStateChange, testPresentationAction } from './lib/presentationActions.js';
 
 const isBamini = (f) => isTamilBibleFont(f) || isKnownBaminiFont(f);
 
@@ -272,6 +274,7 @@ function getBibleStructure(versionId)
 // 0. Settings Configuration Manager (data/config.json)
 // ---------------------------------------------------------------------------
 const configFilePath = path.join(dataDir, 'config.json');
+let cachedServerConfig = null;
 
 function getDefaultConfig()
 {
@@ -285,7 +288,8 @@ function getDefaultConfig()
     fontMapping: {
       bible: defaultBibleFonts,
       songOverrides: {}
-    }
+    },
+    presentationActions: []
   };
 }
 
@@ -301,6 +305,8 @@ function loadConfig()
         if (!parsed.fontMapping) parsed.fontMapping = {};
         if (!parsed.fontMapping.bible) parsed.fontMapping.bible = {};
         if (!parsed.fontMapping.songOverrides) parsed.fontMapping.songOverrides = {};
+        parsed.presentationActions = normalizePresentationActions(parsed.presentationActions);
+        cachedServerConfig = parsed;
         return parsed;
       }
     }
@@ -314,11 +320,21 @@ function loadConfig()
   return def;
 }
 
+function getCachedConfig()
+{
+  if (!cachedServerConfig)
+  {
+    return loadConfig();
+  }
+  return cachedServerConfig;
+}
+
 function saveConfig(config)
 {
   try
   {
     fs.writeFileSync(configFilePath, JSON.stringify(config, null, 2), 'utf8');
+    cachedServerConfig = config;
     return true;
   }
   catch (err)
@@ -721,12 +737,27 @@ function recordRecentProjection(state)
   }
 }
 
+let lastBroadcastState = currentState;
+
 function broadcastState(options = {})
 {
+  const prevState = lastBroadcastState;
+  lastBroadcastState = currentState;
+
   io.emit('display:update', currentState);
   if (!options || !options.skipRecent)
   {
     recordRecentProjection(currentState);
+  }
+
+  try
+  {
+    const cfg = getCachedConfig();
+    handlePresentationStateChange(prevState, currentState, cfg.presentationActions);
+  }
+  catch (err)
+  {
+    console.warn('[Actions] Error dispatching presentation state change:', err);
   }
 }
 
@@ -3336,6 +3367,7 @@ app.get('/api/settings', (req, res) =>
     res.json({
       config,
       fontMapping: config.fontMapping || { bible: {}, songOverrides: {} },
+      presentationActions: config.presentationActions || [],
       bibleVersions: versions.map(v => ({
         id: v.id,
         name: v.name,
@@ -3358,7 +3390,7 @@ app.post('/api/settings', (req, res) =>
 {
   try
   {
-    const { fontMapping } = req.body || {};
+    const { fontMapping, presentationActions } = req.body || {};
     const currentConfig = loadConfig();
     if (fontMapping && typeof fontMapping === 'object')
     {
@@ -3366,6 +3398,10 @@ app.post('/api/settings', (req, res) =>
         bible: (fontMapping.bible && typeof fontMapping.bible === 'object') ? fontMapping.bible : {},
         songOverrides: (fontMapping.songOverrides && typeof fontMapping.songOverrides === 'object') ? fontMapping.songOverrides : {}
       };
+    }
+    if (Array.isArray(presentationActions))
+    {
+      currentConfig.presentationActions = normalizePresentationActions(presentationActions);
     }
     const saved = saveConfig(currentConfig);
     if (!saved)
@@ -3384,6 +3420,137 @@ app.post('/api/settings', (req, res) =>
   {
     console.error('Error saving settings:', err);
     res.status(500).json({ error: err.message });
+  }
+});
+
+// OBS Status, Scene/Source Picker & Presentation Action Test Endpoints
+// (OBS IP, port, and password are kept strictly server-side in config.js)
+app.get('/api/obs/status', async (req, res) =>
+{
+  try
+  {
+    await loadAppConfig();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(obsClient.getStatus());
+  }
+  catch (err)
+  {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/obs/reconnect', async (req, res) =>
+{
+  try
+  {
+    await loadAppConfig();
+    const status = await obsClient.reconnectNow();
+    res.json(status);
+  }
+  catch (err)
+  {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/obs/scenes', async (req, res) =>
+{
+  try
+  {
+    await loadAppConfig();
+    const data = await obsClient.getScenes();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(data);
+  }
+  catch (err)
+  {
+    res.status(503).json({
+      error: err.message || 'Unable to load OBS scenes',
+      status: obsClient.getStatus()
+    });
+  }
+});
+
+app.get('/api/obs/sources', async (req, res) =>
+{
+  try
+  {
+    const sceneName = typeof req.query.scene === 'string' ? req.query.scene.trim() : '';
+    if (!sceneName)
+    {
+      return res.status(400).json({ error: 'Missing required scene query parameter' });
+    }
+    await loadAppConfig();
+    const items = await obsClient.getSceneItems(sceneName);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ sceneName, items });
+  }
+  catch (err)
+  {
+    res.status(503).json({
+      error: err.message || 'Unable to load OBS sources',
+      status: obsClient.getStatus()
+    });
+  }
+});
+
+app.get('/api/obs/inputs', async (req, res) =>
+{
+  try
+  {
+    await loadAppConfig();
+    const inputs = await obsClient.getInputs();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ inputs });
+  }
+  catch (err)
+  {
+    res.status(503).json({
+      error: err.message || 'Unable to load OBS inputs',
+      status: obsClient.getStatus()
+    });
+  }
+});
+
+app.get('/api/obs/filters', async (req, res) =>
+{
+  try
+  {
+    const sourceName = typeof req.query.source === 'string' ? req.query.source.trim() : '';
+    if (!sourceName)
+    {
+      return res.status(400).json({ error: 'Missing required source query parameter' });
+    }
+    await loadAppConfig();
+    const filters = await obsClient.getSourceFilters(sourceName);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ sourceName, filters });
+  }
+  catch (err)
+  {
+    res.status(503).json({
+      error: err.message || 'Unable to load OBS filters',
+      status: obsClient.getStatus()
+    });
+  }
+});
+
+app.post('/api/actions/test', async (req, res) =>
+{
+  try
+  {
+    const { action, trigger } = req.body || {};
+    if (!action || typeof action !== 'object')
+    {
+      return res.status(400).json({ error: 'Missing action payload' });
+    }
+    await loadAppConfig();
+    const result = await testPresentationAction(action, trigger);
+    res.json({ success: true, ...result });
+  }
+  catch (err)
+  {
+    res.status(500).json({ success: false, error: err.message || 'Action test failed' });
   }
 });
 
@@ -3454,6 +3621,7 @@ async function loadAppConfig()
     {
       cachedAppConfig = { externalTabs: [] };
       cachedAppConfigMtime = 0;
+      await obsClient.configure(null);
       return cachedAppConfig;
     }
 
@@ -3467,8 +3635,12 @@ async function loadAppConfig()
     const mod = await import(moduleUrl);
     const raw = (mod && mod.default && typeof mod.default === 'object') ? mod.default : {};
 
+    // Configure server-only OBS WebSocket client without exposing obs credentials to HTTP clients
+    await obsClient.configure(raw.obs);
+
+    const { obs: _serverOnlyObs, ...publicConfig } = raw;
     cachedAppConfig = {
-      ...raw,
+      ...publicConfig,
       externalTabs: normalizeExternalTabs(raw.externalTabs)
     };
     cachedAppConfigMtime = stat.mtimeMs;
@@ -3628,4 +3800,6 @@ server.listen(PORT, '0.0.0.0', () =>
   console.log(`Display Output available at:    http://0.0.0.0:${PORT}/display/`);
   initSongSearchIndex();
   initSearchWorker();
+  loadConfig();
+  loadAppConfig().catch(err => console.warn('[OBS] Initial config load failed:', err));
 });
