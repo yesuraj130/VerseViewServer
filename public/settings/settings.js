@@ -1194,10 +1194,6 @@ function getActionDisplayMeta(action)
     }
   }
 
-  if (action.openDelayMs > 0) chips.push(`Open +${action.openDelayMs}ms`);
-  if (action.closeDelayMs > 0) chips.push(`Close +${action.closeDelayMs}ms`);
-  if (action.slideChangeDelayMs > 0) chips.push(`Slide +${action.slideChangeDelayMs}ms`);
-
   return { typeLabel, targetText, chips, openEnabled, closeEnabled, slideChangeEnabled };
 }
 
@@ -1773,9 +1769,6 @@ function resetActionModalFields()
 
   // Shared
   setVal('modal-action-filter-input', 'all');
-  setVal('modal-action-open-delay', '0');
-  setVal('modal-action-close-delay', '0');
-  setVal('modal-action-slidechange-delay', '0');
 
   const sourcesDatalist = document.getElementById('obs-sources-datalist');
   const filtersDatalist = document.getElementById('obs-filters-datalist');
@@ -1827,9 +1820,6 @@ function openEditActionModal(action)
   setVal('modal-action-type-input', type);
   setVal('modal-action-name-input', action.name || '');
   setVal('modal-action-filter-input', action.contentFilter || 'all');
-  setVal('modal-action-open-delay', String(action.openDelayMs || 0));
-  setVal('modal-action-close-delay', String(action.closeDelayMs || 0));
-  setVal('modal-action-slidechange-delay', String(action.slideChangeDelayMs || 0));
 
   if (type === 'obs_source_visibility')
   {
@@ -1912,16 +1902,10 @@ function buildActionFromModalForm()
   const type = getVal('modal-action-type-input') || 'obs_source_visibility';
   const rawName = getVal('modal-action-name-input').trim();
   const contentFilter = getVal('modal-action-filter-input') || 'all';
-  const openDelayMs = Math.max(0, Math.min(60000, parseInt(getVal('modal-action-open-delay'), 10) || 0));
-  const closeDelayMs = Math.max(0, Math.min(60000, parseInt(getVal('modal-action-close-delay'), 10) || 0));
-  const slideChangeDelayMs = Math.max(0, Math.min(60000, parseInt(getVal('modal-action-slidechange-delay'), 10) || 0));
 
   const base = {
     type,
-    contentFilter,
-    openDelayMs,
-    closeDelayMs,
-    slideChangeDelayMs
+    contentFilter
   };
 
   if (type === 'obs_source_visibility')
