@@ -1090,6 +1090,7 @@ function getActionDisplayMeta(action)
   let targetText = '';
   let openEnabled = false;
   let closeEnabled = false;
+  let slideChangeEnabled = false;
 
   if (type === 'obs_source_visibility')
   {
@@ -1097,10 +1098,13 @@ function getActionDisplayMeta(action)
     targetText = `${action.sceneName || ''} › ${action.sourceName || ''}`;
     const openLabel = action.onOpen === 'show' ? 'Show' : (action.onOpen === 'hide' ? 'Hide' : 'None');
     const closeLabel = action.onClose === 'show' ? 'Show' : (action.onClose === 'hide' ? 'Hide' : 'None');
+    const slideLabel = action.onSlideChange === 'show' ? 'Show' : (action.onSlideChange === 'hide' ? 'Hide' : 'None');
     chips.push(`Open: ${openLabel}`);
     chips.push(`Close: ${closeLabel}`);
+    if (slideLabel !== 'None') chips.push(`Slide: ${slideLabel}`);
     openEnabled = Boolean(action.onOpen && action.onOpen !== 'none');
     closeEnabled = Boolean(action.onClose && action.onClose !== 'none');
+    slideChangeEnabled = Boolean(action.onSlideChange && action.onSlideChange !== 'none');
   }
   else if (type === 'obs_scene_switch')
   {
@@ -1126,9 +1130,20 @@ function getActionDisplayMeta(action)
       parts.push('Close -> Restore');
       closeEnabled = true;
     }
+    if (action.slideChangeMode === 'switch' && action.slideChangeScene)
+    {
+      parts.push(`Slide -> ${action.slideChangeScene}`);
+      slideChangeEnabled = true;
+    }
+    else if (action.slideChangeMode === 'restore')
+    {
+      parts.push('Slide -> Restore');
+      slideChangeEnabled = true;
+    }
     targetText = parts.join('  |  ') || 'OBS Scene Switch';
     if (action.openOnlyIfScene) chips.push(`Open if: ${action.openOnlyIfScene}`);
     if (action.closeOnlyIfScene) chips.push(`Close if: ${action.closeOnlyIfScene}`);
+    if (action.slideChangeOnlyIfScene) chips.push(`Slide if: ${action.slideChangeOnlyIfScene}`);
   }
   else if (type === 'obs_source_filter')
   {
@@ -1136,10 +1151,13 @@ function getActionDisplayMeta(action)
     targetText = `${action.sourceName || ''} › ${action.filterName || ''}`;
     const openLabel = action.onOpen === 'enable' ? 'Enable' : (action.onOpen === 'disable' ? 'Disable' : 'None');
     const closeLabel = action.onClose === 'enable' ? 'Enable' : (action.onClose === 'disable' ? 'Disable' : 'None');
+    const slideLabel = action.onSlideChange === 'enable' ? 'Enable' : (action.onSlideChange === 'disable' ? 'Disable' : 'None');
     chips.push(`Open: ${openLabel}`);
     chips.push(`Close: ${closeLabel}`);
+    if (slideLabel !== 'None') chips.push(`Slide: ${slideLabel}`);
     openEnabled = Boolean(action.onOpen && action.onOpen !== 'none');
     closeEnabled = Boolean(action.onClose && action.onClose !== 'none');
+    slideChangeEnabled = Boolean(action.onSlideChange && action.onSlideChange !== 'none');
   }
   else if (type === 'obs_audio_mute')
   {
@@ -1147,15 +1165,18 @@ function getActionDisplayMeta(action)
     targetText = action.inputName || '';
     const openLabel = action.onOpen === 'mute' ? 'Mute' : (action.onOpen === 'unmute' ? 'Unmute' : 'None');
     const closeLabel = action.onClose === 'mute' ? 'Mute' : (action.onClose === 'unmute' ? 'Unmute' : 'None');
+    const slideLabel = action.onSlideChange === 'mute' ? 'Mute' : (action.onSlideChange === 'unmute' ? 'Unmute' : 'None');
     chips.push(`Open: ${openLabel}`);
     chips.push(`Close: ${closeLabel}`);
+    if (slideLabel !== 'None') chips.push(`Slide: ${slideLabel}`);
     openEnabled = Boolean(action.onOpen && action.onOpen !== 'none');
     closeEnabled = Boolean(action.onClose && action.onClose !== 'none');
+    slideChangeEnabled = Boolean(action.onSlideChange && action.onSlideChange !== 'none');
   }
   else if (type === 'http_webhook')
   {
     typeLabel = `HTTP ${action.method || 'POST'}`;
-    targetText = action.openUrl || action.closeUrl || '';
+    targetText = action.openUrl || action.closeUrl || action.slideChangeUrl || '';
     if (action.openUrl)
     {
       chips.push('Open URL');
@@ -1166,12 +1187,18 @@ function getActionDisplayMeta(action)
       chips.push('Close URL');
       closeEnabled = true;
     }
+    if (action.slideChangeUrl)
+    {
+      chips.push('Slide URL');
+      slideChangeEnabled = true;
+    }
   }
 
   if (action.openDelayMs > 0) chips.push(`Open +${action.openDelayMs}ms`);
   if (action.closeDelayMs > 0) chips.push(`Close +${action.closeDelayMs}ms`);
+  if (action.slideChangeDelayMs > 0) chips.push(`Slide +${action.slideChangeDelayMs}ms`);
 
-  return { typeLabel, targetText, chips, openEnabled, closeEnabled };
+  return { typeLabel, targetText, chips, openEnabled, closeEnabled, slideChangeEnabled };
 }
 
 function renderPresentationActionsList()
@@ -1218,6 +1245,7 @@ function renderPresentationActionsList()
         <div class="action-item-controls">
           <button type="button" class="btn-action-test btn-test-open" ${meta.openEnabled ? '' : 'disabled'} title="Test Open action now">Test Open</button>
           <button type="button" class="btn-action-test btn-test-close" ${meta.closeEnabled ? '' : 'disabled'} title="Test Close action now">Test Close</button>
+          ${meta.slideChangeEnabled ? '<button type="button" class="btn-action-test btn-test-slide" title="Test Slide Changed action now">Test Slide</button>' : ''}
           <label class="toggle-switch" aria-label="Toggle ${escapeHtml(action.name || 'action')}">
             <input type="checkbox" class="action-item-toggle" ${action.enabled !== false ? 'checked' : ''}>
             <span class="toggle-slider"></span>
@@ -1235,6 +1263,7 @@ function renderPresentationActionsList()
       const editBtn = row.querySelector('.btn-edit-action');
       const testOpenBtn = row.querySelector('.btn-test-open');
       const testCloseBtn = row.querySelector('.btn-test-close');
+      const testSlideBtn = row.querySelector('.btn-test-slide');
 
       toggle.addEventListener('change', async () =>
       {
@@ -1257,6 +1286,10 @@ function renderPresentationActionsList()
       if (meta.closeEnabled)
       {
         testCloseBtn.addEventListener('click', () => runActionTest(action, 'close', testCloseBtn));
+      }
+      if (testSlideBtn)
+      {
+        testSlideBtn.addEventListener('click', () => runActionTest(action, 'slide_change', testSlideBtn));
       }
 
       container.appendChild(row);
@@ -1379,6 +1412,7 @@ function initActionModal()
   const filterSourceInput = document.getElementById('modal-filter-source-input');
   const sceneOpenMode = document.getElementById('modal-scene-open-mode');
   const sceneCloseMode = document.getElementById('modal-scene-close-mode');
+  const sceneSlideMode = document.getElementById('modal-scene-slidechange-mode');
   const webhookMethod = document.getElementById('modal-webhook-method-input');
 
   if (btnClose) btnClose.addEventListener('click', closeActionModal);
@@ -1400,6 +1434,7 @@ function initActionModal()
 
   if (sceneOpenMode) sceneOpenMode.addEventListener('change', updateSceneSwitchSubfields);
   if (sceneCloseMode) sceneCloseMode.addEventListener('change', updateSceneSwitchSubfields);
+  if (sceneSlideMode) sceneSlideMode.addEventListener('change', updateSceneSwitchSubfields);
   if (webhookMethod) webhookMethod.addEventListener('change', updateWebhookSubfields);
 
   if (sceneInput)
@@ -1476,15 +1511,20 @@ function updateSceneSwitchSubfields()
 {
   const openMode = document.getElementById('modal-scene-open-mode')?.value || 'none';
   const closeMode = document.getElementById('modal-scene-close-mode')?.value || 'none';
+  const slideMode = document.getElementById('modal-scene-slidechange-mode')?.value || 'none';
   const wrapOpenTarget = document.getElementById('wrap-scene-open-target');
   const wrapOpenOnlyIf = document.getElementById('wrap-scene-open-onlyif');
   const wrapCloseTarget = document.getElementById('wrap-scene-close-target');
   const wrapCloseOnlyIf = document.getElementById('wrap-scene-close-onlyif');
+  const wrapSlideTarget = document.getElementById('wrap-scene-slidechange-target');
+  const wrapSlideOnlyIf = document.getElementById('wrap-scene-slidechange-onlyif');
 
   if (wrapOpenTarget) wrapOpenTarget.style.display = (openMode === 'switch') ? 'flex' : 'none';
   if (wrapOpenOnlyIf) wrapOpenOnlyIf.style.display = (openMode === 'none') ? 'none' : 'flex';
   if (wrapCloseTarget) wrapCloseTarget.style.display = (closeMode === 'switch') ? 'flex' : 'none';
   if (wrapCloseOnlyIf) wrapCloseOnlyIf.style.display = (closeMode === 'none') ? 'none' : 'flex';
+  if (wrapSlideTarget) wrapSlideTarget.style.display = (slideMode === 'switch') ? 'flex' : 'none';
+  if (wrapSlideOnlyIf) wrapSlideOnlyIf.style.display = (slideMode === 'none') ? 'none' : 'flex';
 }
 
 function updateWebhookSubfields()
@@ -1493,9 +1533,11 @@ function updateWebhookSubfields()
   const showBody = method !== 'GET';
   const wrapOpenBody = document.getElementById('wrap-webhook-open-body');
   const wrapCloseBody = document.getElementById('wrap-webhook-close-body');
+  const wrapSlideBody = document.getElementById('wrap-webhook-slidechange-body');
 
   if (wrapOpenBody) wrapOpenBody.style.display = showBody ? 'flex' : 'none';
   if (wrapCloseBody) wrapCloseBody.style.display = showBody ? 'flex' : 'none';
+  if (wrapSlideBody) wrapSlideBody.style.display = showBody ? 'flex' : 'none';
 }
 
 async function loadObsPickers(showFeedback = false)
@@ -1694,6 +1736,7 @@ function resetActionModalFields()
   setVal('modal-action-source-input', '');
   setVal('modal-action-open-input', 'show');
   setVal('modal-action-close-input', 'hide');
+  setVal('modal-action-slidechange-input', 'none');
 
   // Type 2: OBS Scene Switch
   setVal('modal-scene-open-mode', 'restore');
@@ -1702,17 +1745,22 @@ function resetActionModalFields()
   setVal('modal-scene-close-mode', 'switch');
   setVal('modal-scene-close-target', '');
   setVal('modal-scene-close-onlyif', '');
+  setVal('modal-scene-slidechange-mode', 'none');
+  setVal('modal-scene-slidechange-target', '');
+  setVal('modal-scene-slidechange-onlyif', '');
 
   // Type 3: OBS Source Filter
   setVal('modal-filter-source-input', '');
   setVal('modal-filter-name-input', '');
   setVal('modal-filter-open-input', 'enable');
   setVal('modal-filter-close-input', 'disable');
+  setVal('modal-filter-slidechange-input', 'none');
 
   // Type 4: OBS Audio Mute
   setVal('modal-audio-input-name', '');
   setVal('modal-audio-open-input', 'mute');
   setVal('modal-audio-close-input', 'unmute');
+  setVal('modal-audio-slidechange-input', 'none');
 
   // Type 5: HTTP Webhook
   setVal('modal-webhook-method-input', 'POST');
@@ -1720,11 +1768,14 @@ function resetActionModalFields()
   setVal('modal-webhook-open-body', '');
   setVal('modal-webhook-close-url', '');
   setVal('modal-webhook-close-body', '');
+  setVal('modal-webhook-slidechange-url', '');
+  setVal('modal-webhook-slidechange-body', '');
 
   // Shared
   setVal('modal-action-filter-input', 'all');
   setVal('modal-action-open-delay', '0');
   setVal('modal-action-close-delay', '0');
+  setVal('modal-action-slidechange-delay', '0');
 
   const sourcesDatalist = document.getElementById('obs-sources-datalist');
   const filtersDatalist = document.getElementById('obs-filters-datalist');
@@ -1778,6 +1829,7 @@ function openEditActionModal(action)
   setVal('modal-action-filter-input', action.contentFilter || 'all');
   setVal('modal-action-open-delay', String(action.openDelayMs || 0));
   setVal('modal-action-close-delay', String(action.closeDelayMs || 0));
+  setVal('modal-action-slidechange-delay', String(action.slideChangeDelayMs || 0));
 
   if (type === 'obs_source_visibility')
   {
@@ -1785,6 +1837,7 @@ function openEditActionModal(action)
     setVal('modal-action-source-input', action.sourceName || '');
     setVal('modal-action-open-input', action.onOpen || 'show');
     setVal('modal-action-close-input', action.onClose || 'hide');
+    setVal('modal-action-slidechange-input', action.onSlideChange || 'none');
   }
   else if (type === 'obs_scene_switch')
   {
@@ -1794,6 +1847,9 @@ function openEditActionModal(action)
     setVal('modal-scene-close-mode', action.closeMode || 'none');
     setVal('modal-scene-close-target', action.closeScene || '');
     setVal('modal-scene-close-onlyif', action.closeOnlyIfScene || '');
+    setVal('modal-scene-slidechange-mode', action.slideChangeMode || 'none');
+    setVal('modal-scene-slidechange-target', action.slideChangeScene || '');
+    setVal('modal-scene-slidechange-onlyif', action.slideChangeOnlyIfScene || '');
   }
   else if (type === 'obs_source_filter')
   {
@@ -1801,12 +1857,14 @@ function openEditActionModal(action)
     setVal('modal-filter-name-input', action.filterName || '');
     setVal('modal-filter-open-input', action.onOpen || 'enable');
     setVal('modal-filter-close-input', action.onClose || 'disable');
+    setVal('modal-filter-slidechange-input', action.onSlideChange || 'none');
   }
   else if (type === 'obs_audio_mute')
   {
     setVal('modal-audio-input-name', action.inputName || '');
     setVal('modal-audio-open-input', action.onOpen || 'mute');
     setVal('modal-audio-close-input', action.onClose || 'unmute');
+    setVal('modal-audio-slidechange-input', action.onSlideChange || 'none');
   }
   else if (type === 'http_webhook')
   {
@@ -1815,6 +1873,8 @@ function openEditActionModal(action)
     setVal('modal-webhook-open-body', action.openBody || '');
     setVal('modal-webhook-close-url', action.closeUrl || '');
     setVal('modal-webhook-close-body', action.closeBody || '');
+    setVal('modal-webhook-slidechange-url', action.slideChangeUrl || '');
+    setVal('modal-webhook-slidechange-body', action.slideChangeBody || '');
   }
 
   if (titleEl) titleEl.textContent = 'Edit Action';
@@ -1854,12 +1914,14 @@ function buildActionFromModalForm()
   const contentFilter = getVal('modal-action-filter-input') || 'all';
   const openDelayMs = Math.max(0, Math.min(60000, parseInt(getVal('modal-action-open-delay'), 10) || 0));
   const closeDelayMs = Math.max(0, Math.min(60000, parseInt(getVal('modal-action-close-delay'), 10) || 0));
+  const slideChangeDelayMs = Math.max(0, Math.min(60000, parseInt(getVal('modal-action-slidechange-delay'), 10) || 0));
 
   const base = {
     type,
     contentFilter,
     openDelayMs,
-    closeDelayMs
+    closeDelayMs,
+    slideChangeDelayMs
   };
 
   if (type === 'obs_source_visibility')
@@ -1868,6 +1930,7 @@ function buildActionFromModalForm()
     const sourceName = getVal('modal-action-source-input').trim();
     const onOpen = getVal('modal-action-open-input') || 'show';
     const onClose = getVal('modal-action-close-input') || 'hide';
+    const onSlideChange = getVal('modal-action-slidechange-input') || 'none';
     if (!sceneName || !sourceName)
     {
       return { error: 'Please enter both an OBS scene name and source name.' };
@@ -1879,7 +1942,8 @@ function buildActionFromModalForm()
         sceneName,
         sourceName,
         onOpen,
-        onClose
+        onClose,
+        onSlideChange
       }
     };
   }
@@ -1892,6 +1956,9 @@ function buildActionFromModalForm()
     const closeMode = getVal('modal-scene-close-mode') || 'none';
     const closeScene = getVal('modal-scene-close-target').trim();
     const closeOnlyIfScene = getVal('modal-scene-close-onlyif').trim();
+    const slideChangeMode = getVal('modal-scene-slidechange-mode') || 'none';
+    const slideChangeScene = getVal('modal-scene-slidechange-target').trim();
+    const slideChangeOnlyIfScene = getVal('modal-scene-slidechange-onlyif').trim();
 
     if (openMode === 'switch' && !openScene)
     {
@@ -1901,9 +1968,13 @@ function buildActionFromModalForm()
     {
       return { error: 'Please enter the target scene for Presentation Close.' };
     }
-    if (openMode === 'none' && closeMode === 'none')
+    if (slideChangeMode === 'switch' && !slideChangeScene)
     {
-      return { error: 'Please configure at least an Open or Close scene action.' };
+      return { error: 'Please enter the target scene for Slide Changed.' };
+    }
+    if (openMode === 'none' && closeMode === 'none' && slideChangeMode === 'none')
+    {
+      return { error: 'Please configure at least an Open, Close, or Slide Changed scene action.' };
     }
 
     const parts = [];
@@ -1911,6 +1982,8 @@ function buildActionFromModalForm()
     else if (openMode === 'restore') parts.push('Open -> Restore');
     if (closeMode === 'switch') parts.push(`Close -> ${closeScene}`);
     else if (closeMode === 'restore') parts.push('Close -> Restore');
+    if (slideChangeMode === 'switch') parts.push(`Slide -> ${slideChangeScene}`);
+    else if (slideChangeMode === 'restore') parts.push('Slide -> Restore');
 
     return {
       action: {
@@ -1921,7 +1994,10 @@ function buildActionFromModalForm()
         openOnlyIfScene,
         closeMode,
         closeScene,
-        closeOnlyIfScene
+        closeOnlyIfScene,
+        slideChangeMode,
+        slideChangeScene,
+        slideChangeOnlyIfScene
       }
     };
   }
@@ -1932,6 +2008,7 @@ function buildActionFromModalForm()
     const filterName = getVal('modal-filter-name-input').trim();
     const onOpen = getVal('modal-filter-open-input') || 'enable';
     const onClose = getVal('modal-filter-close-input') || 'disable';
+    const onSlideChange = getVal('modal-filter-slidechange-input') || 'none';
     if (!sourceName || !filterName)
     {
       return { error: 'Please enter both an OBS source/scene name and filter name.' };
@@ -1943,7 +2020,8 @@ function buildActionFromModalForm()
         sourceName,
         filterName,
         onOpen,
-        onClose
+        onClose,
+        onSlideChange
       }
     };
   }
@@ -1953,6 +2031,7 @@ function buildActionFromModalForm()
     const inputName = getVal('modal-audio-input-name').trim();
     const onOpen = getVal('modal-audio-open-input') || 'mute';
     const onClose = getVal('modal-audio-close-input') || 'unmute';
+    const onSlideChange = getVal('modal-audio-slidechange-input') || 'none';
     if (!inputName)
     {
       return { error: 'Please enter an OBS audio input name.' };
@@ -1963,7 +2042,8 @@ function buildActionFromModalForm()
         name: rawName || `Audio: ${inputName}`,
         inputName,
         onOpen,
-        onClose
+        onClose,
+        onSlideChange
       }
     };
   }
@@ -1973,12 +2053,14 @@ function buildActionFromModalForm()
     const method = getVal('modal-webhook-method-input') || 'POST';
     const openUrl = getVal('modal-webhook-open-url').trim();
     const closeUrl = getVal('modal-webhook-close-url').trim();
+    const slideChangeUrl = getVal('modal-webhook-slidechange-url').trim();
     const openBody = getVal('modal-webhook-open-body');
     const closeBody = getVal('modal-webhook-close-body');
+    const slideChangeBody = getVal('modal-webhook-slidechange-body');
 
-    if (!openUrl && !closeUrl)
+    if (!openUrl && !closeUrl && !slideChangeUrl)
     {
-      return { error: 'Please enter at least an Open URL or Close URL.' };
+      return { error: 'Please enter at least an Open URL, Close URL, or Slide Changed URL.' };
     }
 
     const isHttp = (u) => /^https?:\/\/.+/i.test(u);
@@ -1990,6 +2072,10 @@ function buildActionFromModalForm()
     {
       return { error: 'Close URL must start with http:// or https://.' };
     }
+    if (slideChangeUrl && !isHttp(slideChangeUrl))
+    {
+      return { error: 'Slide Changed URL must start with http:// or https://.' };
+    }
 
     return {
       action: {
@@ -1998,8 +2084,10 @@ function buildActionFromModalForm()
         method,
         openUrl,
         closeUrl,
+        slideChangeUrl,
         openBody,
-        closeBody
+        closeBody,
+        slideChangeBody
       }
     };
   }

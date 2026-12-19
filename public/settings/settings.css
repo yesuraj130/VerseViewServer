@@ -887,7 +887,8 @@
     justify-content: flex-end;
   }
 
-  .settings-modal-grid-2
+  .settings-modal-grid-2,
+  .settings-modal-grid-3
   {
     grid-template-columns: 1fr;
   }
@@ -1153,6 +1154,13 @@
 {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.settings-modal-grid-3
+{
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 10px;
 }
 

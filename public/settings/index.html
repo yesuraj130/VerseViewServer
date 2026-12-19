@@ -342,7 +342,7 @@
             <input type="text" id="modal-action-source-input" class="settings-input" list="obs-sources-datalist" placeholder="Select or type exact OBS source name">
           </div>
 
-          <div class="settings-modal-grid-2">
+          <div class="settings-modal-grid-3">
             <div class="settings-modal-field">
               <label class="field-label" for="modal-action-open-input">On Presentation Open</label>
               <select id="modal-action-open-input" class="settings-input">
@@ -357,6 +357,14 @@
                 <option value="hide">Hide Source</option>
                 <option value="show">Show Source</option>
                 <option value="none">Do Nothing</option>
+              </select>
+            </div>
+            <div class="settings-modal-field">
+              <label class="field-label" for="modal-action-slidechange-input">On Slide Changed</label>
+              <select id="modal-action-slidechange-input" class="settings-input">
+                <option value="none">Do Nothing</option>
+                <option value="show">Show Source</option>
+                <option value="hide">Hide Source</option>
               </select>
             </div>
           </div>
@@ -407,6 +415,28 @@
               <input type="text" id="modal-scene-close-onlyif" class="settings-input" list="obs-scenes-datalist" placeholder="e.g. _Verse Full - Camera 200, _Verse Full">
             </div>
           </div>
+
+          <div class="action-subcard">
+            <div class="action-subcard-title">On Slide Changed</div>
+            <div class="settings-modal-grid-2">
+              <div class="settings-modal-field">
+                <label class="field-label" for="modal-scene-slidechange-mode">Action</label>
+                <select id="modal-scene-slidechange-mode" class="settings-input">
+                  <option value="none">Do Nothing</option>
+                  <option value="switch">Switch to Scene</option>
+                  <option value="restore">Restore Previous Scene</option>
+                </select>
+              </div>
+              <div class="settings-modal-field" id="wrap-scene-slidechange-target">
+                <label class="field-label" for="modal-scene-slidechange-target">Target Scene</label>
+                <input type="text" id="modal-scene-slidechange-target" class="settings-input" list="obs-scenes-datalist" placeholder="e.g. _Verse Full">
+              </div>
+            </div>
+            <div class="settings-modal-field" id="wrap-scene-slidechange-onlyif">
+              <label class="field-label" for="modal-scene-slidechange-onlyif">Only If Current Scene Is (optional)</label>
+              <input type="text" id="modal-scene-slidechange-onlyif" class="settings-input" list="obs-scenes-datalist" placeholder="e.g. _Verse Bottom (comma-separated for multiple)">
+            </div>
+          </div>
         </div>
 
         <!-- TYPE 3: OBS Source Filter -->
@@ -421,7 +451,7 @@
             <input type="text" id="modal-filter-name-input" class="settings-input" list="obs-filters-datalist" placeholder="Select or type exact filter name (e.g. Blur)">
           </div>
 
-          <div class="settings-modal-grid-2">
+          <div class="settings-modal-grid-3">
             <div class="settings-modal-field">
               <label class="field-label" for="modal-filter-open-input">On Presentation Open</label>
               <select id="modal-filter-open-input" class="settings-input">
@@ -438,6 +468,14 @@
                 <option value="none">Do Nothing</option>
               </select>
             </div>
+            <div class="settings-modal-field">
+              <label class="field-label" for="modal-filter-slidechange-input">On Slide Changed</label>
+              <select id="modal-filter-slidechange-input" class="settings-input">
+                <option value="none">Do Nothing</option>
+                <option value="enable">Enable Filter</option>
+                <option value="disable">Disable Filter</option>
+              </select>
+            </div>
           </div>
         </div>
 
@@ -448,7 +486,7 @@
             <input type="text" id="modal-audio-input-name" class="settings-input" list="obs-inputs-datalist" placeholder="Select or type exact OBS audio input name">
           </div>
 
-          <div class="settings-modal-grid-2">
+          <div class="settings-modal-grid-3">
             <div class="settings-modal-field">
               <label class="field-label" for="modal-audio-open-input">On Presentation Open</label>
               <select id="modal-audio-open-input" class="settings-input">
@@ -463,6 +501,14 @@
                 <option value="unmute">Unmute Audio</option>
                 <option value="mute">Mute Audio</option>
                 <option value="none">Do Nothing</option>
+              </select>
+            </div>
+            <div class="settings-modal-field">
+              <label class="field-label" for="modal-audio-slidechange-input">On Slide Changed</label>
+              <select id="modal-audio-slidechange-input" class="settings-input">
+                <option value="none">Do Nothing</option>
+                <option value="mute">Mute Audio</option>
+                <option value="unmute">Unmute Audio</option>
               </select>
             </div>
           </div>
@@ -499,7 +545,17 @@
             <textarea id="modal-webhook-close-body" class="settings-textarea" rows="2" placeholder='{"event":"{event}","type":"{type}"}'></textarea>
           </div>
 
-          <span class="field-hint">Placeholders supported in URL &amp; body: {event}, {type}, {title}, {reference}</span>
+          <div class="settings-modal-field">
+            <label class="field-label" for="modal-webhook-slidechange-url">On Slide Changed URL (optional)</label>
+            <input type="text" id="modal-webhook-slidechange-url" class="settings-input" placeholder="e.g. http://127.0.0.1:8000/api/location/1/0/2/press">
+          </div>
+
+          <div class="settings-modal-field" id="wrap-webhook-slidechange-body">
+            <label class="field-label" for="modal-webhook-slidechange-body">Slide Changed Request Body (optional JSON or text)</label>
+            <textarea id="modal-webhook-slidechange-body" class="settings-textarea" rows="2" placeholder='{"event":"{event}","type":"{type}","title":"{title}","slideIndex":"{slideIndex}"}'></textarea>
+          </div>
+
+          <span class="field-hint">Placeholders supported in URL &amp; body: {event}, {type}, {title}, {reference}, {slideIndex}, {totalSlides}, {text}</span>
         </div>
 
         <!-- Shared Filter & Per-Action Delays -->
@@ -512,7 +568,7 @@
           </select>
         </div>
 
-        <div class="settings-modal-grid-2">
+        <div class="settings-modal-grid-3">
           <div class="settings-modal-field">
             <label class="field-label" for="modal-action-open-delay">Open Delay (ms)</label>
             <input type="number" id="modal-action-open-delay" class="settings-input" min="0" max="60000" step="50" value="0" placeholder="0">
@@ -520,6 +576,10 @@
           <div class="settings-modal-field">
             <label class="field-label" for="modal-action-close-delay">Close Delay (ms)</label>
             <input type="number" id="modal-action-close-delay" class="settings-input" min="0" max="60000" step="50" value="0" placeholder="0">
+          </div>
+          <div class="settings-modal-field">
+            <label class="field-label" for="modal-action-slidechange-delay">Slide Delay (ms)</label>
+            <input type="number" id="modal-action-slidechange-delay" class="settings-input" min="0" max="60000" step="50" value="0" placeholder="0">
           </div>
         </div>
 
