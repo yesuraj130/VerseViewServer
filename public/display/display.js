@@ -135,7 +135,7 @@ function renderDisplayState(state)
       }
       const plainLines = combinedItems.map(item => (item.isGap ? '' : item.plain));
       const secText = appendSecondaryBibleIfPresent(state);
-      adjustTypography(plainLines.length > 0 ? plainLines : lines, secText);
+      adjustTypography(plainLines.length > 0 ? plainLines : lines, secText, state.type === 'song');
     }
     else
     {
@@ -169,7 +169,7 @@ function renderDisplayState(state)
       // Adjust font scaling based on line count and max characters
       const plainLines = combinedItems.map(item => (item.isGap ? '' : item.plain));
       const secText = appendSecondaryBibleIfPresent(state);
-      adjustTypography(plainLines, secText);
+      adjustTypography(plainLines, secText, state.type === 'song');
     }
   }
 
@@ -286,7 +286,7 @@ function combineDisplayLines(items)
   });
 }
 
-function adjustTypography(lines, secondaryText = '')
+function adjustTypography(lines, secondaryText = '', isSong = false)
 {
   const lineCount = lines.length;
   let maxLineLength = 0;
@@ -347,6 +347,23 @@ function adjustTypography(lines, secondaryText = '')
   {
     el.style.fontSize = fontSize;
   });
+
+  if (
+    isSong &&
+    lineEls.length > 0 &&
+    typeof window.TextEmphasis !== 'undefined' &&
+    typeof window.TextEmphasis.shrinkOrphanWrappedLines === 'function'
+  )
+  {
+    const vpComp = window.getComputedStyle(viewport);
+    const padX = (parseFloat(vpComp.paddingLeft) || 0) + (parseFloat(vpComp.paddingRight) || 0);
+    const availW = Math.max(120, Math.min(viewport.clientWidth - padX, window.innerWidth * 0.90));
+    window.TextEmphasis.shrinkOrphanWrappedLines(lineEls, {
+      maxWidth: availW,
+      orphanMaxRatio: 0.15,
+      minScale: 0.80
+    });
+  }
 }
 
 // Fallback fetch in case socket hasn't emitted yet

@@ -704,6 +704,148 @@
     return result;
   }
 
+  /**
+   * Measures rendered visual lines inside a single text line element using DOM Ranges.
+   * Returns total visual line count and the rendered pixel width of the last visual line.
+   */
+  function measureVisualLines(el)
+  {
+    if (!el || typeof document === 'undefined' || typeof document.createRange !== 'function')
+    {
+      return { lineCount: 0, lastLineWidth: 0 };
+    }
+
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    const range = document.createRange();
+    const visualLines = [];
+    let node;
+
+    while ((node = walker.nextNode()))
+    {
+      const text = node.nodeValue || '';
+      const regex = /\S+/g;
+      let match;
+      while ((match = regex.exec(text)) !== null)
+      {
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const rects = range.getClientRects();
+        for (let r = 0; r < rects.length; r++)
+        {
+          const rect = rects[r];
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          const midY = rect.top + rect.height / 2;
+          let matched = null;
+          for (let l = 0; l < visualLines.length; l++)
+          {
+            const line = visualLines[l];
+            const tol = Math.max(4, Math.min(rect.height, line.height) * 0.55);
+            if (Math.abs(midY - line.midY) <= tol)
+            {
+              matched = line;
+              break;
+            }
+          }
+          if (matched)
+          {
+            matched.minLeft = Math.min(matched.minLeft, rect.left);
+            matched.maxRight = Math.max(matched.maxRight, rect.right);
+            matched.height = Math.max(matched.height, rect.height);
+          }
+          else
+          {
+            visualLines.push({
+              midY,
+              height: rect.height,
+              minLeft: rect.left,
+              maxRight: rect.right
+            });
+          }
+        }
+      }
+    }
+
+    if (visualLines.length === 0)
+    {
+      return { lineCount: 0, lastLineWidth: 0 };
+    }
+
+    visualLines.sort((a, b) => a.midY - b.midY);
+    const last = visualLines[visualLines.length - 1];
+    return {
+      lineCount: visualLines.length,
+      lastLineWidth: Math.max(0, last.maxRight - last.minLeft)
+    };
+  }
+
+  /**
+   * For wrapped song lines whose final visual line is narrow (<= orphanMaxRatio of maxWidth),
+   * slightly reduces that line's font size alone (down to minScale of its fitted size)
+   * so the orphan word/marker pulls up into the previous line.
+   */
+  function shrinkOrphanWrappedLines(lineEls, options = {})
+  {
+    if (!lineEls || lineEls.length === 0 || typeof window === 'undefined') return;
+
+    const maxWidth = Number(options.maxWidth) || 0;
+    if (maxWidth <= 0) return;
+
+    const orphanMaxRatio = (typeof options.orphanMaxRatio === 'number') ? options.orphanMaxRatio : 0.15;
+    const minScale = (typeof options.minScale === 'number') ? options.minScale : 0.80;
+    const orphanLimitPx = maxWidth * orphanMaxRatio;
+
+    for (let i = 0; i < lineEls.length; i++)
+    {
+      const el = lineEls[i];
+      if (!el || el.classList.contains('obs-line-gap') || el.classList.contains('display-line-gap')) continue;
+      if (!el.textContent || !el.textContent.trim()) continue;
+
+      const initial = measureVisualLines(el);
+      if (initial.lineCount < 2 || initial.lastLineWidth <= 0 || initial.lastLineWidth > orphanLimitPx)
+      {
+        continue;
+      }
+
+      const baseFontSize = parseFloat(window.getComputedStyle(el).fontSize) || 0;
+      if (baseFontSize <= 0) continue;
+
+      const origInlineFontSize = el.style.fontSize;
+      const targetLines = initial.lineCount - 1;
+      const minFontSize = Math.max(10, baseFontSize * minScale);
+      if (minFontSize >= baseFontSize) continue;
+
+      // Quick check: if it still wraps into the same number of lines at the floor, keep original size
+      el.style.fontSize = `${minFontSize}px`;
+      if (measureVisualLines(el).lineCount > targetLines)
+      {
+        el.style.fontSize = origInlineFontSize;
+        continue;
+      }
+
+      // Binary search in 0.5px steps for the largest size that eliminates the orphan line
+      let low = Math.round(minFontSize * 2);
+      let high = Math.floor(baseFontSize * 2) - 1;
+      let bestHalf = low;
+
+      while (low <= high)
+      {
+        const mid = Math.floor((low + high) / 2);
+        el.style.fontSize = `${mid / 2}px`;
+        if (measureVisualLines(el).lineCount <= targetLines)
+        {
+          bestHalf = mid;
+          low = mid + 1;
+        }
+        else
+        {
+          high = mid - 1;
+        }
+      }
+
+      el.style.fontSize = `${bestHalf / 2}px`;
+    }
+  }
+
   return {
     ALLOWED_COLORS,
     DEFAULT_COLOR,
@@ -721,6 +863,7 @@
     getEmphasizedPlainLines,
     renderEmphasizedInline,
     renderPresenterPreviewLines,
-    combineShortLinesForViewport
+    combineShortLinesForViewport,
+    shrinkOrphanWrappedLines
   };
 }));

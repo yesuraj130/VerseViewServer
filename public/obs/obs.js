@@ -207,7 +207,7 @@ const CONFIG = {
   }
 
   // Auto-fit font size algorithm for Mode 1 and Mode 3 (Full Screen)
-  function autoFitFullScreen(container, content) {
+  function autoFitFullScreen(container, content, isSong = false) {
     if (!container || !content) return;
     const cfg = CONFIG.fullScreen;
 
@@ -264,11 +264,25 @@ const CONFIG = {
     }
 
     applyFontSize(best);
+
+    if (
+      isSong &&
+      !hasTable &&
+      lineEls.length > 0 &&
+      typeof window.TextEmphasis !== 'undefined' &&
+      typeof window.TextEmphasis.shrinkOrphanWrappedLines === 'function'
+    ) {
+      window.TextEmphasis.shrinkOrphanWrappedLines(lineEls, {
+        maxWidth: maxW,
+        orphanMaxRatio: 0.15,
+        minScale: 0.80
+      });
+    }
   }
 
   // Auto-fit for Mode 2 (Lower Third / Bottom Dock)
   // Aligns to bottom with min and max font size, NO % calculation.
-  function autoFitLowerThird(card, content) {
+  function autoFitLowerThird(card, content, isSong = false) {
     if (!card || !content) return;
     const cfg = CONFIG.lowerThird;
 
@@ -305,6 +319,20 @@ const CONFIG = {
     }
 
     applyFontSize(best);
+
+    if (
+      isSong &&
+      !hasTable &&
+      lineEls.length > 0 &&
+      typeof window.TextEmphasis !== 'undefined' &&
+      typeof window.TextEmphasis.shrinkOrphanWrappedLines === 'function'
+    ) {
+      window.TextEmphasis.shrinkOrphanWrappedLines(lineEls, {
+        maxWidth: content.clientWidth || Math.max(100, window.innerWidth - 32),
+        orphanMaxRatio: 0.15,
+        minScale: 0.80
+      });
+    }
   }
   
 
@@ -405,7 +433,7 @@ const CONFIG = {
       }
 
       // Auto fit font size for full page
-      autoFitFullScreen(viewport, contentEl);
+      autoFitFullScreen(viewport, contentEl, state.type === 'song');
 
     } else if (mode === 2) {
       // ---------------------------------------------------------------------
@@ -469,7 +497,7 @@ const CONFIG = {
       }
 
       // Auto fit font size between minFontSize and maxFontSize for lower third
-      autoFitLowerThird(cardEl, contentEl);
+      autoFitLowerThird(cardEl, contentEl, state.type === 'song');
     }
   }
 
