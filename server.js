@@ -942,7 +942,15 @@ function getSongById(id)
   return stmtGetSongById.get(id);
 }
 
-const ALLOWED_EMPHASIS_COLORS = new Set(['blue', 'crimson', 'emerald', 'violet', 'amber']);
+const ALLOWED_EMPHASIS_COLORS = new Set([
+  'blue', 'crimson', 'emerald', 'violet', 'amber',
+  'teal', 'indigo', 'magenta', 'orange', 'gold',
+  'slate', 'white', 'black'
+]);
+const ALLOWED_EMPHASIS_FG_COLORS = new Set([
+  'yellow', 'gold', 'cyan', 'sky', 'lime', 'mint',
+  'orange', 'coral', 'rose', 'lavender', 'silver', 'black'
+]);
 const sessionEmphasisMap = new Map(); // In-memory session store: canonical slideKey -> sanitized emphasis
 
 function sanitizeEmphasis(raw)
@@ -973,8 +981,19 @@ function sanitizeEmphasis(raw)
       let e = parseInt(h.end, 10);
       if (!Number.isFinite(s) || !Number.isFinite(e) || s < 0 || e < 0) continue;
       if (s > e) { const tmp = s; s = e; e = tmp; }
-      const color = (typeof h.color === 'string' && ALLOWED_EMPHASIS_COLORS.has(h.color)) ? h.color : 'blue';
-      highlights.push({ start: s, end: e, color });
+      const color = (typeof h.color === 'string' && ALLOWED_EMPHASIS_COLORS.has(h.color)) ? h.color : null;
+      const fg = (typeof h.fg === 'string' && ALLOWED_EMPHASIS_FG_COLORS.has(h.fg)) ? h.fg : null;
+      const bold = Boolean(h.bold);
+      const italic = Boolean(h.italic);
+      const underline = Boolean(h.underline);
+      if (!color && !fg && !bold && !italic && !underline) continue;
+      const entry = { start: s, end: e };
+      if (color) entry.color = color;
+      if (fg) entry.fg = fg;
+      if (bold) entry.bold = true;
+      if (italic) entry.italic = true;
+      if (underline) entry.underline = true;
+      highlights.push(entry);
     }
   }
 

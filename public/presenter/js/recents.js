@@ -495,15 +495,19 @@ function renderRecentsTimeline()
           ? lines.map(line => `<div>${escapeHtml(line)}</div>`).join('')
           : '';
 
-        const fontStyle = item.font ? ` style="font-family: '${escapeHtml(item.font)}', var(--font-display);"` : '';
+        const effectiveFont = (typeof window.getEffectiveSongFont === 'function')
+          ? window.getEffectiveSongFont(item.font)
+          : (item.font || 'Baloo Thambi 2');
+        const fontStyle = ` style="font-family: '${escapeHtml(effectiveFont)}', 'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display);"`;
+        const titleFontStyle = ` style="font-family: 'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display);"`;
 
         cardInnerHtml = `
-          <div class="slide-card-content"${fontStyle}>
+          <div class="slide-card-content">
             <div class="slide-card-header-row">
-              <div class="verse-number song-recent-title">${escapeHtml(songTitle)}</div>
+              <div class="verse-number song-recent-title"${titleFontStyle}>${escapeHtml(songTitle)}</div>
               ${timeHtml}
             </div>
-            <div class="slide-card-snippet-content">${contentLinesHtml}</div>
+            <div class="slide-card-snippet-content"${fontStyle}>${contentLinesHtml}</div>
           </div>
         `;
       }

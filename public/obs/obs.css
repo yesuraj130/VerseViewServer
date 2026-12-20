@@ -392,11 +392,11 @@ body.obs-mode-3 {
 }
 
 /* ==========================================================================
-   OBS Live Text Emphasis (White Text + Broadcast-Safe Highlight Backgrounds)
+   OBS Live Text Emphasis (Independent BG, FG, Bold, Italic, Underline)
    ========================================================================== */
 mark.vv-hl {
   --vv-hl-bg: rgba(29, 78, 216, 0.94);
-  color: #ffffff !important;
+  color: #ffffff;
   background-color: transparent;
   background-image: linear-gradient(
     to bottom,
@@ -415,11 +415,55 @@ mark.vv-hl {
     0 1px 4px rgba(0, 0, 0, 0.9),
     0 0 2px rgba(0, 0, 0, 1);
 }
+mark.vv-hl.vv-hl-nobg {
+  background-image: none;
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+}
 mark.vv-hl-blue    { --vv-hl-bg: rgba(29, 78, 216, 0.94); }
 mark.vv-hl-crimson { --vv-hl-bg: rgba(190, 18, 60, 0.94); }
 mark.vv-hl-emerald { --vv-hl-bg: rgba(4, 120, 87, 0.94); }
 mark.vv-hl-violet  { --vv-hl-bg: rgba(109, 40, 217, 0.94); }
 mark.vv-hl-amber   { --vv-hl-bg: rgba(180, 83, 9, 0.95); }
+mark.vv-hl-teal    { --vv-hl-bg: rgba(15, 118, 110, 0.94); }
+mark.vv-hl-indigo  { --vv-hl-bg: rgba(67, 56, 202, 0.94); }
+mark.vv-hl-magenta { --vv-hl-bg: rgba(162, 28, 175, 0.94); }
+mark.vv-hl-orange  { --vv-hl-bg: rgba(234, 88, 12, 0.95); }
+mark.vv-hl-gold    { --vv-hl-bg: rgba(202, 138, 4, 0.96); }
+mark.vv-hl-slate   { --vv-hl-bg: rgba(51, 65, 85, 0.95); }
+mark.vv-hl-white   { --vv-hl-bg: rgba(255, 255, 255, 0.96); }
+mark.vv-hl-black   { --vv-hl-bg: rgba(0, 0, 0, 0.94); }
+
+/* Foreground (Text) Colors */
+.vv-fg-yellow   { color: #fef08a !important; }
+.vv-fg-gold     { color: #fbbf24 !important; }
+.vv-fg-cyan     { color: #22d3ee !important; }
+.vv-fg-sky      { color: #7dd3fc !important; }
+.vv-fg-lime     { color: #a3e635 !important; }
+.vv-fg-mint     { color: #6ee7b7 !important; }
+.vv-fg-orange   { color: #fb923c !important; }
+.vv-fg-coral    { color: #fb7185 !important; }
+.vv-fg-rose     { color: #f472b6 !important; }
+.vv-fg-lavender { color: #c4b5fd !important; }
+.vv-fg-silver   { color: #cbd5e1 !important; }
+.vv-fg-black    { color: #0f172a !important; text-shadow: none !important; }
+
+/* Independent Font Styles */
+.vv-hl-bold {
+  font-weight: 900 !important;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.04em currentColor;
+  letter-spacing: 0.01em;
+}
+.vv-hl-italic {
+  font-style: italic !important;
+}
+.vv-hl-underline {
+  text-decoration: underline !important;
+  text-decoration-thickness: 0.09em !important;
+  text-underline-offset: 0.14em !important;
+}
 
 .vv-partial-ellipsis {
   letter-spacing: 0.06em;

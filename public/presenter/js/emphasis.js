@@ -29,9 +29,16 @@
   let modalOpen = false;
   let modalTarget = null;       // { type, songId?, slideIndex?, verseInfo?, title, lines, rawSlide?, fontFamily? }
   let modalMode = 'highlight';  // 'highlight' | 'partial'
-  let activeColor = 'blue';
+  let activeStyle = {
+    color: 'blue',
+    fg: null,
+    bold: false,
+    italic: false,
+    underline: false
+  };
+  let openColorPicker = null; // 'bg' | 'fg' | null
   let localPartial = null;      // { start, end } | null
-  let localHighlights = new Map(); // wordIndex -> color
+  let localHighlights = new Map(); // wordIndex -> normalized style object
   let partialAnchorIdx = null;
   let totalWordCount = 0;
   let wasLiveWhenOpened = false;
@@ -165,9 +172,11 @@
     {
       norm.highlights.forEach((r) =>
       {
+        const style = TE.normalizeStyle(r);
+        if (!style) return;
         for (let w = r.start; w <= r.end; w++)
         {
-          localHighlights.set(w, r.color);
+          localHighlights.set(w, { ...style });
         }
       });
     }
@@ -746,12 +755,95 @@
     touchTapState = null;
     partialAnchorIdx = null;
     hlRangeAnchorIdx = null;
+    openColorPicker = null;
     remoteSlideChangedTo = null;
+    updateColorPickerMenusVisibility();
     clearApplyFeedback();
     dialogEl.style.display = 'none';
     if (wasOpen && window.DialogBackManager)
     {
       window.DialogBackManager.pop('emphasis-focus-dialog');
+    }
+  }
+
+  function updateColorPickerMenusVisibility()
+  {
+    const bgMenu = document.getElementById('em-bg-picker-menu');
+    const fgMenu = document.getElementById('em-fg-picker-menu');
+    const bgBtn = document.getElementById('em-bg-picker-btn');
+    const fgBtn = document.getElementById('em-fg-picker-btn');
+    const bgOpen = openColorPicker === 'bg';
+    const fgOpen = openColorPicker === 'fg';
+    if (bgMenu) bgMenu.style.display = bgOpen ? 'grid' : 'none';
+    if (fgMenu) fgMenu.style.display = fgOpen ? 'grid' : 'none';
+    if (bgBtn) bgBtn.setAttribute('aria-expanded', bgOpen ? 'true' : 'false');
+    if (fgBtn) fgBtn.setAttribute('aria-expanded', fgOpen ? 'true' : 'false');
+  }
+
+  function buildColorPickerMenus()
+  {
+    const TE = getTE();
+    if (!TE) return;
+
+    const bgMenu = document.getElementById('em-bg-picker-menu');
+    if (bgMenu)
+    {
+      let html = `<button type="button" class="em-picker-option is-none" data-bg="" role="menuitem" title="No background">
+        <span class="em-picker-option-swatch is-none"></span>
+        <span class="em-picker-option-label">None</span>
+      </button>`;
+      TE.COLOR_PALETTE.forEach((c) =>
+      {
+        const sw = c.swatch || c.bg;
+        const borderCls = c.id === 'white' ? ' is-light' : '';
+        html += `<button type="button" class="em-picker-option" data-bg="${TE.escapeHtml(c.id)}" role="menuitem" title="${TE.escapeHtml(c.label)}">
+          <span class="em-picker-option-swatch${borderCls}" style="background-color: ${sw};"></span>
+          <span class="em-picker-option-label">${TE.escapeHtml(c.label)}</span>
+        </button>`;
+      });
+      bgMenu.innerHTML = html;
+      bgMenu.querySelectorAll('.em-picker-option').forEach((btn) =>
+      {
+        btn.addEventListener('click', (e) =>
+        {
+          e.stopPropagation();
+          const val = btn.getAttribute('data-bg');
+          activeStyle.color = val ? val : null;
+          openColorPicker = null;
+          updateColorPickerMenusVisibility();
+          renderModalContents();
+        });
+      });
+    }
+
+    const fgMenu = document.getElementById('em-fg-picker-menu');
+    if (fgMenu)
+    {
+      let html = `<button type="button" class="em-picker-option is-none" data-fg="" role="menuitem" title="Default text color (white)">
+        <span class="em-picker-option-swatch is-default-fg">A</span>
+        <span class="em-picker-option-label">Default</span>
+      </button>`;
+      TE.FG_COLOR_PALETTE.forEach((c) =>
+      {
+        const darkBgCls = c.id === 'black' ? ' is-dark-text' : '';
+        html += `<button type="button" class="em-picker-option" data-fg="${TE.escapeHtml(c.id)}" role="menuitem" title="${TE.escapeHtml(c.label)}">
+          <span class="em-picker-option-swatch is-fg${darkBgCls}" style="color: ${c.color};">A</span>
+          <span class="em-picker-option-label">${TE.escapeHtml(c.label)}</span>
+        </button>`;
+      });
+      fgMenu.innerHTML = html;
+      fgMenu.querySelectorAll('.em-picker-option').forEach((btn) =>
+      {
+        btn.addEventListener('click', (e) =>
+        {
+          e.stopPropagation();
+          const val = btn.getAttribute('data-fg');
+          activeStyle.fg = val ? val : null;
+          openColorPicker = null;
+          updateColorPickerMenusVisibility();
+          renderModalContents();
+        });
+      });
     }
   }
 
@@ -818,11 +910,90 @@
       partialBadge.style.display = localPartial ? 'inline-flex' : 'none';
     }
 
-    // Color swatch active states
-    dialogEl.querySelectorAll('.em-color-swatch').forEach((btn) =>
+    // BG & FG picker trigger states + active swatch markers
+    const bgSwatchEl = document.getElementById('em-bg-picker-swatch');
+    const bgLabelEl = document.getElementById('em-bg-picker-label');
+    if (activeStyle.color)
     {
-      btn.classList.toggle('active', btn.getAttribute('data-color') === activeColor);
-    });
+      const foundBg = TE.COLOR_PALETTE.find((c) => c.id === activeStyle.color);
+      if (bgSwatchEl)
+      {
+        bgSwatchEl.className = activeStyle.color === 'white' ? 'em-picker-swatch is-light' : 'em-picker-swatch';
+        bgSwatchEl.style.backgroundColor = foundBg ? (foundBg.swatch || foundBg.bg) : '';
+      }
+      if (bgLabelEl) bgLabelEl.textContent = foundBg ? foundBg.label : activeStyle.color;
+    }
+    else
+    {
+      if (bgSwatchEl)
+      {
+        bgSwatchEl.className = 'em-picker-swatch is-none';
+        bgSwatchEl.style.backgroundColor = '';
+      }
+      if (bgLabelEl) bgLabelEl.textContent = 'None';
+    }
+
+    const fgSwatchEl = document.getElementById('em-fg-picker-swatch');
+    const fgLabelEl = document.getElementById('em-fg-picker-label');
+    if (activeStyle.fg)
+    {
+      const foundFg = TE.FG_COLOR_PALETTE.find((c) => c.id === activeStyle.fg);
+      if (fgSwatchEl)
+      {
+        fgSwatchEl.className = activeStyle.fg === 'black' ? 'em-picker-swatch is-fg is-dark-text' : 'em-picker-swatch is-fg';
+        fgSwatchEl.style.color = foundFg ? foundFg.color : '#ffffff';
+      }
+      if (fgLabelEl) fgLabelEl.textContent = foundFg ? foundFg.label : activeStyle.fg;
+    }
+    else
+    {
+      if (fgSwatchEl)
+      {
+        fgSwatchEl.className = 'em-picker-swatch is-default';
+        fgSwatchEl.style.color = '';
+      }
+      if (fgLabelEl) fgLabelEl.textContent = 'Default';
+    }
+
+    const bgMenu = document.getElementById('em-bg-picker-menu');
+    if (bgMenu)
+    {
+      const curBg = activeStyle.color || '';
+      bgMenu.querySelectorAll('.em-picker-option').forEach((btn) =>
+      {
+        btn.classList.toggle('active', (btn.getAttribute('data-bg') || '') === curBg);
+      });
+    }
+    const fgMenu = document.getElementById('em-fg-picker-menu');
+    if (fgMenu)
+    {
+      const curFg = activeStyle.fg || '';
+      fgMenu.querySelectorAll('.em-picker-option').forEach((btn) =>
+      {
+        btn.classList.toggle('active', (btn.getAttribute('data-fg') || '') === curFg);
+      });
+    }
+
+    // Bold / Italic / Underline toggle states
+    const btnBold = document.getElementById('em-style-bold');
+    const btnItalic = document.getElementById('em-style-italic');
+    const btnUnderline = document.getElementById('em-style-underline');
+    if (btnBold)
+    {
+      btnBold.classList.toggle('active', Boolean(activeStyle.bold));
+      btnBold.setAttribute('aria-pressed', activeStyle.bold ? 'true' : 'false');
+    }
+    if (btnItalic)
+    {
+      btnItalic.classList.toggle('active', Boolean(activeStyle.italic));
+      btnItalic.setAttribute('aria-pressed', activeStyle.italic ? 'true' : 'false');
+    }
+    if (btnUnderline)
+    {
+      btnUnderline.classList.toggle('active', Boolean(activeStyle.underline));
+      btnUnderline.setAttribute('aria-pressed', activeStyle.underline ? 'true' : 'false');
+    }
+    updateColorPickerMenusVisibility();
 
     if (btnClearHl) btnClearHl.disabled = hlCount === 0;
     if (btnResetFull) btnResetFull.disabled = !localPartial && partialAnchorIdx === null;
@@ -921,10 +1092,10 @@
 
         const idx = tok.wordIndex;
         const classes = ['em-word'];
-        const hlColor = localHighlights.get(idx);
-        if (hlColor)
+        const hlStyle = localHighlights.get(idx);
+        if (hlStyle)
         {
-          classes.push('em-word-hl', `vv-hl-${hlColor}`);
+          classes.push(...TE.getStyleClasses(hlStyle, 'em-word-hl'));
         }
         if (localPartial)
         {
@@ -978,11 +1149,13 @@
 
   function applyPaintToWord(wordIdx)
   {
-    if (wordIdx < 0 || wordIdx >= totalWordCount) return;
+    const TE = getTE();
+    if (!TE || wordIdx < 0 || wordIdx >= totalWordCount) return;
     if (wordIdx === lastPaintedWordIdx) return;
     lastPaintedWordIdx = wordIdx;
 
-    if (paintAction === 'remove')
+    const normActive = TE.normalizeStyle(activeStyle);
+    if (paintAction === 'remove' || !normActive)
     {
       if (localHighlights.has(wordIdx))
       {
@@ -992,9 +1165,9 @@
     }
     else
     {
-      if (localHighlights.get(wordIdx) !== activeColor)
+      if (!TE.stylesEqual(localHighlights.get(wordIdx), normActive))
       {
-        localHighlights.set(wordIdx, activeColor);
+        localHighlights.set(wordIdx, { ...normActive });
         paintTouched = true;
       }
     }
@@ -1004,7 +1177,8 @@
 
   function handleHighlightRangeTap(wordIdx)
   {
-    if (wordIdx < 0 || wordIdx >= totalWordCount) return;
+    const TE = getTE();
+    if (!TE || wordIdx < 0 || wordIdx >= totalWordCount) return;
 
     if (hlRangeAnchorIdx === null)
     {
@@ -1015,7 +1189,12 @@
 
     const start = Math.min(hlRangeAnchorIdx, wordIdx);
     const end = Math.max(hlRangeAnchorIdx, wordIdx);
-    const shouldRemove = localHighlights.get(hlRangeAnchorIdx) === activeColor && localHighlights.get(wordIdx) === activeColor;
+    const normActive = TE.normalizeStyle(activeStyle);
+    const activeKey = normActive ? TE.getStyleKey(normActive) : '';
+    const shouldRemove = !activeKey || (
+      TE.getStyleKey(localHighlights.get(hlRangeAnchorIdx)) === activeKey &&
+      TE.getStyleKey(localHighlights.get(wordIdx)) === activeKey
+    );
     hlRangeAnchorIdx = null;
 
     for (let i = start; i <= end; i++)
@@ -1026,7 +1205,7 @@
       }
       else
       {
-        localHighlights.set(i, activeColor);
+        localHighlights.set(i, { ...normActive });
       }
     }
 
@@ -1103,10 +1282,12 @@
         }
 
         // Highlight mode (mouse/pen): drag-to-paint or click-to-toggle
+        const TE = getTE();
+        const activeKey = TE ? TE.getStyleKey(activeStyle) : '';
         isPainting = true;
         paintTouched = false;
         lastPaintedWordIdx = -1;
-        paintAction = (localHighlights.get(wordIdx) === activeColor) ? 'remove' : 'add';
+        paintAction = (!activeKey || (TE && TE.getStyleKey(localHighlights.get(wordIdx)) === activeKey)) ? 'remove' : 'add';
         applyPaintToWord(wordIdx);
       });
 
@@ -1159,7 +1340,9 @@
             }
             else
             {
-              paintAction = (localHighlights.get(tap.wordIdx) === activeColor) ? 'remove' : 'add';
+              const TE = getTE();
+              const activeKey = TE ? TE.getStyleKey(activeStyle) : '';
+              paintAction = (!activeKey || (TE && TE.getStyleKey(localHighlights.get(tap.wordIdx)) === activeKey)) ? 'remove' : 'add';
               lastPaintedWordIdx = -1;
               applyPaintToWord(tap.wordIdx);
             }
@@ -1188,6 +1371,7 @@
       {
         modalMode = 'highlight';
         partialAnchorIdx = null;
+        openColorPicker = null;
         renderModalContents();
       });
     }
@@ -1197,6 +1381,7 @@
       {
         modalMode = 'partial';
         hlRangeAnchorIdx = null;
+        openColorPicker = null;
         renderModalContents();
       });
     }
@@ -1223,19 +1408,67 @@
       });
     }
 
-    // Color Swatches
-    dialogEl.querySelectorAll('.em-color-swatch').forEach((btn) =>
+    // BG & FG Dropdown Color Pickers
+    buildColorPickerMenus();
+
+    const bgPickerBtn = document.getElementById('em-bg-picker-btn');
+    const fgPickerBtn = document.getElementById('em-fg-picker-btn');
+    if (bgPickerBtn)
     {
-      btn.addEventListener('click', () =>
+      bgPickerBtn.addEventListener('click', (e) =>
       {
-        const color = btn.getAttribute('data-color');
-        if (color)
-        {
-          activeColor = color;
-          renderModalContents();
-        }
+        e.stopPropagation();
+        openColorPicker = openColorPicker === 'bg' ? null : 'bg';
+        updateColorPickerMenusVisibility();
       });
+    }
+    if (fgPickerBtn)
+    {
+      fgPickerBtn.addEventListener('click', (e) =>
+      {
+        e.stopPropagation();
+        openColorPicker = openColorPicker === 'fg' ? null : 'fg';
+        updateColorPickerMenusVisibility();
+      });
+    }
+
+    dialogEl.addEventListener('click', (e) =>
+    {
+      if (openColorPicker && !e.target.closest('.em-color-picker'))
+      {
+        openColorPicker = null;
+        updateColorPickerMenusVisibility();
+      }
     });
+
+    // Independent Bold / Italic / Underline Toggles
+    const btnBold = document.getElementById('em-style-bold');
+    const btnItalic = document.getElementById('em-style-italic');
+    const btnUnderline = document.getElementById('em-style-underline');
+    if (btnBold)
+    {
+      btnBold.addEventListener('click', () =>
+      {
+        activeStyle.bold = !activeStyle.bold;
+        renderModalContents();
+      });
+    }
+    if (btnItalic)
+    {
+      btnItalic.addEventListener('click', () =>
+      {
+        activeStyle.italic = !activeStyle.italic;
+        renderModalContents();
+      });
+    }
+    if (btnUnderline)
+    {
+      btnUnderline.addEventListener('click', () =>
+      {
+        activeStyle.underline = !activeStyle.underline;
+        renderModalContents();
+      });
+    }
 
     // Clear Highlights
     const btnClearHl = document.getElementById('em-btn-clear-hl');

@@ -491,12 +491,29 @@
         <!-- Highlight Mode Tools -->
         <div class="em-tools-row" id="em-tools-highlight">
           <div class="em-swatches-group">
-            <span class="em-swatch-label">Color:</span>
-            <button type="button" class="em-color-swatch em-swatch-blue active" data-color="blue" title="Royal Blue (White Text)" aria-label="Royal Blue"></button>
-            <button type="button" class="em-color-swatch em-swatch-crimson" data-color="crimson" title="Crimson (White Text)" aria-label="Crimson"></button>
-            <button type="button" class="em-color-swatch em-swatch-emerald" data-color="emerald" title="Emerald (White Text)" aria-label="Emerald"></button>
-            <button type="button" class="em-color-swatch em-swatch-violet" data-color="violet" title="Violet (White Text)" aria-label="Violet"></button>
-            <button type="button" class="em-color-swatch em-swatch-amber" data-color="amber" title="Burnt Amber (White Text)" aria-label="Burnt Amber"></button>
+            <div class="em-color-picker" id="em-bg-picker">
+              <button type="button" class="em-picker-trigger" id="em-bg-picker-btn" aria-haspopup="true" aria-expanded="false" title="Background color">
+                <span class="em-picker-swatch" id="em-bg-picker-swatch"></span>
+                <span class="em-picker-text">BG: <span id="em-bg-picker-label">Blue</span></span>
+                <span class="em-picker-caret" aria-hidden="true">&#9662;</span>
+              </button>
+              <div class="em-picker-menu" id="em-bg-picker-menu" role="menu" aria-label="Background color" style="display: none;"></div>
+            </div>
+
+            <div class="em-color-picker" id="em-fg-picker">
+              <button type="button" class="em-picker-trigger" id="em-fg-picker-btn" aria-haspopup="true" aria-expanded="false" title="Text color">
+                <span class="em-picker-swatch is-default" id="em-fg-picker-swatch">A</span>
+                <span class="em-picker-text">Text: <span id="em-fg-picker-label">Default</span></span>
+                <span class="em-picker-caret" aria-hidden="true">&#9662;</span>
+              </button>
+              <div class="em-picker-menu" id="em-fg-picker-menu" role="menu" aria-label="Text color" style="display: none;"></div>
+            </div>
+
+            <div class="em-style-toggles" role="group" aria-label="Text styles">
+              <button type="button" class="em-style-btn em-style-bold" id="em-style-bold" title="Extra Bold" aria-pressed="false">B</button>
+              <button type="button" class="em-style-btn em-style-italic" id="em-style-italic" title="Italic" aria-pressed="false">I</button>
+              <button type="button" class="em-style-btn em-style-underline" id="em-style-underline" title="Underline" aria-pressed="false">U</button>
+            </div>
           </div>
           <div class="em-tools-actions">
             <div class="em-select-mode-toggle" role="group" aria-label="Highlight selection mode">

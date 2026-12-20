@@ -23,15 +23,47 @@
 {
   'use strict';
 
-  const ALLOWED_COLORS = ['blue', 'crimson', 'emerald', 'violet', 'amber'];
+  const ALLOWED_COLORS = [
+    'blue', 'crimson', 'emerald', 'violet', 'amber',
+    'teal', 'indigo', 'magenta', 'orange', 'gold',
+    'slate', 'white', 'black'
+  ];
   const DEFAULT_COLOR = 'blue';
 
+  const ALLOWED_FG_COLORS = [
+    'yellow', 'gold', 'cyan', 'sky', 'lime', 'mint',
+    'orange', 'coral', 'rose', 'lavender', 'silver', 'black'
+  ];
+
   const COLOR_PALETTE = [
-    { id: 'blue', label: 'Royal Blue', bg: 'rgba(29, 78, 216, 0.92)' },
-    { id: 'crimson', label: 'Crimson', bg: 'rgba(190, 18, 60, 0.92)' },
-    { id: 'emerald', label: 'Emerald', bg: 'rgba(4, 120, 87, 0.92)' },
-    { id: 'violet', label: 'Violet', bg: 'rgba(109, 40, 217, 0.92)' },
-    { id: 'amber', label: 'Burnt Amber', bg: 'rgba(180, 83, 9, 0.94)' }
+    { id: 'blue', label: 'Royal Blue', bg: 'rgba(29, 78, 216, 0.92)', swatch: '#1d4ed8' },
+    { id: 'crimson', label: 'Crimson', bg: 'rgba(190, 18, 60, 0.92)', swatch: '#be123c' },
+    { id: 'emerald', label: 'Emerald', bg: 'rgba(4, 120, 87, 0.92)', swatch: '#047857' },
+    { id: 'violet', label: 'Violet', bg: 'rgba(109, 40, 217, 0.92)', swatch: '#6d28d9' },
+    { id: 'amber', label: 'Burnt Amber', bg: 'rgba(180, 83, 9, 0.94)', swatch: '#b45309' },
+    { id: 'teal', label: 'Teal', bg: 'rgba(15, 118, 110, 0.92)', swatch: '#0f766e' },
+    { id: 'indigo', label: 'Indigo', bg: 'rgba(67, 56, 202, 0.92)', swatch: '#4338ca' },
+    { id: 'magenta', label: 'Magenta', bg: 'rgba(162, 28, 175, 0.92)', swatch: '#a21caf' },
+    { id: 'orange', label: 'Orange', bg: 'rgba(234, 88, 12, 0.94)', swatch: '#ea580c' },
+    { id: 'gold', label: 'Gold', bg: 'rgba(202, 138, 4, 0.95)', swatch: '#ca8a04' },
+    { id: 'slate', label: 'Dark Slate', bg: 'rgba(51, 65, 85, 0.94)', swatch: '#334155' },
+    { id: 'white', label: 'White', bg: 'rgba(255, 255, 255, 0.95)', swatch: '#ffffff' },
+    { id: 'black', label: 'Black', bg: 'rgba(0, 0, 0, 0.92)', swatch: '#000000' }
+  ];
+
+  const FG_COLOR_PALETTE = [
+    { id: 'yellow', label: 'Yellow', color: '#fef08a' },
+    { id: 'gold', label: 'Gold', color: '#fbbf24' },
+    { id: 'cyan', label: 'Cyan', color: '#22d3ee' },
+    { id: 'sky', label: 'Sky Blue', color: '#7dd3fc' },
+    { id: 'lime', label: 'Lime', color: '#a3e635' },
+    { id: 'mint', label: 'Mint', color: '#6ee7b7' },
+    { id: 'orange', label: 'Orange', color: '#fb923c' },
+    { id: 'coral', label: 'Coral', color: '#fb7185' },
+    { id: 'rose', label: 'Rose', color: '#f472b6' },
+    { id: 'lavender', label: 'Lavender', color: '#c4b5fd' },
+    { id: 'silver', label: 'Silver', color: '#cbd5e1' },
+    { id: 'black', label: 'Black', color: '#0f172a' }
   ];
 
   function escapeHtml(str)
@@ -45,6 +77,24 @@
       .replace(/'/g, '&#039;');
   }
 
+  function sanitizeBgColor(color)
+  {
+    if (typeof color === 'string' && ALLOWED_COLORS.includes(color))
+    {
+      return color;
+    }
+    return null;
+  }
+
+  function sanitizeFgColor(fg)
+  {
+    if (typeof fg === 'string' && ALLOWED_FG_COLORS.includes(fg))
+    {
+      return fg;
+    }
+    return null;
+  }
+
   function sanitizeColor(color)
   {
     if (typeof color === 'string' && ALLOWED_COLORS.includes(color))
@@ -52,6 +102,76 @@
       return color;
     }
     return DEFAULT_COLOR;
+  }
+
+  /**
+   * Normalizes a highlight style (legacy color string or style object).
+   * Returns null if no visual option is enabled.
+   */
+  function normalizeStyle(raw)
+  {
+    if (!raw) return null;
+    if (typeof raw === 'string')
+    {
+      const c = sanitizeBgColor(raw);
+      return c ? { color: c, fg: null, bold: false, italic: false, underline: false } : null;
+    }
+    if (typeof raw !== 'object') return null;
+
+    const color = sanitizeBgColor(raw.color);
+    const fg = sanitizeFgColor(raw.fg);
+    const bold = Boolean(raw.bold);
+    const italic = Boolean(raw.italic);
+    const underline = Boolean(raw.underline);
+
+    if (!color && !fg && !bold && !italic && !underline)
+    {
+      return null;
+    }
+    return { color, fg, bold, italic, underline };
+  }
+
+  function getStyleKey(style)
+  {
+    const s = normalizeStyle(style);
+    if (!s) return '';
+    return `c:${s.color || ''}|f:${s.fg || ''}|b:${s.bold ? 1 : 0}|i:${s.italic ? 1 : 0}|u:${s.underline ? 1 : 0}`;
+  }
+
+  function stylesEqual(a, b)
+  {
+    return getStyleKey(a) === getStyleKey(b);
+  }
+
+  function buildRangeObject(start, end, style)
+  {
+    const obj = { start, end };
+    if (style.color) obj.color = style.color;
+    if (style.fg) obj.fg = style.fg;
+    if (style.bold) obj.bold = true;
+    if (style.italic) obj.italic = true;
+    if (style.underline) obj.underline = true;
+    return obj;
+  }
+
+  function getStyleClasses(style, baseClass = 'vv-hl')
+  {
+    const s = normalizeStyle(style);
+    if (!s) return [];
+    const classes = [baseClass];
+    if (s.color)
+    {
+      classes.push(`vv-hl-${s.color}`);
+    }
+    else if (baseClass === 'vv-hl')
+    {
+      classes.push('vv-hl-nobg');
+    }
+    if (s.fg) classes.push(`vv-fg-${s.fg}`);
+    if (s.bold) classes.push('vv-hl-bold');
+    if (s.italic) classes.push('vv-hl-italic');
+    if (s.underline) classes.push('vv-hl-underline');
+    return classes;
   }
 
   /**
@@ -132,7 +252,7 @@
   }
 
   /**
-   * Compacts a wordIndex -> color map into minimal contiguous ranges.
+   * Compacts a wordIndex -> style map into minimal contiguous ranges.
    */
   function compressWordColorMap(wordMap, totalWords)
   {
@@ -140,37 +260,42 @@
     if (!wordMap) return ranges;
 
     let currentStart = -1;
-    let currentColor = null;
+    let currentStyle = null;
+    let currentKey = '';
 
     for (let i = 0; i < totalWords; i++)
     {
-      const color = (wordMap instanceof Map) ? wordMap.get(i) : wordMap[i];
-      if (color)
+      const rawStyle = (wordMap instanceof Map) ? wordMap.get(i) : wordMap[i];
+      const safeStyle = normalizeStyle(rawStyle);
+      if (safeStyle)
       {
-        const safeColor = sanitizeColor(color);
+        const key = getStyleKey(safeStyle);
         if (currentStart === -1)
         {
           currentStart = i;
-          currentColor = safeColor;
+          currentStyle = safeStyle;
+          currentKey = key;
         }
-        else if (safeColor !== currentColor)
+        else if (key !== currentKey)
         {
-          ranges.push({ start: currentStart, end: i - 1, color: currentColor });
+          ranges.push(buildRangeObject(currentStart, i - 1, currentStyle));
           currentStart = i;
-          currentColor = safeColor;
+          currentStyle = safeStyle;
+          currentKey = key;
         }
       }
       else if (currentStart !== -1)
       {
-        ranges.push({ start: currentStart, end: i - 1, color: currentColor });
+        ranges.push(buildRangeObject(currentStart, i - 1, currentStyle));
         currentStart = -1;
-        currentColor = null;
+        currentStyle = null;
+        currentKey = '';
       }
     }
 
     if (currentStart !== -1)
     {
-      ranges.push({ start: currentStart, end: totalWords - 1, color: currentColor });
+      ranges.push(buildRangeObject(currentStart, totalWords - 1, currentStyle));
     }
 
     return ranges;
@@ -217,17 +342,18 @@
         if (s > e) { const tmp = s; s = e; e = tmp; }
         s = Math.max(0, Math.min(maxIdx, s));
         e = Math.max(0, Math.min(maxIdx, e));
-        const color = sanitizeColor(h.color);
+        const style = normalizeStyle(h);
+        if (!style) continue;
         if (hasCount)
         {
           for (let w = s; w <= e; w++)
           {
-            wordMap.set(w, color);
+            wordMap.set(w, style);
           }
         }
         else
         {
-          highlights.push({ start: s, end: e, color });
+          highlights.push(buildRangeObject(s, e, style));
         }
       }
 
@@ -273,9 +399,11 @@
     for (let i = 0; i < norm.highlights.length; i++)
     {
       const r = norm.highlights[i];
+      const style = normalizeStyle(r);
+      if (!style) continue;
       for (let w = r.start; w <= r.end; w++)
       {
-        map.set(w, r.color);
+        map.set(w, style);
       }
     }
     return map;
@@ -336,10 +464,12 @@
           if (tok.wordIndex >= visStart && tok.wordIndex <= visEnd)
           {
             seenWordInLine = true;
+            const style = colorMap.get(tok.wordIndex) || null;
             filteredTokens.push({
               text: tok.text,
               wordIndex: tok.wordIndex,
-              color: colorMap.get(tok.wordIndex) || null
+              style,
+              styleKey: style ? getStyleKey(style) : ''
             });
           }
         }
@@ -361,7 +491,8 @@
             filteredTokens.push({
               text: tok.text,
               wordIndex: -1,
-              color: null
+              style: null,
+              styleKey: ''
             });
           }
         }
@@ -369,44 +500,47 @@
 
       if (filteredTokens.length === 0) continue;
 
-      // Render line HTML, merging adjacent words of the same highlight color (and spaces between them)
+      // Render line HTML, merging adjacent words of the same highlight style (and spaces between them)
       let htmlParts = [];
       let plainParts = [];
-      let openColor = null;
+      let openStyleKey = '';
 
       for (let i = 0; i < filteredTokens.length; i++)
       {
         const tok = filteredTokens[i];
         plainParts.push(tok.text);
 
-        let effectiveColor = tok.color;
-        if (tok.wordIndex === -1 && openColor)
+        let effectiveStyle = tok.style;
+        let effectiveStyleKey = tok.styleKey;
+        if (tok.wordIndex === -1 && openStyleKey)
         {
-          // Keep highlight continuous across whitespace if the very next word has the same highlight color
+          // Keep highlight continuous across whitespace if the very next word has the exact same style
           const nextTok = filteredTokens[i + 1];
-          if (nextTok && nextTok.color === openColor)
+          if (nextTok && nextTok.styleKey === openStyleKey)
           {
-            effectiveColor = openColor;
+            effectiveStyle = nextTok.style;
+            effectiveStyleKey = openStyleKey;
           }
         }
 
-        if (effectiveColor !== openColor)
+        if (effectiveStyleKey !== openStyleKey)
         {
-          if (openColor)
+          if (openStyleKey)
           {
             htmlParts.push('</mark>');
           }
-          if (effectiveColor)
+          if (effectiveStyleKey && effectiveStyle)
           {
-            htmlParts.push(`<mark class="vv-hl vv-hl-${effectiveColor}">`);
+            const cls = getStyleClasses(effectiveStyle, 'vv-hl').join(' ');
+            htmlParts.push(`<mark class="${cls}">`);
           }
-          openColor = effectiveColor;
+          openStyleKey = effectiveStyleKey;
         }
 
         htmlParts.push(escapeHtml(tok.text));
       }
 
-      if (openColor)
+      if (openStyleKey)
       {
         htmlParts.push('</mark>');
       }
@@ -502,10 +636,12 @@
 
       const tokens = lineObj.tokens;
       const tokenStates = new Array(tokens.length);
+      const tokenStyles = new Array(tokens.length);
 
       for (let ti = 0; ti < tokens.length; ti++)
       {
         const tok = tokens[ti];
+        tokenStyles[ti] = null;
         if (tok.wordIndex >= 0)
         {
           if (hasPartial && (tok.wordIndex < visStart || tok.wordIndex > visEnd))
@@ -514,8 +650,16 @@
           }
           else
           {
-            const c = colorMap.get(tok.wordIndex);
-            tokenStates[ti] = c ? `hl:${c}` : 'plain';
+            const style = colorMap.get(tok.wordIndex);
+            if (style)
+            {
+              tokenStates[ti] = `hl:${getStyleKey(style)}`;
+              tokenStyles[ti] = style;
+            }
+            else
+            {
+              tokenStates[ti] = 'plain';
+            }
           }
         }
         else
@@ -531,6 +675,7 @@
       {
         const tok = tokens[ti];
         let effectiveState = tokenStates[ti];
+        let effectiveStyle = tokenStyles[ti];
 
         if (effectiveState === 'space')
         {
@@ -538,15 +683,18 @@
           if (openState !== 'plain')
           {
             let nextWordState = 'plain';
+            let nextWordStyle = null;
             for (let k = ti + 1; k < tokens.length; k++)
             {
               if (tokens[k].wordIndex >= 0)
               {
                 nextWordState = tokenStates[k];
+                nextWordStyle = tokenStyles[k];
                 break;
               }
             }
             effectiveState = (nextWordState === openState) ? openState : 'plain';
+            effectiveStyle = (effectiveState === openState) ? nextWordStyle : null;
           }
           else
           {
@@ -569,10 +717,10 @@
           {
             htmlParts.push('<span class="vv-card-dimmed">');
           }
-          else if (effectiveState.startsWith('hl:'))
+          else if (effectiveState.startsWith('hl:') && effectiveStyle)
           {
-            const color = effectiveState.slice(3);
-            htmlParts.push(`<mark class="vv-hl vv-hl-${color}">`);
+            const cls = getStyleClasses(effectiveStyle, 'vv-hl').join(' ');
+            htmlParts.push(`<mark class="${cls}">`);
           }
           openState = effectiveState;
         }
@@ -848,10 +996,18 @@
 
   return {
     ALLOWED_COLORS,
+    ALLOWED_FG_COLORS,
     DEFAULT_COLOR,
     COLOR_PALETTE,
+    FG_COLOR_PALETTE,
     escapeHtml,
+    sanitizeBgColor,
+    sanitizeFgColor,
     sanitizeColor,
+    normalizeStyle,
+    getStyleKey,
+    stylesEqual,
+    getStyleClasses,
     getSlideKey,
     tokenizeLines,
     compressWordColorMap,

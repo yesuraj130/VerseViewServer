@@ -1026,9 +1026,137 @@ function renderBibleChaptersList(chaptersCount)
   }
 }
 
+let versePresentPopup = null;
+let versePresentPopupVerseNum = 0;
+let versePresentPopupIgnoreScrollUntil = 0;
+let isVersePresentPopupDocListenersBound = false;
+
+function hideVersePresentPopup()
+{
+  if (versePresentPopup)
+  {
+    versePresentPopup.style.display = 'none';
+  }
+  versePresentPopupVerseNum = 0;
+}
+
+function ensureVersePresentPopup()
+{
+  if (!versePresentPopup)
+  {
+    versePresentPopup = document.createElement('div');
+    versePresentPopup.id = 'bible-verse-present-popup';
+    versePresentPopup.className = 'bible-verse-present-popup';
+    versePresentPopup.setAttribute('role', 'dialog');
+    versePresentPopup.setAttribute('aria-label', 'Present verse');
+
+    const presentBtn = document.createElement('button');
+    presentBtn.type = 'button';
+    presentBtn.className = 'bible-verse-present-btn';
+    presentBtn.textContent = 'Present';
+    presentBtn.addEventListener('click', (e) =>
+    {
+      e.stopPropagation();
+      const vNum = versePresentPopupVerseNum;
+      hideVersePresentPopup();
+      if (vNum > 0)
+      {
+        presentBibleVerse({
+          versionId: selectedBibleVersionId,
+          bookNum: Number(selectedBookNumber) || 1,
+          chNum: Number(selectedChapterNumber) || 1,
+          verseNum: vNum
+        });
+      }
+    });
+
+    versePresentPopup.appendChild(presentBtn);
+    document.body.appendChild(versePresentPopup);
+  }
+
+  if (!isVersePresentPopupDocListenersBound)
+  {
+    isVersePresentPopupDocListenersBound = true;
+
+    document.addEventListener('pointerdown', (e) =>
+    {
+      if (!versePresentPopup || versePresentPopup.style.display === 'none') return;
+      if (e.target && e.target.closest && (
+        e.target.closest('#bible-verse-present-popup') ||
+        e.target.closest('#bible-verses-list .number-button')
+      ))
+      {
+        return;
+      }
+      // Hide without blocking or preventing the target element's click (e.g. slide deck cards)
+      hideVersePresentPopup();
+    }, true);
+
+    document.addEventListener('keydown', (e) =>
+    {
+      if (e.key === 'Escape' && versePresentPopup && versePresentPopup.style.display !== 'none')
+      {
+        hideVersePresentPopup();
+      }
+    });
+
+    window.addEventListener('resize', () =>
+    {
+      if (versePresentPopup && versePresentPopup.style.display !== 'none')
+      {
+        hideVersePresentPopup();
+      }
+    });
+  }
+
+  if (bibleVersesList && !bibleVersesList._vvPopupScrollBound)
+  {
+    bibleVersesList._vvPopupScrollBound = true;
+    bibleVersesList.addEventListener('scroll', () =>
+    {
+      if (Date.now() > versePresentPopupIgnoreScrollUntil)
+      {
+        hideVersePresentPopup();
+      }
+    }, { passive: true });
+  }
+
+  return versePresentPopup;
+}
+
+function showVersePresentPopup(anchorBtn, verseNumber)
+{
+  if (!anchorBtn) return;
+  const popup = ensureVersePresentPopup();
+  versePresentPopupVerseNum = Number(verseNumber) || 0;
+  versePresentPopupIgnoreScrollUntil = Date.now() + 200;
+
+  popup.style.visibility = 'hidden';
+  popup.style.display = 'inline-flex';
+
+  const rect = anchorBtn.getBoundingClientRect();
+  const popW = popup.offsetWidth || 78;
+  const popH = popup.offsetHeight || 34;
+
+  let left = rect.right + 8;
+  if (left + popW > window.innerWidth - 8)
+  {
+    left = rect.left - popW - 8;
+  }
+  left = Math.max(8, Math.min(left, window.innerWidth - popW - 8));
+
+  let top = rect.top + (rect.height / 2) - (popH / 2);
+  top = Math.max(8, Math.min(top, window.innerHeight - popH - 8));
+
+  popup.style.left = `${Math.round(left)}px`;
+  popup.style.top = `${Math.round(top)}px`;
+  popup.style.visibility = 'visible';
+}
+
 function renderBibleVersesList(versesCount)
 {
   if (!bibleVersesList) return;
+  hideVersePresentPopup();
   bibleVersesList.innerHTML = '';
 
   const liveVerse = getLiveBibleVerseInfo();
@@ -1051,10 +1179,13 @@ function renderBibleVersesList(versesCount)
 
     verseButton.addEventListener('click', () =>
     {
-      if (selectedVerseNumber === verseNumber) return;
-      selectBibleVerse(verseNumber, true);
-      scrollToIndexInList(bibleVersesList, verseNumber - 1);
-      smoothScrollToIndexInList(slideDeckBible, verseNumber - 1);
+      if (selectedVerseNumber !== verseNumber)
+      {
+        selectBibleVerse(verseNumber, true);
+        scrollToIndexInList(bibleVersesList, verseNumber - 1);
+        smoothScrollToIndexInList(slideDeckBible, verseNumber - 1);
+      }
+      showVersePresentPopup(verseButton, verseNumber);
     });
 
     bibleVersesList.appendChild(verseButton);

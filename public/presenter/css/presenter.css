@@ -2965,43 +2965,261 @@ mark.search-match-hl
 {
   display: flex;
   align-items: center;
-  gap: 7px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.em-swatch-label
+.em-color-picker
 {
+  position: relative;
+}
+
+.em-picker-trigger
+{
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.em-picker-trigger:hover,
+.em-picker-trigger[aria-expanded="true"]
+{
+  background: #273549;
+  border-color: #38bdf8;
+}
+
+.em-picker-swatch
+{
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.em-picker-swatch.is-light
+{
+  border-color: rgba(15, 23, 42, 0.55);
+}
+
+.em-picker-swatch.is-none
+{
+  background:
+    linear-gradient(
+      135deg,
+      transparent 44%,
+      #ef4444 44%,
+      #ef4444 56%,
+      transparent 56%
+    ),
+    #0f172a;
+}
+
+.em-picker-swatch.is-default
+{
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.em-picker-swatch.is-fg
+{
+  background: #0f172a;
+}
+
+.em-picker-swatch.is-fg.is-dark-text
+{
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.45);
+}
+
+.em-picker-caret
+{
+  font-size: 9px;
   color: #94a3b8;
+  margin-left: 1px;
+}
+
+.em-picker-menu
+{
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 40;
+  min-width: 248px;
+  max-width: min(300px, 86vw);
+  padding: 6px;
+  border-radius: 7px;
+  background: #0f172a;
+  border: 1px solid #475569;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.em-picker-option
+{
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 11.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.em-picker-option:hover
+{
+  background: rgba(51, 65, 85, 0.7);
+}
+
+.em-picker-option.active
+{
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.7);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.em-picker-option-swatch
+{
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.em-picker-option-swatch.is-light
+{
+  border-color: rgba(15, 23, 42, 0.55);
+}
+
+.em-picker-option-swatch.is-none
+{
+  background:
+    linear-gradient(
+      135deg,
+      transparent 44%,
+      #ef4444 44%,
+      #ef4444 56%,
+      transparent 56%
+    ),
+    #0b1120;
+}
+
+.em-picker-option-swatch.is-default-fg
+{
+  background: #0b1120;
+  color: #ffffff;
+}
+
+.em-picker-option-swatch.is-fg
+{
+  background: #0b1120;
+}
+
+.em-picker-option-swatch.is-fg.is-dark-text
+{
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.45);
+}
+
+.em-picker-option-label
+{
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.em-style-toggles
+{
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0.65);
+}
+
+.em-style-btn
+{
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border: none;
+  border-right: 1px solid rgba(148, 163, 184, 0.18);
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.em-style-btn:last-child
+{
+  border-right: none;
+}
+
+.em-style-btn.em-style-bold
+{
+  font-weight: 900;
+}
+
+.em-style-btn.em-style-italic
+{
+  font-style: italic;
+  font-weight: 600;
+  font-family: Georgia, serif;
+}
+
+.em-style-btn.em-style-underline
+{
+  text-decoration: underline;
   font-weight: 600;
 }
 
-.em-color-swatch
+.em-style-btn:hover
 {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.28);
-  cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  background: rgba(51, 65, 85, 0.65);
+  color: #ffffff;
 }
 
-.em-color-swatch:hover
+.em-style-btn.active
 {
-  transform: scale(1.1);
+  background: var(--color-blue);
+  color: #ffffff;
 }
-
-.em-color-swatch.active
-{
-  border-color: #ffffff;
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.85);
-  transform: scale(1.12);
-}
-
-.em-swatch-blue    { background-color: #1d4ed8; }
-.em-swatch-crimson { background-color: #be123c; }
-.em-swatch-emerald { background-color: #047857; }
-.em-swatch-violet  { background-color: #6d28d9; }
-.em-swatch-amber   { background-color: #b45309; }
 
 .em-partial-hint
 {
@@ -3095,7 +3313,7 @@ mark.search-match-hl
 
 .em-word.em-word-hl
 {
-  color: #ffffff !important;
+  color: #ffffff;
 }
 
 .em-word.em-word-hl.vv-hl-blue    { background-color: rgba(29, 78, 216, 0.92); }
@@ -3103,6 +3321,14 @@ mark.search-match-hl
 .em-word.em-word-hl.vv-hl-emerald { background-color: rgba(4, 120, 87, 0.92); }
 .em-word.em-word-hl.vv-hl-violet  { background-color: rgba(109, 40, 217, 0.92); }
 .em-word.em-word-hl.vv-hl-amber   { background-color: rgba(180, 83, 9, 0.94); }
+.em-word.em-word-hl.vv-hl-teal    { background-color: rgba(15, 118, 110, 0.92); }
+.em-word.em-word-hl.vv-hl-indigo  { background-color: rgba(67, 56, 202, 0.92); }
+.em-word.em-word-hl.vv-hl-magenta { background-color: rgba(162, 28, 175, 0.92); }
+.em-word.em-word-hl.vv-hl-orange  { background-color: rgba(234, 88, 12, 0.94); }
+.em-word.em-word-hl.vv-hl-gold    { background-color: rgba(202, 138, 4, 0.95); }
+.em-word.em-word-hl.vv-hl-slate   { background-color: rgba(51, 65, 85, 0.94); }
+.em-word.em-word-hl.vv-hl-white   { background-color: rgba(255, 255, 255, 0.95); }
+.em-word.em-word-hl.vv-hl-black   { background-color: rgba(0, 0, 0, 0.92); }
 
 .em-word.em-word-outside
 {
@@ -3764,4 +3990,42 @@ mark.search-match-hl
   box-shadow: inset 3px 0 0 var(--color-blue-light);
 }
 
+/* Floating quick-present tooltip for Bible verse number selection */
+.bible-verse-present-popup
+{
+  position: fixed;
+  z-index: 1200;
+  display: none;
+  align-items: center;
+  padding: 4px;
+  background: var(--bg-card, #1e293b);
+  border: 1px solid var(--border-subtle, #334155);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.bible-verse-present-btn
+{
+  background: var(--color-green, #16a34a);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: filter 0.12s ease;
+}
+
+.bible-verse-present-btn:hover
+{
+  filter: brightness(1.1);
+}
+
+.bible-verse-present-btn:active
+{
+  filter: brightness(0.95);
+}
 
