@@ -564,10 +564,14 @@ function updateVirtualSongList(force = false)
     let previewLineHtml = '&nbsp;';
     if (isContentSearchMode && song.matchedLine)
     {
-      const highlightedMatch = (currentSearchQuery && window.TamilPhonetic)
-        ? window.TamilPhonetic.highlightMatchedCharacters(song.matchedLine, currentSearchQuery)
-        : escapeHtml(song.matchedLine);
       const slideBadge = song.matchedSlideIndex ? `<span style="opacity: 0.75; font-size: 10px; margin-right: 4px;">[S${song.matchedSlideIndex}]</span>` : '';
+      const badgeText = song.matchedSlideIndex ? `[S${song.matchedSlideIndex}] ` : '';
+      const containerW = songListContainer.clientWidth || 0;
+      const badgeW = badgeText ? measurePreviewTextWidth(badgeText, `10px ${songFontFamily}`) : 0;
+      const availPreviewW = Math.max(80, containerW - 20 - badgeW);
+      const highlightedMatch = (currentSearchQuery && window.TamilPhonetic)
+        ? formatSearchPreviewLineHtml(song.matchedLine, currentSearchQuery, availPreviewW, songFontFamily)
+        : escapeHtml(song.matchedLine);
       previewLineHtml = `${slideBadge}${highlightedMatch}`;
     }
     else if (song.firstLine)
@@ -832,16 +836,13 @@ function renderSongSlides(song)
     else
     {
       const lines = slide.lines || [];
-      cardContentHtml = lines.map(line => {
+      const highlightedLines = (currentSearchQuery && window.TamilPhonetic)
+        ? highlightSlideLines(lines, currentSearchQuery)
+        : lines.map(l => escapeHtml(l));
+      cardContentHtml = lines.map((line, idx) => {
         const trimmed = line ? line.trim() : '';
         if (!trimmed) return `<div class="slide-line-gap">&nbsp;</div>`;
-        
-        // Highlight matched search characters on slides if in content search mode or query active
-        const highlightedLine = (currentSearchQuery && window.TamilPhonetic)
-          ? window.TamilPhonetic.highlightMatchedCharacters(line, currentSearchQuery)
-          : escapeHtml(line);
-
-        return `<div>${highlightedLine}</div>`;
+        return `<div>${highlightedLines[idx]}</div>`;
       }).join('');
     }
 
@@ -1180,6 +1181,237 @@ function initSongSearchEvents()
   }
 }
 //#endregion
+
+const SEARCH_TOKEN_SEP_REGEX_SOURCE = '[\\s,;:.!?"\'()\\[\\]{}<>\\/\\\\|\\-_=+~`@#$%^&]+';
+let previewMeasureCanvasCtx = null;
+
+function measurePreviewTextWidth(text, fontSpec)
+{
+  if (!text) return 0;
+  try
+  {
+    if (!previewMeasureCanvasCtx)
+    {
+      const canvas = document.createElement('canvas');
+      previewMeasureCanvasCtx = canvas.getContext('2d');
+    }
+    if (!previewMeasureCanvasCtx) return 0;
+    previewMeasureCanvasCtx.font = fontSpec;
+    return previewMeasureCanvasCtx.measureText(text).width;
+  }
+  catch (e)
+  {
+    return 0;
+  }
+}
+
+function escapeRegexChars(str)
+{
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function findSearchHighlightRanges(text, query)
+{
+  const ranges = [];
+  if (!text || !query || !query.trim() || !window.TamilPhonetic) return ranges;
+
+  const matchRes = window.TamilPhonetic.matchContiguousPhoneticPhrase(text, query);
+  if (!matchRes.matched) return ranges;
+
+  if (matchRes.matchedTokens && matchRes.matchedTokens.length > 0)
+  {
+    const cleanTokens = matchRes.matchedTokens
+      .map(tok => String(tok).replace(/<[^>]*>/g, '').trim())
+      .filter(Boolean)
+      .map(escapeRegexChars);
+
+    if (cleanTokens.length > 0)
+    {
+      try
+      {
+        const phraseRegex = new RegExp(cleanTokens.join(SEARCH_TOKEN_SEP_REGEX_SOURCE), 'gi');
+        let m;
+        while ((m = phraseRegex.exec(text)) !== null)
+        {
+          if (m[0].length === 0) break;
+          ranges.push([m.index, m.index + m[0].length]);
+        }
+        if (ranges.length > 0) return ranges;
+      }
+      catch (e) {}
+    }
+  }
+
+  const wordTokens = (matchRes.matchedWordTokens && matchRes.matchedWordTokens.length > 0)
+    ? matchRes.matchedWordTokens
+    : matchRes.matchedTokens;
+
+  if (wordTokens && wordTokens.length > 0)
+  {
+    const cleanWords = wordTokens
+      .map(tok => String(tok).replace(/<[^>]*>/g, '').trim())
+      .filter(Boolean)
+      .map(escapeRegexChars);
+
+    if (cleanWords.length > 0)
+    {
+      try
+      {
+        const wordRegex = new RegExp(cleanWords.join('|'), 'gi');
+        let m;
+        while ((m = wordRegex.exec(text)) !== null)
+        {
+          if (m[0].length === 0) break;
+          ranges.push([m.index, m.index + m[0].length]);
+        }
+        if (ranges.length > 0) return ranges;
+      }
+      catch (e) {}
+    }
+  }
+
+  try
+  {
+    const qClean = escapeRegexChars(query.trim());
+    const directRegex = new RegExp(qClean, 'gi');
+    let m;
+    while ((m = directRegex.exec(text)) !== null)
+    {
+      if (m[0].length === 0) break;
+      ranges.push([m.index, m.index + m[0].length]);
+    }
+  }
+  catch (e) {}
+
+  return ranges;
+}
+
+function mergeHighlightRanges(ranges)
+{
+  if (ranges.length <= 1) return ranges;
+  const sorted = ranges.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged = [sorted[0].slice()];
+  for (let i = 1; i < sorted.length; i++)
+  {
+    const prev = merged[merged.length - 1];
+    const cur = sorted[i];
+    if (cur[0] <= prev[1])
+    {
+      prev[1] = Math.max(prev[1], cur[1]);
+    }
+    else
+    {
+      merged.push(cur.slice());
+    }
+  }
+  return merged;
+}
+
+function applyHighlightRangesToSlice(fullText, sliceStart, sliceEnd, mergedRanges)
+{
+  let html = '';
+  let cursor = sliceStart;
+
+  for (let i = 0; i < mergedRanges.length; i++)
+  {
+    let rStart = Math.max(sliceStart, mergedRanges[i][0]);
+    let rEnd = Math.min(sliceEnd, mergedRanges[i][1]);
+    if (rStart >= rEnd) continue;
+
+    while (rStart < rEnd && /\s/.test(fullText[rStart])) rStart++;
+    while (rEnd > rStart && /\s/.test(fullText[rEnd - 1])) rEnd--;
+    if (rStart >= rEnd) continue;
+
+    if (rStart > cursor)
+    {
+      html += escapeHtml(fullText.slice(cursor, rStart));
+    }
+    html += `<mark class="search-match-hl">${escapeHtml(fullText.slice(rStart, rEnd))}</mark>`;
+    cursor = rEnd;
+  }
+
+  if (cursor < sliceEnd)
+  {
+    html += escapeHtml(fullText.slice(cursor, sliceEnd));
+  }
+
+  return html;
+}
+
+function formatSearchPreviewLineHtml(text, query, availWidthPx, fontFamily)
+{
+  if (!text) return '';
+  if (!query || !window.TamilPhonetic) return escapeHtml(text);
+
+  const merged = mergeHighlightRanges(findSearchHighlightRanges(text, query));
+  if (merged.length === 0)
+  {
+    return escapeHtml(text);
+  }
+
+  const firstStart = merged[0][0];
+  const firstEnd = merged[0][1];
+  const prefix = text.slice(0, firstStart);
+  const beforeWords = prefix.trim() ? prefix.trim().split(/\s+/).filter(Boolean) : [];
+
+  if (beforeWords.length > 1 && availWidthPx > 0)
+  {
+    const widthUpToMatch = measurePreviewTextWidth(text.slice(0, firstEnd), `11px ${fontFamily}`);
+    if (widthUpToMatch > availWidthPx)
+    {
+      const oneWordBefore = beforeWords[beforeWords.length - 1];
+      const matchTailHtml = applyHighlightRangesToSlice(text, firstStart, text.length, merged);
+      return `... ${escapeHtml(oneWordBefore)} ${matchTailHtml}`;
+    }
+  }
+
+  return applyHighlightRangesToSlice(text, 0, text.length, merged);
+}
+
+function highlightSlideLines(lines, query)
+{
+  if (!Array.isArray(lines) || lines.length === 0) return [];
+  if (!query || !window.TamilPhonetic) return lines.map(l => escapeHtml(l));
+
+  const lineRanges = [];
+  const parts = [];
+  let offset = 0;
+
+  for (let i = 0; i < lines.length; i++)
+  {
+    const lineStr = lines[i] ? String(lines[i]) : '';
+    if (!lineStr.trim())
+    {
+      lineRanges.push(null);
+      continue;
+    }
+    if (parts.length > 0)
+    {
+      parts.push('\n');
+      offset += 1;
+    }
+    const start = offset;
+    parts.push(lineStr);
+    offset += lineStr.length;
+    lineRanges.push([start, offset]);
+  }
+
+  const joined = parts.join('');
+  if (!joined) return lines.map(l => escapeHtml(l));
+
+  const merged = mergeHighlightRanges(findSearchHighlightRanges(joined, query));
+  if (merged.length === 0)
+  {
+    return lines.map(l => escapeHtml(l));
+  }
+
+  return lines.map((line, i) =>
+  {
+    const lr = lineRanges[i];
+    if (!lr) return escapeHtml(line);
+    return applyHighlightRangesToSlice(joined, lr[0], lr[1], merged);
+  });
+}
 
 function escapeHtml(str)
 {

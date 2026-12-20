@@ -2230,13 +2230,50 @@ app.get('/api/songs/search', (req, res) =>
               }
               matchedTerm = matchedWords.join(' ') || q;
 
-              // Find specific line within this slide for preview snippet
+              // Find specific line(s) within this slide for preview snippet
               if (Array.isArray(s.lines) && s.lines.length > 0)
               {
-                const qTermLower = qLower.replace(/\*/g, '').trim();
-                if (qTermLower)
+                if (!slideMatch.isTextMatch)
                 {
-                  matchedLine = s.lines.find(l => typeof l === 'string' && l.toLowerCase().includes(qTermLower)) || '';
+                  const relStart = slideMatch.relativeStart || 0;
+                  const mLen = Math.max(1, slideMatch.matchLength || 1);
+                  const relEnd = relStart + mLen - 1;
+                  let tokenCursor = 0;
+                  let startLineIdx = -1;
+                  let endLineIdx = -1;
+
+                  for (let li = 0; li < s.lines.length; li++)
+                  {
+                    const lineTokCount = tokenizeText(s.lines[li]).length;
+                    if (lineTokCount === 0) continue;
+                    const lineStartTok = tokenCursor;
+                    const lineEndTok = tokenCursor + lineTokCount - 1;
+                    if (startLineIdx === -1 && relStart >= lineStartTok && relStart <= lineEndTok)
+                    {
+                      startLineIdx = li;
+                    }
+                    if (relEnd >= lineStartTok && relEnd <= lineEndTok)
+                    {
+                      endLineIdx = li;
+                      break;
+                    }
+                    tokenCursor += lineTokCount;
+                  }
+
+                  if (startLineIdx !== -1)
+                  {
+                    const finalEndIdx = (endLineIdx !== -1 && endLineIdx >= startLineIdx) ? endLineIdx : startLineIdx;
+                    matchedLine = s.lines.slice(startLineIdx, finalEndIdx + 1).join(' ');
+                  }
+                }
+
+                if (!matchedLine)
+                {
+                  const qTermLower = qLower.replace(/\*/g, '').trim();
+                  if (qTermLower)
+                  {
+                    matchedLine = s.lines.find(l => typeof l === 'string' && l.toLowerCase().includes(qTermLower)) || '';
+                  }
                 }
                 if (!matchedLine)
                 {
