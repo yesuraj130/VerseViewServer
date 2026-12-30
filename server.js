@@ -39,8 +39,8 @@ app.use(compression({
   threshold: 1024 // Only compress text payloads >= 1 KB
 }));
 
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 const server = http.createServer(app);
 
 // Dedicated Background Worker Thread for Offloading CPU-Heavy Search Operations
@@ -176,13 +176,54 @@ try
       notes TEXT,
       tags TEXT,
       lyrics TEXT,
-      lyrics2 TEXT
+      lyrics2 TEXT,
+      alt_titles TEXT,
+      slidelabels TEXT,
+      categories TEXT,
+      writer TEXT,
+      composer TEXT,
+      singer TEXT,
+      year INTEGER,
+      language TEXT,
+      source_name TEXT,
+      source_slug TEXT,
+      source_url TEXT,
+      source_updated TEXT,
+      yt_lyrics_sync TEXT
     );
   `);
+
+  // Safe idempotent migration for existing songs.db files (preserves all existing rows and IDs)
+  const existingSmCols = new Set(
+    smDb.prepare('PRAGMA table_info(sm)').all().map(col => col.name)
+  );
+  const newSmColumns = [
+    ['alt_titles', 'TEXT'],
+    ['slidelabels', 'TEXT'],
+    ['categories', 'TEXT'],
+    ['writer', 'TEXT'],
+    ['composer', 'TEXT'],
+    ['singer', 'TEXT'],
+    ['year', 'INTEGER'],
+    ['language', 'TEXT'],
+    ['source_name', 'TEXT'],
+    ['source_slug', 'TEXT'],
+    ['source_url', 'TEXT'],
+    ['source_updated', 'TEXT'],
+    ['yt_lyrics_sync', 'TEXT']
+  ];
+  for (const [colName, colType] of newSmColumns)
+  {
+    if (!existingSmCols.has(colName))
+    {
+      smDb.exec(`ALTER TABLE sm ADD COLUMN ${colName} ${colType}`);
+      console.log(`[Migration] Added column sm.${colName} (${colType})`);
+    }
+  }
 }
 catch (e)
 {
-  // Ignore if already existing or read-only
+  console.error('[Migration] Warning initializing sm table:', e);
 }
 
 // ---------------------------------------------------------------------------
@@ -2433,6 +2474,345 @@ function buildSongDetailResponse(songId)
 }
 
 let stmtGetSongFullById = null;
+
+// ---------------------------------------------------------------------------
+// Song JSON Export & Import Apply Endpoints (Diff/compare runs client-side)
+// ---------------------------------------------------------------------------
+const SM_JSON_ARRAY_FIELDS = new Set(['alt_titles', 'slidelabels', 'categories', 'yt_lyrics_sync']);
+const SM_IMPORT_WRITABLE_FIELDS = [
+  'name', 'cat', 'font', 'font2', 'timestamp', 'yvideo', 'bkgndfname', 'key',
+  'copy', 'notes', 'lyrics', 'lyrics2', 'title2', 'tags', 'slideseq', 'rating',
+  'chordsavailable', 'usagecount', 'subcat',
+  'alt_titles', 'slidelabels', 'categories', 'writer', 'composer', 'singer',
+  'year', 'language', 'source_name', 'source_slug', 'source_url', 'source_updated',
+  'yt_lyrics_sync'
+];
+
+function parseJsonColumnForExport(val)
+{
+  if (val === null || val === undefined || val === '') return null;
+  if (typeof val !== 'string') return val;
+  try
+  {
+    return JSON.parse(val);
+  }
+  catch (_)
+  {
+    return val;
+  }
+}
+
+function serializeColumnForImport(field, val)
+{
+  if (val === undefined) return undefined;
+  if (val === null) return null;
+  if (SM_JSON_ARRAY_FIELDS.has(field))
+  {
+    if (typeof val === 'string')
+    {
+      const trimmed = val.trim();
+      if (!trimmed) return null;
+      return trimmed;
+    }
+    return JSON.stringify(val);
+  }
+  if (field === 'year' || field === 'rating' || field === 'usagecount')
+  {
+    if (val === '' || val === null) return null;
+    const num = Number(val);
+    return Number.isFinite(num) ? Math.trunc(num) : null;
+  }
+  if (field === 'chordsavailable')
+  {
+    if (val === '' || val === null) return null;
+    if (typeof val === 'boolean') return val ? 1 : 0;
+    return val;
+  }
+  if (typeof val === 'object')
+  {
+    return JSON.stringify(val);
+  }
+  return String(val);
+}
+
+function createSongsDbBackup()
+{
+  const backupsDir = path.join(dataDir, 'backups');
+  if (!fs.existsSync(backupsDir))
+  {
+    fs.mkdirSync(backupsDir, { recursive: true });
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const backupFileName = `songs-backup-${stamp}.db`;
+  const backupPath = path.join(backupsDir, backupFileName);
+  const safeSqlPath = backupPath.replace(/'/g, "''");
+
+  try
+  {
+    smDb.exec(`VACUUM INTO '${safeSqlPath}'`);
+  }
+  catch (_)
+  {
+    smDb.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    fs.copyFileSync(smDbPath, backupPath);
+  }
+  return backupFileName;
+}
+
+app.get('/api/songs/export', (req, res) =>
+{
+  try
+  {
+    const colInfo = smDb.prepare('PRAGMA table_info(sm)').all();
+    const availableCols = colInfo.map(c => c.name);
+    const rows = smDb.prepare(`SELECT ${availableCols.map(c => `"${c}"`).join(', ')} FROM sm ORDER BY id ASC`).all();
+
+    const songs = rows.map(row =>
+    {
+      const obj = {};
+      for (const col of availableCols)
+      {
+        obj[col] = SM_JSON_ARRAY_FIELDS.has(col)
+          ? parseJsonColumnForExport(row[col])
+          : (row[col] === undefined ? null : row[col]);
+      }
+      return obj;
+    });
+
+    const payload = {
+      format: 'verseview-songs',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      songCount: songs.length,
+      fields: availableCols,
+      songs
+    };
+
+    if (req.query.download === '1' || req.query.download === 'true')
+    {
+      const dateTag = new Date().toISOString().slice(0, 10);
+      res.setHeader('Content-Disposition', `attachment; filename="verseview-songs-${dateTag}.json"`);
+    }
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.json(payload);
+  }
+  catch (err)
+  {
+    console.error('[Export] Failed to export songs:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/songs/import/apply', (req, res) =>
+{
+  const actions = req.body && Array.isArray(req.body.actions) ? req.body.actions : null;
+  if (!actions)
+  {
+    return res.status(400).json({ error: 'Invalid payload: expected { actions: [...] }' });
+  }
+  if (actions.length === 0)
+  {
+    return res.json({
+      success: true,
+      backupFile: null,
+      inserted: 0,
+      overwritten: 0,
+      skipped: 0,
+      errors: [],
+      totalSongs: songSearchIndex.size
+    });
+  }
+
+  let backupFile = null;
+  try
+  {
+    backupFile = createSongsDbBackup();
+  }
+  catch (backupErr)
+  {
+    console.error('[Import] Backup failed before apply:', backupErr);
+    return res.status(500).json({ error: 'Failed to create safety backup before import: ' + backupErr.message });
+  }
+
+  const availableCols = new Set(smDb.prepare('PRAGMA table_info(sm)').all().map(c => c.name));
+  const writableCols = SM_IMPORT_WRITABLE_FIELDS.filter(c => availableCols.has(c));
+
+  const stmtCheckId = smDb.prepare('SELECT id FROM sm WHERE id = ?');
+  const stmtFindMaxId = smDb.prepare('SELECT MAX(id) as maxId FROM sm');
+
+  let inserted = 0;
+  let overwritten = 0;
+  let skipped = 0;
+  const errors = [];
+
+  let inTx = false;
+  try
+  {
+    smDb.exec('BEGIN TRANSACTION');
+    inTx = true;
+
+    for (let idx = 0; idx < actions.length; idx++)
+    {
+      const item = actions[idx];
+      if (!item || typeof item !== 'object' || !item.song || typeof item.song !== 'object')
+      {
+        skipped++;
+        errors.push(`Item #${idx + 1}: missing song payload`);
+        continue;
+      }
+
+      const actionType = item.action;
+      const song = item.song;
+
+      if (actionType === 'insert')
+      {
+        const cols = [];
+        const vals = [];
+
+        const rawId = Number(song.id);
+        if (item.preserveId && Number.isInteger(rawId) && rawId > 0)
+        {
+          const exists = stmtCheckId.get(rawId);
+          if (!exists)
+          {
+            cols.push('id');
+            vals.push(rawId);
+          }
+        }
+
+        for (const col of writableCols)
+        {
+          if (Object.prototype.hasOwnProperty.call(song, col))
+          {
+            const serialized = serializeColumnForImport(col, song[col]);
+            if (serialized !== undefined)
+            {
+              cols.push(col);
+              vals.push(serialized);
+            }
+          }
+        }
+
+        if (!cols.includes('name') || !String(vals[cols.indexOf('name')] || '').trim())
+        {
+          skipped++;
+          errors.push(`Item #${idx + 1}: skipped insert because song title (name) is empty`);
+          continue;
+        }
+
+        if (!cols.includes('lyrics'))
+        {
+          cols.push('lyrics');
+          vals.push('');
+        }
+        if (!cols.includes('timestamp'))
+        {
+          cols.push('timestamp');
+          vals.push(new Date().toLocaleString('en-US', { hour12: false }));
+        }
+
+        const placeholders = cols.map(() => '?').join(', ');
+        const colSql = cols.map(c => `"${c}"`).join(', ');
+        smDb.prepare(`INSERT INTO sm (${colSql}) VALUES (${placeholders})`).run(...vals);
+        inserted++;
+      }
+      else if (actionType === 'overwrite')
+      {
+        const targetId = Number(item.targetId);
+        if (!Number.isInteger(targetId) || targetId <= 0)
+        {
+          skipped++;
+          errors.push(`Item #${idx + 1}: invalid targetId for overwrite`);
+          continue;
+        }
+        const exists = stmtCheckId.get(targetId);
+        if (!exists)
+        {
+          skipped++;
+          errors.push(`Item #${idx + 1}: target song ID ${targetId} no longer exists`);
+          continue;
+        }
+
+        const setClauses = [];
+        const vals = [];
+        for (const col of writableCols)
+        {
+          if (Object.prototype.hasOwnProperty.call(song, col))
+          {
+            const serialized = serializeColumnForImport(col, song[col]);
+            if (serialized !== undefined)
+            {
+              if (col === 'name' && !String(serialized || '').trim()) continue;
+              setClauses.push(`"${col}" = ?`);
+              vals.push(serialized);
+            }
+          }
+        }
+
+        if (setClauses.length === 0)
+        {
+          skipped++;
+          continue;
+        }
+
+        vals.push(targetId);
+        smDb.prepare(`UPDATE sm SET ${setClauses.join(', ')} WHERE id = ?`).run(...vals);
+        overwritten++;
+      }
+      else
+      {
+        skipped++;
+      }
+    }
+
+    // Keep sqlite_sequence synced if any explicit IDs were inserted
+    try
+    {
+      const maxRow = stmtFindMaxId.get();
+      if (maxRow && maxRow.maxId)
+      {
+        smDb.prepare("UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = 'sm'").run(Number(maxRow.maxId));
+      }
+    }
+    catch (_) {}
+
+    smDb.exec('COMMIT');
+    inTx = false;
+  }
+  catch (txErr)
+  {
+    if (inTx)
+    {
+      try { smDb.exec('ROLLBACK'); } catch (_) {}
+    }
+    console.error('[Import] Transaction rolled back:', txErr);
+    return res.status(500).json({ error: 'Import failed and was rolled back (backup saved): ' + txErr.message, backupFile });
+  }
+
+  initSongSearchIndex();
+  clearCleanerCache();
+  try
+  {
+    io.emit('songs:changed', {
+      action: 'import',
+      inserted,
+      overwritten,
+      total: songSearchIndex.size
+    });
+  }
+  catch (_) {}
+
+  res.json({
+    success: true,
+    backupFile,
+    inserted,
+    overwritten,
+    skipped,
+    errors,
+    totalSongs: songSearchIndex.size
+  });
+});
+
 app.get('/api/songs/:id', (req, res) =>
 {
   try
@@ -4225,6 +4605,13 @@ app.get(['/bible-comparer', '/bible-comparer/'], (req, res) =>
 {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.sendFile(path.join(__dirname, 'public', 'bible-comparer', 'index.html'));
+});
+
+// Song JSON Importer & Exporter (Client-Side Diff & Per-Song Decisions)
+app.get(['/importer', '/importer/'], (req, res) =>
+{
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.sendFile(path.join(__dirname, 'public', 'importer', 'index.html'));
 });
 
 // Application Settings & Font Mapper

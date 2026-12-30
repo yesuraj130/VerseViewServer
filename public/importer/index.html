@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <title>Song JSON Importer &amp; Exporter — VerseView</title>
+  <meta name="description" content="Export and Import Songs JSON with Client-Side Diff and Per-Song Import Decisions">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/hub.css">
+  <link rel="stylesheet" href="/css/cleaner.css">
+  <link rel="stylesheet" href="/comparer/comparer.css">
+  <link rel="stylesheet" href="/importer/importer.css">
+</head>
+<body>
+  <div class="comparer-container">
+    <!-- Top Header -->
+    <header class="comparer-header">
+      <div class="comparer-header-brand">
+        <div class="comparer-icon-box" style="background: linear-gradient(135deg, #10b981, #0284c7);">📥</div>
+        <div class="comparer-header-titles">
+          <h1 class="comparer-title">Song JSON Importer &amp; Exporter</h1>
+          <p class="comparer-subtitle">Client-Side Compare • Per-Song Decisions • Auto Backup Before Apply</p>
+        </div>
+      </div>
+      <div class="comparer-header-nav">
+        <a href="/" class="btn-cleaner-nav" title="Back to Hub">&larr; <span class="nav-btn-text">Hub</span></a>
+        <a href="/comparer/" class="btn-cleaner-nav" title="Song Database Comparer">⚖️ <span class="nav-btn-text">Comparer</span></a>
+        <a href="/cleaner/" class="btn-cleaner-nav" title="Duplicate Songs Remover">🧹 <span class="nav-btn-text">Cleaner</span></a>
+        <button type="button" id="btn-fullscreen-importer" class="btn-cleaner-nav" title="Toggle Fullscreen Mode">⛶ <span class="nav-btn-text" id="fullscreen-text-importer">Fullscreen</span></button>
+        <a href="/api/songs/export?download=1" id="btn-export-current-json" class="btn-cleaner-nav btn-export-highlight" title="Export all current songs and all fields as JSON">📤 <span class="nav-btn-text">Export JSON</span></a>
+      </div>
+    </header>
+
+    <!-- Upload / Source Strip -->
+    <section class="db-upload-strip" aria-label="Import Setup">
+      <!-- Current Server DB -->
+      <div class="db-dropzone-card loaded" id="card-current-db" style="cursor: default;">
+        <div class="db-card-info">
+          <div class="db-badge-icon db-badge-a">DB</div>
+          <div class="db-card-text">
+            <div class="db-meta-title" id="title-current-db">Current Server Database</div>
+            <div class="db-meta-sub" id="sub-current-db">Loading songs from server...</div>
+          </div>
+        </div>
+        <div class="db-actions-quick">
+          <button type="button" class="btn-db-quick" id="btn-reload-server-db" title="Reload current songs from server">↻ Refresh</button>
+        </div>
+      </div>
+
+      <div class="swap-btn-container">
+        <span class="imp-arrow" title="Incoming JSON compared against Current DB">&larr;</span>
+      </div>
+
+      <!-- Incoming JSON File -->
+      <div class="db-dropzone-card" id="dropzone-json" title="Click or drop a songs .json file to compare">
+        <input type="file" id="file-input-json" accept=".json,application/json" style="display: none;">
+        <div class="db-card-info">
+          <div class="db-badge-icon db-badge-b">JS</div>
+          <div class="db-card-text">
+            <div class="db-meta-title" id="title-incoming-json">Incoming JSON File</div>
+            <div class="db-meta-sub" id="sub-incoming-json">Drop .json file or tap to browse</div>
+          </div>
+        </div>
+        <div class="db-actions-quick">
+          <button type="button" class="btn-db-quick" id="btn-clear-json" style="display: none;" title="Clear loaded JSON">✕ Clear</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Metrics Summary Navigation Tabs -->
+    <nav class="imp-summary-grid" id="imp-summary-grid" aria-label="Comparison Categories">
+      <button type="button" class="summary-tab-card active" data-tab="all" id="tab-imp-all">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">📊</span>
+          <span class="summary-tab-label">All</span>
+        </div>
+        <span class="summary-tab-count" id="count-imp-all">0</span>
+      </button>
+
+      <button type="button" class="summary-tab-card tab-added" data-tab="new" id="tab-imp-new">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">➕</span>
+          <span class="summary-tab-label" style="color: #34d399;">New</span>
+        </div>
+        <span class="summary-tab-count" style="color: #34d399;" id="count-imp-new">0</span>
+      </button>
+
+      <button type="button" class="summary-tab-card tab-modified" data-tab="modified" id="tab-imp-modified">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">📝</span>
+          <span class="summary-tab-label" style="color: #fbbf24;">Modified</span>
+        </div>
+        <span class="summary-tab-count" style="color: #fbbf24;" id="count-imp-modified">0</span>
+      </button>
+
+      <button type="button" class="summary-tab-card" data-tab="duplicate" id="tab-imp-duplicate">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">🔁</span>
+          <span class="summary-tab-label" style="color: #94a3b8;">Exact / Duplicate</span>
+        </div>
+        <span class="summary-tab-count" style="color: #94a3b8;" id="count-imp-duplicate">0</span>
+      </button>
+
+      <button type="button" class="summary-tab-card tab-removed" data-tab="conflict" id="tab-imp-conflict">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">⚠️</span>
+          <span class="summary-tab-label" style="color: #f87171;">ID Conflict</span>
+        </div>
+        <span class="summary-tab-count" style="color: #f87171;" id="count-imp-conflict">0</span>
+      </button>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main class="comparer-workspace">
+      <!-- Toolbar -->
+      <div class="comparer-toolbar">
+        <div class="comparer-toolbar-info">
+          <h2 id="imp-workspace-title">Import Comparison</h2>
+          <div id="imp-workspace-subtitle">Upload a JSON export file to compare against your current database.</div>
+        </div>
+        <div class="comparer-toolbar-controls">
+          <input type="text" id="imp-search-input" class="comparer-search-input" placeholder="🔍 Search title, ID, writer, slug...">
+          <div class="imp-bulk-group" id="imp-bulk-group">
+            <span class="imp-bulk-label">Set filtered:</span>
+            <button type="button" class="imp-bulk-btn imp-bulk-insert" id="btn-bulk-insert" disabled>Import as New</button>
+            <button type="button" class="imp-bulk-btn imp-bulk-overwrite" id="btn-bulk-overwrite" disabled>Overwrite</button>
+            <button type="button" class="imp-bulk-btn imp-bulk-skip" id="btn-bulk-skip" disabled>Do Not Import</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Song Comparison List -->
+      <div class="comparer-list-container" id="imp-list-container">
+        <div class="imp-empty-state">
+          <div class="imp-empty-icon">📥</div>
+          <div class="imp-empty-title">No JSON File Loaded</div>
+          <div class="imp-empty-desc">Use <strong>Export JSON</strong> above to download your current database, or drop a songs <code>.json</code> file into the box above to compare every song client-side before importing.</div>
+        </div>
+      </div>
+
+      <!-- Action & Apply Footer -->
+      <footer class="comparer-footer imp-footer">
+        <div class="imp-footer-left">
+          <div id="imp-decision-summary" class="imp-decision-summary">Ready</div>
+          <label class="imp-checkbox-label" title="When inserting a new song whose JSON ID is unused in the current DB, keep that ID">
+            <input type="checkbox" id="chk-preserve-ids">
+            <span>Keep unused IDs for new songs</span>
+          </label>
+        </div>
+        <div class="imp-footer-right">
+          <div id="imp-footer-pagination"></div>
+          <button type="button" class="btn-imp-apply" id="btn-apply-import" disabled>Apply Selected Changes &rarr;</button>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Side-by-Side Diff Inspector Modal -->
+  <div class="comparer-modal-overlay" id="imp-diff-modal" style="display: none;">
+    <div class="comparer-modal-window">
+      <div class="modal-header-bar">
+        <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+          <button type="button" id="btn-imp-modal-return" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 10px;">&larr; <span class="nav-btn-text">Return</span></button>
+          <h3 id="imp-modal-title" style="margin: 0; font-size: 15px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Song Diff Inspector</h3>
+          <div id="imp-modal-badges"></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+          <button type="button" id="btn-imp-modal-prev" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;">&larr; Prev</button>
+          <button type="button" id="btn-imp-modal-next" class="btn-cleaner-nav" style="font-size: 11px; padding: 4px 8px;">Next &rarr;</button>
+          <button type="button" id="btn-imp-modal-close" class="cleaner-close-btn" style="margin-left: 4px;">&times;</button>
+        </div>
+      </div>
+
+      <div class="modal-metadata-strip" id="imp-modal-metastrip"></div>
+      <div class="modal-diff-body" id="imp-modal-body"></div>
+
+      <div class="diff-modal-footer imp-modal-footer">
+        <div class="imp-modal-decision-bar" id="imp-modal-decision-bar">
+          <span style="font-size: 11px; color: #94a3b8; font-weight: 600;">Decision:</span>
+          <button type="button" class="imp-dec-btn" data-action="insert" id="btn-modal-dec-insert">Import as New</button>
+          <button type="button" class="imp-dec-btn" data-action="overwrite" id="btn-modal-dec-overwrite">Overwrite</button>
+          <button type="button" class="imp-dec-btn" data-action="skip" id="btn-modal-dec-skip">Do Not Import</button>
+        </div>
+        <span style="font-size: 11px; color: #94a3b8;">Press <kbd style="background:#1e293b; padding:2px 5px; border-radius:3px; border:1px solid #334155;">ESC</kbd> to close</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Apply Confirmation Modal -->
+  <div class="confirm-danger-dialog" id="imp-confirm-modal" style="display: none;">
+    <div class="confirm-danger-box" style="max-width: 480px;">
+      <div class="danger-icon">💾</div>
+      <h3 class="danger-title">Confirm Song Import</h3>
+      <p class="danger-desc" id="imp-confirm-message">
+        An automatic safety backup of <code>data/songs.db</code> will be created in <code>data/backups/</code> before applying changes in a single transaction.
+      </p>
+      <div class="imp-confirm-stats" id="imp-confirm-stats"></div>
+      <div class="danger-actions">
+        <button type="button" id="btn-imp-confirm-cancel" class="btn-secondary" style="padding: 10px 20px; font-size: 13px;">Cancel</button>
+        <button type="button" id="btn-imp-confirm-proceed" class="btn-primary" style="background: linear-gradient(135deg, #10b981, #0284c7); padding: 10px 22px; font-size: 13px; font-weight: 700;">Yes, Backup &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/dialog-back.js?v=1"></script>
+  <script src="/importer/importer.js"></script>
+</body>
+</html>
