@@ -720,19 +720,17 @@ def extract_lyrics(soup):
             slides.append(("பல்லவி", fallback))
             slide_labels.append("பல்லவி")
 
-    output = []
+    slide_texts = []
+    final_labels = []
 
     for label, lines in slides:
-        output.append("<slide>")
-        output.append(label)
-
-        for line in lines:
-            output.append("<BR>")
-            output.append(line)
+        if lines:
+            slide_texts.append("<BR>".join(lines))
+            final_labels.append(label)
 
     return (
-        "".join(output),
-        "; ".join(slide_labels)
+        "<slide>".join(slide_texts),
+        final_labels
     )
 
 
@@ -778,7 +776,7 @@ def extract_source_updated(soup):
 # EXTRACT ONE SONG
 # ============================================================
 
-def extract_song(url, song_id):
+def extract_song(url):
     soup, _ = get_soup(url)
 
     name, title2 = extract_titles(soup)
@@ -786,8 +784,8 @@ def extract_song(url, song_id):
     lyrics, slidelabels = extract_lyrics(soup)
 
     song = {
-        "id": song_id,
         "name": name,
+        "font": "Baloo Thambi",
         "source_name": "Jesus Songbook",
         "source_slug": get_slug(url),
         "source_url": url
@@ -802,7 +800,6 @@ def extract_song(url, song_id):
         "yvideo": extract_youtube(soup),
         "title2": title2,
         "lyrics": lyrics,
-        "slidelabels": slidelabels,
         "source_updated": extract_source_updated(soup)
     }
 
@@ -812,10 +809,13 @@ def extract_song(url, song_id):
         if value:
             song[field] = value
 
+    if slidelabels:
+        song["slidelabels"] = [clean_text(x) for x in slidelabels if clean_text(x)]
+
     song = {
         field: song[field]
         for field in FIELDS
-        if field in song and song[field] not in ["", None]
+        if field in song and song[field] not in ["", None, []]
     }
 
     if not song.get("name"):
@@ -861,7 +861,7 @@ for index, url in enumerate(selected_urls, start=1):
     print(f"\n[{index}] Reading: {url}")
 
     try:
-        song = extract_song(url, index)
+        song = extract_song(url)
         songs.append(song)
 
         print("  Name:", song.get("name", ""))
@@ -902,8 +902,7 @@ print("=" * 60)
 
 try:
     special = extract_song(
-        BASE_URL + "/tamil/um-paadham/",
-        999999
+        BASE_URL + "/tamil/um-paadham/"
     )
 
     for field in [
@@ -1019,13 +1018,16 @@ assert check_data["fields"] == FIELDS
 assert check_data["songCount"] == len(songs)
 
 for song in check_data["songs"]:
-    assert "id" in song
     assert "name" in song
     assert "lyrics" in song
+
+    if "slidelabels" in song:
+        assert isinstance(song["slidelabels"], list)
 
     for value in song.values():
         assert value is not None
         assert value != ""
+        assert value != []
 
 print("\nJSON validation: PASSED")
 print("Version 8 export completed.")
