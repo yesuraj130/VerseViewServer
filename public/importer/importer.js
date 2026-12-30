@@ -6,14 +6,14 @@
 (function ()
 {
   const PAGE_SIZE = 50;
-  const JSON_ARRAY_FIELDS = new Set(['alt_titles', 'slidelabels', 'categories', 'yt_lyrics_sync']);
+  const JSON_ARRAY_FIELDS = new Set(['slidelabels']);
   const COMPARE_FIELDS = [
-    'name', 'title2', 'alt_titles', 'cat', 'subcat', 'categories', 'tags',
+    'name', 'title2', 'cat', 'subcat', 'tags',
     'font', 'font2', 'key', 'chordsavailable',
     'writer', 'composer', 'singer', 'year', 'language',
     'copy', 'notes', 'yvideo', 'bkgndfname', 'slideseq', 'slidelabels',
     'source_name', 'source_slug', 'source_url', 'source_updated',
-    'rating', 'usagecount', 'yt_lyrics_sync', 'lyrics', 'lyrics2'
+    'rating', 'usagecount', 'lyrics', 'lyrics2'
   ];
 
   // State
@@ -140,17 +140,28 @@
     return '';
   }
 
+  function getAllNormalizedTitles(song)
+  {
+    const titles = [];
+    const primary = normalizeText(song.name || '');
+    if (primary) titles.push(primary);
+    if (song.title2 && typeof song.title2 === 'string')
+    {
+      for (const part of song.title2.split(';'))
+      {
+        const n = normalizeText(part);
+        if (n && !titles.includes(n)) titles.push(n);
+      }
+    }
+    return titles;
+  }
+
   function titlesMatch(songA, songB)
   {
-    const tA = getTitleFingerprint(songA);
-    const tB = getTitleFingerprint(songB);
-    if (!tA || !tB) return false;
-    if (tA === tB) return true;
-    // Also accept if secondary title matches
-    const t2A = normalizeText(songA.title2 || '');
-    const t2B = normalizeText(songB.title2 || '');
-    if ((t2A && t2A === tB) || (t2B && t2B === tA)) return true;
-    return false;
+    const listA = getAllNormalizedTitles(songA);
+    const listB = getAllNormalizedTitles(songB);
+    if (listA.length === 0 || listB.length === 0) return false;
+    return listA.some(t => listB.includes(t));
   }
 
   function computeChangedFields(existing, incoming)

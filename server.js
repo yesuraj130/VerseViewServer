@@ -177,9 +177,7 @@ try
       tags TEXT,
       lyrics TEXT,
       lyrics2 TEXT,
-      alt_titles TEXT,
       slidelabels TEXT,
-      categories TEXT,
       writer TEXT,
       composer TEXT,
       singer TEXT,
@@ -188,8 +186,7 @@ try
       source_name TEXT,
       source_slug TEXT,
       source_url TEXT,
-      source_updated TEXT,
-      yt_lyrics_sync TEXT
+      source_updated TEXT
     );
   `);
 
@@ -198,9 +195,7 @@ try
     smDb.prepare('PRAGMA table_info(sm)').all().map(col => col.name)
   );
   const newSmColumns = [
-    ['alt_titles', 'TEXT'],
     ['slidelabels', 'TEXT'],
-    ['categories', 'TEXT'],
     ['writer', 'TEXT'],
     ['composer', 'TEXT'],
     ['singer', 'TEXT'],
@@ -209,8 +204,7 @@ try
     ['source_name', 'TEXT'],
     ['source_slug', 'TEXT'],
     ['source_url', 'TEXT'],
-    ['source_updated', 'TEXT'],
-    ['yt_lyrics_sync', 'TEXT']
+    ['source_updated', 'TEXT']
   ];
   for (const [colName, colType] of newSmColumns)
   {
@@ -2128,6 +2122,12 @@ function initSongSearchIndex()
 }
 
 // API: Songs (served instantaneously from in-memory cache when unfiltered)
+function splitSemicolonField(val)
+{
+  if (!val || typeof val !== 'string') return [];
+  return val.split(';').map(s => s.trim()).filter(Boolean);
+}
+
 app.get('/api/songs', (req, res) =>
 {
   try
@@ -2165,8 +2165,8 @@ app.get('/api/songs', (req, res) =>
     }
     if (cat && cat !== 'All')
     {
-      conditions.push('cat = ?');
-      params.push(cat);
+      conditions.push('(cat = ? OR cat LIKE ?)');
+      params.push(cat, `%${cat}%`);
     }
 
     if (conditions.length > 0)
@@ -2174,20 +2174,28 @@ app.get('/api/songs', (req, res) =>
       sql += ' WHERE ' + conditions.join(' AND ');
     }
 
+    const sqlLimit = (cat && cat !== 'All') ? Math.max(limit * 4, 5000) : limit;
     if (q)
     {
       const term = buildSearchPattern(q);
       sql += ' ORDER BY CASE WHEN name LIKE ? THEN 1 WHEN title2 LIKE ? THEN 2 WHEN tags LIKE ? THEN 3 ELSE 4 END, name COLLATE NOCASE ASC LIMIT ?';
-      params.push(term, term, term, limit);
+      params.push(term, term, term, sqlLimit);
     }
     else
     {
       sql += ' ORDER BY name COLLATE NOCASE ASC LIMIT ?';
-      params.push(limit);
+      params.push(sqlLimit);
     }
 
     const stmt = smDb.prepare(sql);
-    const rows = stmt.all(...params);
+    let rows = stmt.all(...params);
+    if (cat && cat !== 'All')
+    {
+      const catLower = cat.toLowerCase();
+      rows = rows.filter(r =>
+        splitSemicolonField(r.cat).some(c => c.toLowerCase() === catLower)
+      ).slice(0, limit);
+    }
 
     const songs = rows.map((r) =>
     {
@@ -2478,14 +2486,13 @@ let stmtGetSongFullById = null;
 // ---------------------------------------------------------------------------
 // Song JSON Export & Import Apply Endpoints (Diff/compare runs client-side)
 // ---------------------------------------------------------------------------
-const SM_JSON_ARRAY_FIELDS = new Set(['alt_titles', 'slidelabels', 'categories', 'yt_lyrics_sync']);
+const SM_JSON_ARRAY_FIELDS = new Set(['slidelabels']);
 const SM_IMPORT_WRITABLE_FIELDS = [
   'name', 'cat', 'font', 'font2', 'timestamp', 'yvideo', 'bkgndfname', 'key',
   'copy', 'notes', 'lyrics', 'lyrics2', 'title2', 'tags', 'slideseq', 'rating',
   'chordsavailable', 'usagecount', 'subcat',
-  'alt_titles', 'slidelabels', 'categories', 'writer', 'composer', 'singer',
-  'year', 'language', 'source_name', 'source_slug', 'source_url', 'source_updated',
-  'yt_lyrics_sync'
+  'slidelabels', 'writer', 'composer', 'singer',
+  'year', 'language', 'source_name', 'source_slug', 'source_url', 'source_updated'
 ];
 
 function parseJsonColumnForExport(val)
@@ -3548,8 +3555,16 @@ app.get('/api/categories', (req, res) =>
 {
   try
   {
-    const rows = smDb.prepare("SELECT DISTINCT cat FROM sm WHERE cat IS NOT NULL AND cat != '' ORDER BY cat").all();
-    const categories = rows.map(r => r.cat);
+    const rows = smDb.prepare("SELECT DISTINCT cat FROM sm WHERE cat IS NOT NULL AND cat != ''").all();
+    const catSet = new Set();
+    for (const r of rows)
+    {
+      for (const c of splitSemicolonField(r.cat))
+      {
+        catSet.add(c);
+      }
+    }
+    const categories = Array.from(catSet).sort((a, b) => a.localeCompare(b));
     res.json(categories);
   }
   catch (err)
