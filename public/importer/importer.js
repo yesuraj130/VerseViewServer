@@ -88,10 +88,17 @@
       .normalize('NFC')
       .replace(/[\u200B-\u200D\uFEFF]/g, '')
       .replace(/<[^>]+>/g, ' ')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
       .replace(/\s+/g, ' ')
       .trim()
       .toLowerCase();
+  }
+
+  function getWordSet(str)
+  {
+    const norm = normalizeText(str);
+    if (!norm) return new Set();
+    return new Set(norm.split(' ').filter(w => w.length >= 2));
   }
 
   function normalizeValueForCompare(field, val)
@@ -221,24 +228,113 @@
   }
 
   // -------------------------------------------------------------------------
-  // Client-Side 4-Tier Comparison Engine
+  // Client-Side 6-Tier Comparison Engine
   // -------------------------------------------------------------------------
   function runComparison()
   {
+    const MIN_EXACT_LYRICS_LEN = 40;
+    const MIN_LYRICS_WORDS = 6;
+    const LYRICS_SIM_THRESHOLD = 0.80;
+    const MIN_TITLE_LEN = 4;
+
     const byId = new Map();
     const bySource = new Map();
     const byTitleLyrics = new Map();
+    const byLyrics = new Map();
+    const byTitle = new Map();
+    const invIndex = new Map();
+    const existingWordSets = new Array(currentSongs.length);
+    const maxDocFreq = Math.max(250, Math.floor(currentSongs.length * 0.2));
 
-    for (const s of currentSongs)
+    for (let i = 0; i < currentSongs.length; i++)
     {
+      const s = currentSongs[i];
       const idNum = Number(s.id);
       if (Number.isInteger(idNum) && idNum > 0) byId.set(idNum, s);
 
       const srcKey = getSourceKey(s);
       if (srcKey) bySource.set(srcKey, s);
 
-      const tlKey = `${getTitleFingerprint(s)}||${getLyricsFingerprint(s)}`;
-      if (tlKey !== '||') byTitleLyrics.set(tlKey, s);
+      const lyrNorm = getLyricsFingerprint(s);
+      const titles = getAllNormalizedTitles(s);
+
+      if (lyrNorm)
+      {
+        if (lyrNorm.length >= MIN_EXACT_LYRICS_LEN) byLyrics.set(lyrNorm, s);
+        for (const t of titles)
+        {
+          byTitleLyrics.set(`${t}||${lyrNorm}`, s);
+        }
+      }
+
+      for (const t of titles)
+      {
+        if (t.length >= MIN_TITLE_LEN && !byTitle.has(t)) byTitle.set(t, s);
+      }
+
+      const ws = getWordSet(s.lyrics || '');
+      existingWordSets[i] = ws;
+      if (ws.size >= MIN_LYRICS_WORDS)
+      {
+        for (const w of ws)
+        {
+          let list = invIndex.get(w);
+          if (!list)
+          {
+            list = [];
+            invIndex.set(w, list);
+          }
+          list.push(i);
+        }
+      }
+    }
+
+    function findBestLyricsMatch(inWordSet)
+    {
+      if (inWordSet.size < MIN_LYRICS_WORDS) return null;
+      const overlap = new Map();
+      for (const w of inWordSet)
+      {
+        const list = invIndex.get(w);
+        if (!list || list.length > maxDocFreq) continue;
+        for (let j = 0; j < list.length; j++)
+        {
+          const idx = list[j];
+          overlap.set(idx, (overlap.get(idx) || 0) + 1);
+        }
+      }
+      if (overlap.size === 0) return null;
+
+      // Pick top 3 candidates by filtered Dice score, then verify exact full Dice
+      const top = [];
+      for (const [idx, inter] of overlap.entries())
+      {
+        const ews = existingWordSets[idx];
+        const score = (2 * inter) / (inWordSet.size + ews.size);
+        if (top.length < 3 || score > top[top.length - 1].score)
+        {
+          top.push({ idx, score });
+          top.sort((a, b) => b.score - a.score);
+          if (top.length > 3) top.pop();
+        }
+      }
+
+      let best = null;
+      for (const cand of top)
+      {
+        const ews = existingWordSets[cand.idx];
+        let exactInter = 0;
+        for (const w of inWordSet)
+        {
+          if (ews.has(w)) exactInter++;
+        }
+        const exactDice = (2 * exactInter) / (inWordSet.size + ews.size);
+        if (!best || exactDice > best.similarity)
+        {
+          best = { song: currentSongs[cand.idx], similarity: exactDice };
+        }
+      }
+      return best && best.similarity >= LYRICS_SIM_THRESHOLD ? best : null;
     }
 
     compareResults = incomingSongs.map((incoming, idx) =>
@@ -249,7 +345,8 @@
 
       const inId = Number(incoming.id);
       const srcKey = getSourceKey(incoming);
-      const tlKey = `${getTitleFingerprint(incoming)}||${getLyricsFingerprint(incoming)}`;
+      const inTitles = getAllNormalizedTitles(incoming);
+      const inLyrNorm = getLyricsFingerprint(incoming);
 
       // Tier 1: Exact ID match (with title safety check)
       if (Number.isInteger(inId) && inId > 0 && byId.has(inId))
@@ -276,19 +373,50 @@
         const changed = computeChangedFields(matched, incoming);
         status = changed.length === 0 ? 'duplicate' : 'modified';
       }
-      // Tier 3: Normalized title + lyrics fingerprint match
-      else if (tlKey !== '||' && byTitleLyrics.has(tlKey))
+      // Tier 3: Exact normalized title (name or title2) + exact normalized lyrics
+      else if (inLyrNorm && inTitles.some(t => byTitleLyrics.has(`${t}||${inLyrNorm}`)))
       {
-        matched = byTitleLyrics.get(tlKey);
+        const hitTitle = inTitles.find(t => byTitleLyrics.has(`${t}||${inLyrNorm}`));
+        matched = byTitleLyrics.get(`${hitTitle}||${inLyrNorm}`);
         matchReason = `Matched by title & lyrics (existing ID #${matched.id})`;
         const changed = computeChangedFields(matched, incoming);
         status = changed.length === 0 ? 'duplicate' : 'modified';
       }
-      // Tier 4: New song
+      // Tier 4: Exact normalized lyrics match (different title spelling/format)
+      else if (inLyrNorm.length >= MIN_EXACT_LYRICS_LEN && byLyrics.has(inLyrNorm))
+      {
+        matched = byLyrics.get(inLyrNorm);
+        matchReason = `Matched by exact lyrics (existing ID #${matched.id})`;
+        const changed = computeChangedFields(matched, incoming);
+        status = changed.length === 0 ? 'duplicate' : 'modified';
+      }
+      // Tier 5: High lyrics word-overlap similarity (>= 80%)
       else
       {
-        status = 'new';
-        matchReason = 'No matching song in current DB';
+        const simHit = findBestLyricsMatch(getWordSet(incoming.lyrics || ''));
+        if (simHit)
+        {
+          matched = simHit.song;
+          const pct = Math.round(simHit.similarity * 100);
+          matchReason = `Matched by lyrics similarity (${pct}% — existing ID #${matched.id})`;
+          status = 'modified';
+        }
+        // Tier 6: Exact normalized title match across name or title2
+        else
+        {
+          const hitTitle = inTitles.find(t => t.length >= MIN_TITLE_LEN && byTitle.has(t));
+          if (hitTitle)
+          {
+            matched = byTitle.get(hitTitle);
+            matchReason = `Matched by title (existing ID #${matched.id}) — review lyrics`;
+            status = 'conflict';
+          }
+          else
+          {
+            status = 'new';
+            matchReason = 'No matching song in current DB';
+          }
+        }
       }
 
       const changedFields = matched ? computeChangedFields(matched, incoming) : [];
