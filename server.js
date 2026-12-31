@@ -2226,6 +2226,8 @@ app.get('/api/songs', (req, res) =>
   }
 });
 
+const songSearchNameCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+
 // API: Full Song Content & Lyrics Search with Pre-Computed Phonetic In-Memory Index
 app.get('/api/songs/search', (req, res) =>
 {
@@ -2443,7 +2445,7 @@ app.get('/api/songs/search', (req, res) =>
     matches.sort((a, b) =>
     {
       if (a._tier !== b._tier) return a._tier - b._tier;
-      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      return songSearchNameCollator.compare(a.name, b.name);
     });
 
     const totalMatches = matches.length;
