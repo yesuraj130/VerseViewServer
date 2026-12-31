@@ -2255,6 +2255,7 @@ app.get('/api/songs/search', (req, res) =>
       initSongSearchIndex();
     }
 
+    const hasWildcard = q.includes('*');
     const qCleanLower = qLower.replace(/\*/g, '').trim();
     const isStartMatch = (match, text) =>
     {
@@ -2267,6 +2268,31 @@ app.get('/api/songs/search', (req, res) =>
       return (match.relativeStart || 0) === 0;
     };
 
+    const getTitleTier = (text, keys, stripKeys) =>
+    {
+      const textLower = (text || '').toLowerCase();
+      const trimmedLower = textLower.trimStart();
+
+      // Rank 1 / 2: direct non-phonetic text match (when query has no wildcard)
+      if (!hasWildcard && trimmedLower)
+      {
+        if (trimmedLower.startsWith(qLower)) return 1;
+        if (trimmedLower.includes(qLower)) return 2;
+      }
+
+      // Rank 3 / 4: phonetic match (start vs middle)
+      if (keys && keys.length > 0)
+      {
+        const match = matchFlatTokenRange(keys, stripKeys, 0, keys.length, qPattern, qLower, text);
+        if (match.matched)
+        {
+          return isStartMatch(match, text) ? 3 : 4;
+        }
+      }
+
+      return 99;
+    };
+
     for (const song of songSearchIndex.values())
     {
       let songMatched = false;
@@ -2276,22 +2302,14 @@ app.get('/api/songs/search', (req, res) =>
       let matchedTerm = '';
       let totalMatchesInSong = 0;
 
-      // 1. Check title / alternate title first (Tier 1: start, Tier 2: middle)
-      const nameMatch = matchFlatTokenRange(song.nameKeys, song.nameStripKeys, 0, song.nameKeys ? song.nameKeys.length : 0, qPattern, qLower, song.name);
-      const title2Match = song.title2Keys && song.title2Keys.length > 0
-        ? matchFlatTokenRange(song.title2Keys, song.title2StripKeys, 0, song.title2Keys.length, qPattern, qLower, song.title2)
-        : { matched: false };
+      // 1. Check title / alternate title first (Ranks 1-2: non-phonetic, Ranks 3-4: phonetic)
+      const nameTier = getTitleTier(song.name, song.nameKeys, song.nameStripKeys);
+      const title2Tier = song.title2
+        ? getTitleTier(song.title2, song.title2Keys, song.title2StripKeys)
+        : 99;
+      matchTier = Math.min(nameTier, title2Tier);
 
-      if (nameMatch.matched)
-      {
-        matchTier = Math.min(matchTier, isStartMatch(nameMatch, song.name) ? 1 : 2);
-      }
-      if (title2Match.matched)
-      {
-        matchTier = Math.min(matchTier, isStartMatch(title2Match, song.title2) ? 1 : 2);
-      }
-
-      if (matchTier <= 2)
+      if (matchTier <= 4)
       {
         songMatched = true;
         matchedSlideIndex = 1;
@@ -2301,7 +2319,7 @@ app.get('/api/songs/search', (req, res) =>
       }
       else if (Array.isArray(song.slides))
       {
-        // 2. Search slides (Tier 3: slide 1 start, Tier 4: slide 1 mid or other slides)
+        // 2. Search slides (Rank 5: slide 1 start, Rank 6: slide 1 mid or other slides)
         for (let sIdx = 0; sIdx < song.slides.length; sIdx++)
         {
           const s = song.slides[sIdx];
@@ -2321,11 +2339,13 @@ app.get('/api/songs/search', (req, res) =>
                 const slide1Plain = Array.isArray(s.lines) && s.lines.length > 0
                   ? s.lines.join(' ')
                   : (s.cleanSlide || '').replace(/<[^>]*>/g, ' ');
-                matchTier = isStartMatch(slideMatch, slide1Plain) ? 3 : 4;
+                const slide1Trimmed = slide1Plain.trimStart().toLowerCase();
+                const isDirectStart = !hasWildcard && slide1Trimmed.startsWith(qLower);
+                matchTier = (isDirectStart || isStartMatch(slideMatch, slide1Plain)) ? 5 : 6;
               }
               else
               {
-                matchTier = 4;
+                matchTier = 6;
               }
 
               // Extract matched words deterministically on-the-fly

@@ -409,6 +409,40 @@ function loadSongsList(songSearchQuery, resetScroll = false)
 
     const queryClean = queryNoWildcard.trim();
 
+    const getTitleTier = (textLower, tokenInfos, tokens, origText) =>
+    {
+      if (!textLower) return 99;
+      const trimmedLower = textLower.trimStart();
+
+      // Rank 1 / 2: direct non-phonetic text match (when query has no wildcard)
+      if (!hasWildcard)
+      {
+        if (trimmedLower.startsWith(queryLower)) return 1;
+        if (trimmedLower.includes(queryLower)) return 2;
+      }
+
+      // Rank 3 / 4: phonetic match (start vs middle)
+      if (hasPattern)
+      {
+        const phoneticResult = tokenInfos
+          ? window.TamilPhonetic.matchTokenInfosWithKeys(tokenInfos, tokens, textLower, qPattern, queryLower)
+          : window.TamilPhonetic.matchWithPrecomputedKeys(origText, qPattern, rawQuery);
+
+        if (phoneticResult.matched)
+        {
+          const isFallbackTextMatch = Boolean(
+            phoneticResult.matchedTokens &&
+            phoneticResult.matchedTokens.length === 1 &&
+            phoneticResult.matchedTokens[0] === queryLower &&
+            (!queryClean || !trimmedLower.startsWith(queryClean))
+          );
+          return (!isFallbackTextMatch && phoneticResult.matchStartIndex === 0) ? 3 : 4;
+        }
+      }
+
+      return 99;
+    };
+
     const getFieldMatchKind = (textLower, tokenInfos, tokens, origText) =>
     {
       if (!textLower) return null;
@@ -456,51 +490,34 @@ function loadSongsList(songSearchQuery, resetScroll = false)
       const title2Lower = song._title2Lower !== undefined ? song._title2Lower : ((song.title2 && song.title2.toLowerCase() !== 'null') ? song.title2.toLowerCase() : '');
       const firstLineLower = song._firstLineLower !== undefined ? song._firstLineLower : (song.firstLine || '').toLowerCase();
 
-      let tier = 99;
-
-      const nameMatchKind = getFieldMatchKind(nameLower, song._nameTokenInfos, song._nameTokens, song.name);
-      if (nameMatchKind === 'start')
-      {
-        tier = 1;
-      }
-      else if (nameMatchKind === 'mid')
-      {
-        tier = 2;
-      }
-
+      // Ranks 1-2: non-phonetic title match; Ranks 3-4: phonetic title match
+      let tier = getTitleTier(nameLower, song._nameTokenInfos, song._nameTokens, song.name);
       if (tier > 1 && title2Lower)
       {
-        const title2MatchKind = getFieldMatchKind(title2Lower, song._title2TokenInfos, song._title2Tokens, song.title2);
-        if (title2MatchKind === 'start')
-        {
-          tier = 1;
-        }
-        else if (title2MatchKind === 'mid' && tier > 2)
-        {
-          tier = 2;
-        }
+        tier = Math.min(tier, getTitleTier(title2Lower, song._title2TokenInfos, song._title2Tokens, song.title2));
       }
 
-      if (tier > 2 && firstLineLower)
+      // Ranks 5-6: first slide regular or phonetic match
+      if (tier > 4 && firstLineLower)
       {
         const firstLineMatchKind = getFieldMatchKind(firstLineLower, song._firstLineTokenInfos, song._firstLineTokens, song.firstLine);
         if (firstLineMatchKind === 'start')
         {
-          tier = 3;
+          tier = 5;
         }
         else if (firstLineMatchKind === 'mid')
         {
-          tier = 4;
+          tier = 6;
         }
       }
 
-      if (tier <= 4)
+      if (tier <= 6)
       {
         scoredSongs.push({ song, tier, nameLower });
       }
     }
 
-    // Sort by priority tier (1-4), then alphabetically by song title (Name)
+    // Sort by priority rank (1-6), then alphabetically by song title (Name)
     scoredSongs.sort((a, b) =>
     {
       if (a.tier !== b.tier) return a.tier - b.tier;
