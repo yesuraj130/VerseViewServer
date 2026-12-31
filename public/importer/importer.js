@@ -171,6 +171,18 @@
     return listA.some(t => listB.includes(t));
   }
 
+  function isTitleAndLyricsExactMatch(existing, incoming)
+  {
+    if (!titlesMatch(existing, incoming)) return false;
+    if (normalizeText(existing.lyrics || '') !== normalizeText(incoming.lyrics || '')) return false;
+    if (Object.prototype.hasOwnProperty.call(incoming, 'lyrics2') &&
+      normalizeText(existing.lyrics2 || '') !== normalizeText(incoming.lyrics2 || ''))
+    {
+      return false;
+    }
+    return true;
+  }
+
   function computeChangedFields(existing, incoming)
   {
     const changed = [];
@@ -342,6 +354,7 @@
       let matched = null;
       let matchReason = '';
       let status = 'new';
+      let matchGroup = 'new';
 
       const inId = Number(incoming.id);
       const srcKey = getSourceKey(incoming);
@@ -356,13 +369,15 @@
         if (titlesMatch(candidate, incoming))
         {
           matchReason = `Matched by ID #${inId}`;
-          const changed = computeChangedFields(candidate, incoming);
-          status = changed.length === 0 ? 'duplicate' : 'modified';
+          const isExact = isTitleAndLyricsExactMatch(candidate, incoming);
+          status = isExact ? 'duplicate' : 'modified';
+          matchGroup = isExact ? 'exact' : 'modified';
         }
         else
         {
           matchReason = `ID #${inId} exists with a different title`;
           status = 'conflict';
+          matchGroup = 'id_conflict';
         }
       }
       // Tier 2: source_name + source_slug match
@@ -370,8 +385,9 @@
       {
         matched = bySource.get(srcKey);
         matchReason = `Matched by source (${incoming.source_name}:${incoming.source_slug})`;
-        const changed = computeChangedFields(matched, incoming);
-        status = changed.length === 0 ? 'duplicate' : 'modified';
+        const isExact = isTitleAndLyricsExactMatch(matched, incoming);
+        status = isExact ? 'duplicate' : 'modified';
+        matchGroup = isExact ? 'exact' : 'modified';
       }
       // Tier 3: Exact normalized title (name or title2) + exact normalized lyrics
       else if (inLyrNorm && inTitles.some(t => byTitleLyrics.has(`${t}||${inLyrNorm}`)))
@@ -379,16 +395,16 @@
         const hitTitle = inTitles.find(t => byTitleLyrics.has(`${t}||${inLyrNorm}`));
         matched = byTitleLyrics.get(`${hitTitle}||${inLyrNorm}`);
         matchReason = `Matched by title & lyrics (existing ID #${matched.id})`;
-        const changed = computeChangedFields(matched, incoming);
-        status = changed.length === 0 ? 'duplicate' : 'modified';
+        status = 'duplicate';
+        matchGroup = 'exact';
       }
       // Tier 4: Exact normalized lyrics match (different title spelling/format)
       else if (inLyrNorm.length >= MIN_EXACT_LYRICS_LEN && byLyrics.has(inLyrNorm))
       {
         matched = byLyrics.get(inLyrNorm);
         matchReason = `Matched by exact lyrics (existing ID #${matched.id})`;
-        const changed = computeChangedFields(matched, incoming);
-        status = changed.length === 0 ? 'duplicate' : 'modified';
+        status = 'modified';
+        matchGroup = 'exact_lyrics';
       }
       // Tier 5: High lyrics word-overlap similarity (>= 80%)
       else
@@ -400,6 +416,7 @@
           const pct = Math.round(simHit.similarity * 100);
           matchReason = `Matched by lyrics similarity (${pct}% — existing ID #${matched.id})`;
           status = 'modified';
+          matchGroup = 'similar_lyrics';
         }
         // Tier 6: Exact normalized title match across name or title2
         else
@@ -410,10 +427,12 @@
             matched = byTitle.get(hitTitle);
             matchReason = `Matched by title (existing ID #${matched.id}) — review lyrics`;
             status = 'conflict';
+            matchGroup = 'title_match';
           }
           else
           {
             status = 'new';
+            matchGroup = 'new';
             matchReason = 'No matching song in current DB';
           }
         }
@@ -428,6 +447,7 @@
         incoming,
         matched,
         status,
+        matchGroup,
         matchReason,
         changedFields,
         decision
@@ -442,20 +462,32 @@
 
   function updateCountsAndSummary()
   {
-    const counts = { all: compareResults.length, new: 0, modified: 0, duplicate: 0, conflict: 0 };
+    const counts = {
+      all: compareResults.length,
+      new: 0,
+      exact: 0,
+      modified: 0,
+      exact_lyrics: 0,
+      similar_lyrics: 0,
+      title_match: 0,
+      id_conflict: 0
+    };
     const decCounts = { insert: 0, overwrite: 0, skip: 0 };
 
     for (const r of compareResults)
     {
-      if (counts[r.status] !== undefined) counts[r.status]++;
+      if (counts[r.matchGroup] !== undefined) counts[r.matchGroup]++;
       if (decCounts[r.decision] !== undefined) decCounts[r.decision]++;
     }
 
     document.getElementById('count-imp-all').textContent = counts.all.toLocaleString();
     document.getElementById('count-imp-new').textContent = counts.new.toLocaleString();
+    document.getElementById('count-imp-exact').textContent = counts.exact.toLocaleString();
     document.getElementById('count-imp-modified').textContent = counts.modified.toLocaleString();
-    document.getElementById('count-imp-duplicate').textContent = counts.duplicate.toLocaleString();
-    document.getElementById('count-imp-conflict').textContent = counts.conflict.toLocaleString();
+    document.getElementById('count-imp-exact-lyrics').textContent = counts.exact_lyrics.toLocaleString();
+    document.getElementById('count-imp-similar-lyrics').textContent = counts.similar_lyrics.toLocaleString();
+    document.getElementById('count-imp-title-match').textContent = counts.title_match.toLocaleString();
+    document.getElementById('count-imp-id-conflict').textContent = counts.id_conflict.toLocaleString();
 
     if (compareResults.length === 0)
     {
@@ -485,7 +517,7 @@
     const q = searchQuery.trim().toLowerCase();
     return compareResults.filter(item =>
     {
-      if (activeTab !== 'all' && item.status !== activeTab) return false;
+      if (activeTab !== 'all' && item.matchGroup !== activeTab) return false;
       if (!q) return true;
       const inc = item.incoming;
       const haystack = [
@@ -498,11 +530,15 @@
     });
   }
 
-  function getStatusBadgeHtml(status)
+  function getStatusBadgeHtml(matchGroup)
   {
-    if (status === 'new') return '<span class="imp-badge imp-badge-new">New</span>';
-    if (status === 'modified') return '<span class="imp-badge imp-badge-modified">Modified</span>';
-    if (status === 'conflict') return '<span class="imp-badge imp-badge-conflict">ID Conflict</span>';
+    if (matchGroup === 'new') return '<span class="imp-badge imp-badge-new">New</span>';
+    if (matchGroup === 'exact') return '<span class="imp-badge imp-badge-duplicate">Exact Match</span>';
+    if (matchGroup === 'modified') return '<span class="imp-badge imp-badge-modified">Modified</span>';
+    if (matchGroup === 'exact_lyrics') return '<span class="imp-badge imp-badge-exact-lyrics">Exact Lyrics</span>';
+    if (matchGroup === 'similar_lyrics') return '<span class="imp-badge imp-badge-modified">Similar Lyrics</span>';
+    if (matchGroup === 'title_match') return '<span class="imp-badge imp-badge-title-match">Title Match</span>';
+    if (matchGroup === 'id_conflict') return '<span class="imp-badge imp-badge-conflict">ID Conflict</span>';
     return '<span class="imp-badge imp-badge-duplicate">Duplicate / Exact</span>';
   }
 
@@ -572,7 +608,7 @@
         <div class="imp-row status-${escapeHtml(item.status)}" data-idx="${item.idx}">
           <div class="imp-row-main" data-open-diff="${item.idx}">
             <div class="imp-row-top">
-              ${getStatusBadgeHtml(item.status)}
+              ${getStatusBadgeHtml(item.matchGroup)}
               <span class="imp-row-title">${escapeHtml(inc.name || '(Untitled Song)')}</span>
               ${inc.title2 ? `<span style="font-size:12px; color:#94a3b8;">/ ${escapeHtml(inc.title2)}</span>` : ''}
               ${changedBadge}
@@ -646,7 +682,7 @@
     const old = item.matched;
 
     modalTitle.textContent = inc.name || '(Untitled Song)';
-    modalBadges.innerHTML = getStatusBadgeHtml(item.status);
+    modalBadges.innerHTML = getStatusBadgeHtml(item.matchGroup);
 
     modalMetaStrip.innerHTML = `
       <span style="font-size:12px; color:#cbd5e1;">${escapeHtml(item.matchReason)}</span>

@@ -86,6 +86,14 @@
         <span class="summary-tab-count" style="color: #34d399;" id="count-imp-new">0</span>
       </button>
 
+      <button type="button" class="summary-tab-card" data-tab="exact" id="tab-imp-exact">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">🔁</span>
+          <span class="summary-tab-label" style="color: #94a3b8;">Exact Match</span>
+        </div>
+        <span class="summary-tab-count" style="color: #94a3b8;" id="count-imp-exact">0</span>
+      </button>
+
       <button type="button" class="summary-tab-card tab-modified" data-tab="modified" id="tab-imp-modified">
         <div class="summary-tab-left">
           <span class="summary-tab-icon">📝</span>
@@ -94,20 +102,36 @@
         <span class="summary-tab-count" style="color: #fbbf24;" id="count-imp-modified">0</span>
       </button>
 
-      <button type="button" class="summary-tab-card" data-tab="duplicate" id="tab-imp-duplicate">
+      <button type="button" class="summary-tab-card" data-tab="exact_lyrics" id="tab-imp-exact-lyrics">
         <div class="summary-tab-left">
-          <span class="summary-tab-icon">🔁</span>
-          <span class="summary-tab-label" style="color: #94a3b8;">Exact / Duplicate</span>
+          <span class="summary-tab-icon">🎵</span>
+          <span class="summary-tab-label" style="color: #38bdf8;">Exact Lyrics</span>
         </div>
-        <span class="summary-tab-count" style="color: #94a3b8;" id="count-imp-duplicate">0</span>
+        <span class="summary-tab-count" style="color: #38bdf8;" id="count-imp-exact-lyrics">0</span>
       </button>
 
-      <button type="button" class="summary-tab-card tab-removed" data-tab="conflict" id="tab-imp-conflict">
+      <button type="button" class="summary-tab-card tab-modified" data-tab="similar_lyrics" id="tab-imp-similar-lyrics">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">≈</span>
+          <span class="summary-tab-label" style="color: #fbbf24;">Similar Lyrics</span>
+        </div>
+        <span class="summary-tab-count" style="color: #fbbf24;" id="count-imp-similar-lyrics">0</span>
+      </button>
+
+      <button type="button" class="summary-tab-card" data-tab="title_match" id="tab-imp-title-match">
+        <div class="summary-tab-left">
+          <span class="summary-tab-icon">🏷️</span>
+          <span class="summary-tab-label" style="color: #c084fc;">Title Match</span>
+        </div>
+        <span class="summary-tab-count" style="color: #c084fc;" id="count-imp-title-match">0</span>
+      </button>
+
+      <button type="button" class="summary-tab-card tab-removed" data-tab="id_conflict" id="tab-imp-id-conflict">
         <div class="summary-tab-left">
           <span class="summary-tab-icon">⚠️</span>
           <span class="summary-tab-label" style="color: #f87171;">ID Conflict</span>
         </div>
-        <span class="summary-tab-count" style="color: #f87171;" id="count-imp-conflict">0</span>
+        <span class="summary-tab-count" style="color: #f87171;" id="count-imp-id-conflict">0</span>
       </button>
     </nav>
 
