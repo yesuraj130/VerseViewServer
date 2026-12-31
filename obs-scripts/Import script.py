@@ -460,6 +460,7 @@ def extract_titles(soup):
 # SONG INDEX
 # ============================================================
 
+
 def is_song_url(url):
     parsed = urlparse(url)
 
@@ -480,42 +481,76 @@ def is_song_url(url):
         "page", "category", "tag", "author",
         "feed", "search", "wp-json",
         "about", "contact", "privacy",
-        "terms", "login", "register"
+        "terms", "login", "register", "a-z"
     }
 
     return bool(slug) and slug not in excluded
 
 
 def find_song_urls():
-    print("Reading Tamil song index...")
-
-    soup, _ = get_soup(INDEX_URL)
-
-    main = soup.find("main") or soup.body or soup
+    print("Reading Tamil song index pages...")
 
     found = set()
+    visited_pages = set()
+    page_number = 1
 
-    for anchor in main.find_all("a", href=True):
-        full_url = urljoin(BASE_URL, anchor["href"])
-        full_url = full_url.split("#")[0].split("?")[0]
+    while True:
 
-        if is_song_url(full_url):
-            found.add(full_url.rstrip("/") + "/")
+        if page_number == 1:
+            page_url = INDEX_URL
+        else:
+            page_url = urljoin(
+                INDEX_URL,
+                f"page/{page_number}/"
+            )
 
-    if not found:
-        for anchor in soup.find_all("a", href=True):
+        if page_url in visited_pages:
+            break
+
+        visited_pages.add(page_url)
+
+        print(f"\nReading index page {page_number}: {page_url}")
+
+        try:
+            soup, _ = get_soup(page_url)
+        except requests.RequestException as exc:
+            print(f"Could not read index page: {exc}")
+            break
+
+        main = soup.find("main") or soup.body or soup
+
+        page_songs = set()
+
+        for anchor in main.find_all("a", href=True):
+
             full_url = urljoin(BASE_URL, anchor["href"])
             full_url = full_url.split("#")[0].split("?")[0]
 
             if is_song_url(full_url):
-                found.add(full_url.rstrip("/") + "/")
+                page_songs.add(full_url.rstrip("/") + "/")
+
+        if not page_songs:
+            print("No song links found. Stopping.")
+            break
+
+        new_songs = page_songs - found
+        found.update(page_songs)
+
+        print("Songs on this page:", len(page_songs))
+        print("New songs found:", len(new_songs))
+        print("Total unique songs:", len(found))
+
+        time.sleep(REQUEST_DELAY)
+        page_number += 1
 
     result = sorted(found)
 
-    print("Index pages visited: 1")
+    print("\nIndex pages visited:", len(visited_pages))
     print("Song URLs found:", len(result))
 
     return result
+
+# ============================================================
 
 
 # ============================================================
