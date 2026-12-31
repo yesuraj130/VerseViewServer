@@ -144,7 +144,13 @@
       return !dotElement.classList.contains('disconnected');
     }
 
-    function handleInteraction(e) {
+    function handleInteraction() {
+      const tooltip = document.getElementById('server-status-tooltip');
+      if (tooltip && tooltip.classList.contains('visible') && activeDotTarget === dotElement) {
+        hideServerStatusTooltip();
+        return;
+      }
+
       const socket = getActiveSocket();
       const isOnline = isDotConnected(socket);
       const latency = getActiveLatency();
@@ -162,10 +168,7 @@
       }
     }
 
-    dotElement.addEventListener('mouseenter', handleInteraction);
     dotElement.addEventListener('click', handleInteraction);
-    dotElement.addEventListener('touchstart', handleInteraction, { passive: true });
-    dotElement.addEventListener('mouseleave', hideServerStatusTooltip);
   }
 
   // Global dismiss on click/touch outside

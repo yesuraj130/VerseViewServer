@@ -80,7 +80,10 @@ function markPresenterOfflineUI(tooltipText = '● Offline — Waiting for netwo
     serverStatusDot.title = 'Disconnected from server';
     applyLatencyClassToDot(serverStatusDot, null, false);
   }
-  showStatusTooltip(tooltipText, false);
+  if (typeof window.updateServerStatusTooltipIfVisible === 'function')
+  {
+    window.updateServerStatusTooltipIfVisible(tooltipText, false, null);
+  }
 }
 
 function measureSocketLatency(callback)
@@ -161,44 +164,7 @@ function showStatusTooltip(message, isOnline)
   }
 }
 
-function handleDotUserInteraction(e)
-{
-  const isOnline = socket && socket.connected && (!serverStatusDot || !serverStatusDot.classList.contains('disconnected'));
-  if (typeof window.showServerStatusTooltip === 'function')
-  {
-    window.showServerStatusTooltip(serverStatusDot, null, isOnline, currentSocketLatency);
-  }
-  if (isOnline)
-  {
-    measureSocketLatency((lat) =>
-    {
-      if (typeof window.showServerStatusTooltip === 'function')
-      {
-        window.showServerStatusTooltip(serverStatusDot, null, true, lat);
-      }
-    });
-  }
-}
-
-if (serverStatusDot)
-{
-  serverStatusDot.addEventListener('mouseenter', handleDotUserInteraction);
-  serverStatusDot.addEventListener('click', handleDotUserInteraction);
-  serverStatusDot.addEventListener('touchstart', handleDotUserInteraction, { passive: true });
-
-  serverStatusDot.addEventListener('mouseleave', () =>
-  {
-    if (typeof window.hideServerStatusTooltip === 'function')
-    {
-      window.hideServerStatusTooltip();
-    }
-    else
-    {
-      const tooltip = document.getElementById('server-status-tooltip');
-      if (tooltip) tooltip.classList.remove('visible');
-    }
-  });
-}
+// Click-to-toggle tooltip handling is managed centrally by /js/status-tooltip.js
 
 // Sync presenter state with server (authoritative REST fallback)
 async function syncPresenterState()
@@ -334,7 +300,6 @@ if (socket)
       serverStatusDot.title = getConnectedStatusText();
     }
     updateStatusDotAndTooltip();
-    showStatusTooltip(getConnectedTooltipText(), true);
     startLatencyPings();
     socket.emit('role:register', {
       role: 'presenter',
