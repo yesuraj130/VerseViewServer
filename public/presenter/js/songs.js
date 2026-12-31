@@ -407,79 +407,107 @@ function loadSongsList(songSearchQuery, resetScroll = false)
     const qPattern = window.TamilPhonetic ? window.TamilPhonetic.compileQueryPattern(rawQuery) : null;
     const hasPattern = !!(window.TamilPhonetic && qPattern && qPattern.wordItems.length > 0);
 
-    currentFilteredSongs = songsCache.filter(song =>
-    {
-      const nameLower = song._nameLower !== undefined ? song._nameLower : (song.name || '').toLowerCase();
-      const title2Lower = song._title2Lower !== undefined ? song._title2Lower : ((song.title2 && song.title2.toLowerCase() !== 'null') ? song.title2.toLowerCase() : '');
-      const firstLineLower = song._firstLineLower !== undefined ? song._firstLineLower : (song.firstLine || '').toLowerCase();
+    const queryClean = queryNoWildcard.trim();
 
-      // 1. Direct fast substring match across title 1, title 2, and first line
+    const getFieldMatchKind = (textLower, tokenInfos, tokens, origText) =>
+    {
+      if (!textLower) return null;
+      const trimmedLower = textLower.trimStart();
+
+      // 1. Direct fast substring match
       if (!hasWildcard)
       {
-        if (nameLower.includes(queryLower) ||
-            (title2Lower && title2Lower.includes(queryLower)) ||
-            (firstLineLower && firstLineLower.includes(queryLower)))
-        {
-          return true;
-        }
+        if (trimmedLower.startsWith(queryLower)) return 'start';
       }
 
       // 2. High-performance phonetic match using precomputed token infos
       if (hasPattern)
       {
-        if (song._nameTokenInfos)
-        {
-          if (window.TamilPhonetic.matchTokenInfosWithKeys(song._nameTokenInfos, song._nameTokens, nameLower, qPattern, queryLower).matched)
-          {
-            return true;
-          }
-        }
-        else if (window.TamilPhonetic.matchWithPrecomputedKeys(song.name, qPattern, rawQuery).matched)
-        {
-          return true;
-        }
+        const phoneticResult = tokenInfos
+          ? window.TamilPhonetic.matchTokenInfosWithKeys(tokenInfos, tokens, textLower, qPattern, queryLower)
+          : window.TamilPhonetic.matchWithPrecomputedKeys(origText, qPattern, rawQuery);
 
-        if (title2Lower)
+        if (phoneticResult.matched)
         {
-          if (song._title2TokenInfos)
-          {
-            if (window.TamilPhonetic.matchTokenInfosWithKeys(song._title2TokenInfos, song._title2Tokens, title2Lower, qPattern, queryLower).matched)
-            {
-              return true;
-            }
-          }
-          else if (window.TamilPhonetic.matchWithPrecomputedKeys(song.title2, qPattern, rawQuery).matched)
-          {
-            return true;
-          }
-        }
-
-        if (firstLineLower)
-        {
-          if (song._firstLineTokenInfos)
-          {
-            if (window.TamilPhonetic.matchTokenInfosWithKeys(song._firstLineTokenInfos, song._firstLineTokens, firstLineLower, qPattern, queryLower).matched)
-            {
-              return true;
-            }
-          }
-          else if (window.TamilPhonetic.matchWithPrecomputedKeys(song.firstLine, qPattern, rawQuery).matched)
-          {
-            return true;
-          }
+          const isFallbackTextMatch = Boolean(
+            phoneticResult.matchedTokens &&
+            phoneticResult.matchedTokens.length === 1 &&
+            phoneticResult.matchedTokens[0] === queryLower &&
+            (!queryClean || !trimmedLower.startsWith(queryClean))
+          );
+          return (!isFallbackTextMatch && phoneticResult.matchStartIndex === 0) ? 'start' : 'mid';
         }
       }
 
-      return false;
+      if (!hasWildcard && textLower.includes(queryLower))
+      {
+        return 'mid';
+      }
+
+      return null;
+    };
+
+    const scoredSongs = [];
+
+    for (let i = 0; i < songsCache.length; i++)
+    {
+      const song = songsCache[i];
+      const nameLower = song._nameLower !== undefined ? song._nameLower : (song.name || '').toLowerCase();
+      const title2Lower = song._title2Lower !== undefined ? song._title2Lower : ((song.title2 && song.title2.toLowerCase() !== 'null') ? song.title2.toLowerCase() : '');
+      const firstLineLower = song._firstLineLower !== undefined ? song._firstLineLower : (song.firstLine || '').toLowerCase();
+
+      let tier = 99;
+
+      const nameMatchKind = getFieldMatchKind(nameLower, song._nameTokenInfos, song._nameTokens, song.name);
+      if (nameMatchKind === 'start')
+      {
+        tier = 1;
+      }
+      else if (nameMatchKind === 'mid')
+      {
+        tier = 2;
+      }
+
+      if (tier > 1 && title2Lower)
+      {
+        const title2MatchKind = getFieldMatchKind(title2Lower, song._title2TokenInfos, song._title2Tokens, song.title2);
+        if (title2MatchKind === 'start')
+        {
+          tier = 1;
+        }
+        else if (title2MatchKind === 'mid' && tier > 2)
+        {
+          tier = 2;
+        }
+      }
+
+      if (tier > 2 && firstLineLower)
+      {
+        const firstLineMatchKind = getFieldMatchKind(firstLineLower, song._firstLineTokenInfos, song._firstLineTokens, song.firstLine);
+        if (firstLineMatchKind === 'start')
+        {
+          tier = 3;
+        }
+        else if (firstLineMatchKind === 'mid')
+        {
+          tier = 4;
+        }
+      }
+
+      if (tier <= 4)
+      {
+        scoredSongs.push({ song, tier, nameLower });
+      }
+    }
+
+    // Sort by priority tier (1-4), then alphabetically by song title (Name)
+    scoredSongs.sort((a, b) =>
+    {
+      if (a.tier !== b.tier) return a.tier - b.tier;
+      return a.nameLower.localeCompare(b.nameLower);
     });
 
-    // Standard alphabetical sorting by song title (Name)
-    currentFilteredSongs.sort((a, b) =>
-    {
-      const aName = (a.name || '').toLowerCase();
-      const bName = (b.name || '').toLowerCase();
-      return aName.localeCompare(bName);
-    });
+    currentFilteredSongs = scoredSongs.map(item => item.song);
   }
   else
   {
@@ -1037,6 +1065,8 @@ async function executeContentSearch(preserveSelection = false)
       throw new Error(`Search failed with HTTP ${response.status}`);
     }
 
+    const totalHeader = Number(response.headers.get('X-Total-Matches'));
+    const isTruncated = response.headers.get('X-Results-Truncated') === 'true';
     const results = await response.json();
     currentFilteredSongs = Array.isArray(results) ? results : [];
 
@@ -1048,7 +1078,14 @@ async function executeContentSearch(preserveSelection = false)
     if (songSearchStatusBar && songSearchStatusText)
     {
       const count = currentFilteredSongs.length;
-      songSearchStatusText.textContent = `${count} ${count === 1 ? 'song' : 'songs'} matched lyrics for "${query}"`;
+      if (isTruncated && Number.isFinite(totalHeader) && totalHeader > count)
+      {
+        songSearchStatusText.textContent = `Showing top ${count} of ${totalHeader} matching songs for "${query}" — refine search to see more`;
+      }
+      else
+      {
+        songSearchStatusText.textContent = `${count} ${count === 1 ? 'song' : 'songs'} matched lyrics for "${query}"`;
+      }
     }
 
     updateVirtualSongList(true);

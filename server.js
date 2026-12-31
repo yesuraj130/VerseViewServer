@@ -2255,17 +2255,53 @@ app.get('/api/songs/search', (req, res) =>
       initSongSearchIndex();
     }
 
+    const qCleanLower = qLower.replace(/\*/g, '').trim();
+    const isStartMatch = (match, text) =>
+    {
+      if (!match || !match.matched) return false;
+      if (match.isTextMatch)
+      {
+        const cleanText = (text || '').trimStart().toLowerCase();
+        return Boolean(qCleanLower) && cleanText.startsWith(qCleanLower);
+      }
+      return (match.relativeStart || 0) === 0;
+    };
+
     for (const song of songSearchIndex.values())
     {
       let songMatched = false;
+      let matchTier = 99;
       let matchedSlideIndex = 1;
       let matchedLine = '';
       let matchedTerm = '';
       let totalMatchesInSong = 0;
 
-      // 1. Search slides using pre-computed token sound keys and pattern
-      if (Array.isArray(song.slides))
+      // 1. Check title / alternate title first (Tier 1: start, Tier 2: middle)
+      const nameMatch = matchFlatTokenRange(song.nameKeys, song.nameStripKeys, 0, song.nameKeys ? song.nameKeys.length : 0, qPattern, qLower, song.name);
+      const title2Match = song.title2Keys && song.title2Keys.length > 0
+        ? matchFlatTokenRange(song.title2Keys, song.title2StripKeys, 0, song.title2Keys.length, qPattern, qLower, song.title2)
+        : { matched: false };
+
+      if (nameMatch.matched)
       {
+        matchTier = Math.min(matchTier, isStartMatch(nameMatch, song.name) ? 1 : 2);
+      }
+      if (title2Match.matched)
+      {
+        matchTier = Math.min(matchTier, isStartMatch(title2Match, song.title2) ? 1 : 2);
+      }
+
+      if (matchTier <= 2)
+      {
+        songMatched = true;
+        matchedSlideIndex = 1;
+        matchedLine = song.firstLine || song.name;
+        matchedTerm = q;
+        totalMatchesInSong = 1;
+      }
+      else if (Array.isArray(song.slides))
+      {
+        // 2. Search slides (Tier 3: slide 1 start, Tier 4: slide 1 mid or other slides)
         for (let sIdx = 0; sIdx < song.slides.length; sIdx++)
         {
           const s = song.slides[sIdx];
@@ -2280,6 +2316,17 @@ app.get('/api/songs/search', (req, res) =>
             {
               songMatched = true;
               matchedSlideIndex = s.slideIndex;
+              if (s.slideIndex === 1)
+              {
+                const slide1Plain = Array.isArray(s.lines) && s.lines.length > 0
+                  ? s.lines.join(' ')
+                  : (s.cleanSlide || '').replace(/<[^>]*>/g, ' ');
+                matchTier = isStartMatch(slideMatch, slide1Plain) ? 3 : 4;
+              }
+              else
+              {
+                matchTier = 4;
+              }
 
               // Extract matched words deterministically on-the-fly
               let matchedWords = [];
@@ -2353,27 +2400,6 @@ app.get('/api/songs/search', (req, res) =>
         }
       }
 
-      // 2. Check title / alternate title / tags if no slide matched
-      if (!songMatched)
-      {
-        const nameMatch = matchFlatTokenRange(song.nameKeys, song.nameStripKeys, 0, song.nameKeys ? song.nameKeys.length : 0, qPattern, qLower, song.name);
-        const title2Match = song.title2Keys && song.title2Keys.length > 0
-          ? matchFlatTokenRange(song.title2Keys, song.title2StripKeys, 0, song.title2Keys.length, qPattern, qLower, song.title2)
-          : { matched: false };
-        const tagsMatch = song.tagsKeys && song.tagsKeys.length > 0
-          ? matchFlatTokenRange(song.tagsKeys, song.tagsStripKeys, 0, song.tagsKeys.length, qPattern, qLower, '')
-          : { matched: false };
-
-        if (nameMatch.matched || title2Match.matched || tagsMatch.matched)
-        {
-          songMatched = true;
-          matchedSlideIndex = 1;
-          matchedLine = song.firstLine || song.name;
-          matchedTerm = q;
-          totalMatchesInSong = 1;
-        }
-      }
-
       if (songMatched)
       {
         matches.push({
@@ -2388,14 +2414,26 @@ app.get('/api/songs/search', (req, res) =>
           matchedTerm,
           totalMatches: totalMatchesInSong,
           firstLine: song.firstLine,
-          isConverted: song.isConverted
+          isConverted: song.isConverted,
+          _tier: matchTier
         });
-
-        if (matches.length >= limit) break;
       }
     }
 
-    res.json(matches);
+    matches.sort((a, b) =>
+    {
+      if (a._tier !== b._tier) return a._tier - b._tier;
+      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+    });
+
+    const totalMatches = matches.length;
+    const isTruncated = totalMatches > limit;
+    const results = (isTruncated ? matches.slice(0, limit) : matches).map(({ _tier, ...item }) => item);
+
+    res.set('X-Total-Matches', String(totalMatches));
+    res.set('X-Results-Limit', String(limit));
+    res.set('X-Results-Truncated', isTruncated ? 'true' : 'false');
+    res.json(results);
   }
   catch (err)
   {
