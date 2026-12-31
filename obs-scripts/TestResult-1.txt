@@ -1,0 +1,1642 @@
+
+Starting Version 8...
+
+Reading Tamil song index pages...
+
+Reading index page 1: https://jesussongbook.com/tamil/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 100
+
+Reading index page 2: https://jesussongbook.com/tamil/page/2/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 200
+
+Reading index page 3: https://jesussongbook.com/tamil/page/3/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 300
+
+Reading index page 4: https://jesussongbook.com/tamil/page/4/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 400
+
+Reading index page 5: https://jesussongbook.com/tamil/page/5/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 500
+
+Reading index page 6: https://jesussongbook.com/tamil/page/6/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 600
+
+Reading index page 7: https://jesussongbook.com/tamil/page/7/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 700
+
+Reading index page 8: https://jesussongbook.com/tamil/page/8/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 800
+
+Reading index page 9: https://jesussongbook.com/tamil/page/9/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 900
+
+Reading index page 10: https://jesussongbook.com/tamil/page/10/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1000
+
+Reading index page 11: https://jesussongbook.com/tamil/page/11/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1100
+
+Reading index page 12: https://jesussongbook.com/tamil/page/12/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1200
+
+Reading index page 13: https://jesussongbook.com/tamil/page/13/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1300
+
+Reading index page 14: https://jesussongbook.com/tamil/page/14/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1400
+
+Reading index page 15: https://jesussongbook.com/tamil/page/15/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1500
+
+Reading index page 16: https://jesussongbook.com/tamil/page/16/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1600
+
+Reading index page 17: https://jesussongbook.com/tamil/page/17/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1700
+
+Reading index page 18: https://jesussongbook.com/tamil/page/18/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1800
+
+Reading index page 19: https://jesussongbook.com/tamil/page/19/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 1900
+
+Reading index page 20: https://jesussongbook.com/tamil/page/20/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2000
+
+Reading index page 21: https://jesussongbook.com/tamil/page/21/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2100
+
+Reading index page 22: https://jesussongbook.com/tamil/page/22/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2200
+
+Reading index page 23: https://jesussongbook.com/tamil/page/23/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2300
+
+Reading index page 24: https://jesussongbook.com/tamil/page/24/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2400
+
+Reading index page 25: https://jesussongbook.com/tamil/page/25/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2500
+
+Reading index page 26: https://jesussongbook.com/tamil/page/26/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2600
+
+Reading index page 27: https://jesussongbook.com/tamil/page/27/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2700
+
+Reading index page 28: https://jesussongbook.com/tamil/page/28/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2800
+
+Reading index page 29: https://jesussongbook.com/tamil/page/29/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 2900
+
+Reading index page 30: https://jesussongbook.com/tamil/page/30/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3000
+
+Reading index page 31: https://jesussongbook.com/tamil/page/31/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3100
+
+Reading index page 32: https://jesussongbook.com/tamil/page/32/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3200
+
+Reading index page 33: https://jesussongbook.com/tamil/page/33/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3300
+
+Reading index page 34: https://jesussongbook.com/tamil/page/34/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3400
+
+Reading index page 35: https://jesussongbook.com/tamil/page/35/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3500
+
+Reading index page 36: https://jesussongbook.com/tamil/page/36/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3600
+
+Reading index page 37: https://jesussongbook.com/tamil/page/37/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3700
+
+Reading index page 38: https://jesussongbook.com/tamil/page/38/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3800
+
+Reading index page 39: https://jesussongbook.com/tamil/page/39/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 3900
+
+Reading index page 40: https://jesussongbook.com/tamil/page/40/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4000
+
+Reading index page 41: https://jesussongbook.com/tamil/page/41/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4100
+
+Reading index page 42: https://jesussongbook.com/tamil/page/42/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4200
+
+Reading index page 43: https://jesussongbook.com/tamil/page/43/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4300
+
+Reading index page 44: https://jesussongbook.com/tamil/page/44/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4400
+
+Reading index page 45: https://jesussongbook.com/tamil/page/45/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4500
+
+Reading index page 46: https://jesussongbook.com/tamil/page/46/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4600
+
+Reading index page 47: https://jesussongbook.com/tamil/page/47/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4700
+
+Reading index page 48: https://jesussongbook.com/tamil/page/48/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4800
+
+Reading index page 49: https://jesussongbook.com/tamil/page/49/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 4900
+
+Reading index page 50: https://jesussongbook.com/tamil/page/50/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 5000
+
+Reading index page 51: https://jesussongbook.com/tamil/page/51/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 5100
+
+Reading index page 52: https://jesussongbook.com/tamil/page/52/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 5200
+
+Reading index page 53: https://jesussongbook.com/tamil/page/53/
+Songs on this page: 100
+New songs found: 100
+Total unique songs: 5300
+
+Reading index page 54: https://jesussongbook.com/tamil/page/54/
+Songs on this page: 26
+New songs found: 26
+Total unique songs: 5326
+
+Reading index page 55: https://jesussongbook.com/tamil/page/55/
+Could not read index page: 404 Client Error: Not Found for url: https://jesussongbook.com/tamil/page/55/
+
+Index pages visited: 55
+Song URLs found: 5326
+
+Selected 100 songs for testing (seed=3000).
+
+[1] Reading: https://jesussongbook.com/tamil/yesuvai-nambip-patrig-konden/
+  Name: இயேசுவை நம்பிப் பற்றிக் கொண்டேன்
+  Title2: Yesuvai Nambi Patri Konden
+  Category: 
+  Writer: பேனி கிறாஸ்பி
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 510
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[2] Reading: https://jesussongbook.com/tamil/endrendrum-potri-thudhithiduvom/
+  Name: என்றென்றும் போற்றி துதித்திடுவோம் எண்ணற்ற ஸ்தோத்திர பலிகளையே
+  Title2: Endrendrum Potri Thuthithiduvom Ennatra Sthothira Paligalaiye
+  Category: துதி; நன்றி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 626
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[3] Reading: https://jesussongbook.com/tamil/naan-ninaippadharkkum-jepippadharkkum/
+  Name: நான் நினைப்பதற்கும் ஜெபிப்பதற்கும் அதிகமாக நன்மைகளை செய்பவரே நன்றி அய்யா
+  Title2: Naan Ninaippadharkum Jepippadharkum Adhigamaga
+  Category: நன்றி; ஜெபம்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 588
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[4] Reading: https://jesussongbook.com/tamil/edhuvum-pirippadhillai/
+  Name: எதுவும் பிரிப்பதில்லை இயேசு உம் அன்பிலிருந்து என் மனம் உம்மைப்
+  Title2: Ethuvum Pirippadhillai Yesu Um Anbilirunthu
+  Category: 
+  Writer: Reegan Gomez
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 456
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[5] Reading: https://jesussongbook.com/tamil/maganae-o-magalae-un-idhayathaidh-thaaraayo/
+  Name: மகனே ஓ மகளே உன் இதயத்தைத் தாராயோ
+  Title2: Magane O Magale Un Idhayathai Thaarayo Ippo
+  Category: ஆறுதல்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 508
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[6] Reading: https://jesussongbook.com/tamil/yoodha-raaja-singam-piranthaarae-unakkaay/
+  Name: யூத ராஜ சிங்கம் பிறந்தாரே உனக்காய்
+  Title2: Yudha Raja Singam Pirandharae Unakkay Thaveethin Veril Vanthare Mannil
+  Category: கிறிஸ்துமஸ்
+  Writer: Jollee Abraham
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 559
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[7] Reading: https://jesussongbook.com/tamil/naan-aaraadhikka-veroru-theyvamillai/
+  Name: நான் ஆராதிக்க வேறொரு தெய்வமில்லை
+  Title2: Naan Aarathikka Veroru Theyvamillai Naan Ummaiyae Aaradhippen Yesuve
+  Category: ஆராதனை; துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 961
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[8] Reading: https://jesussongbook.com/tamil/ennaip-pelappaduthugira/
+  Name: என்னைப் பெலப்படுத்துகிற கிறிஸ்துவினாலே எல்லாவற்றையும் செய்ய எனக்கு பெலன் உண்டு
+  Title2: Ennai Pelappaduthugira Kiristhuvinale
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 1171
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6']
+
+[9] Reading: https://jesussongbook.com/tamil/vin-mannai-aalum-kartharae/
+  Name: விண் மண்ணை ஆளும் கர்த்தரே
+  Title2: Vin Mannai Aalum Karthare Evvaru Ummai Nesithe
+  Category: 
+  Writer: Christopher Wordsworth
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: SXbP18GmgKk
+  Lyrics characters: 938
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6', 'சரணம் 7', 'சரணம் 8', 'சரணம் 9']
+
+[10] Reading: https://jesussongbook.com/tamil/sarva-vallavar-neerae/
+  Name: சர்வ வல்லவர் நீரே கனத்திற்கு பாத்திரர் நீரே
+  Title2: Sarva Vallavar Neere Kanathirku
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 551
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[11] Reading: https://jesussongbook.com/tamil/munneri-selven-theva-thayavinaal/
+  Name: முன்னேறி செல்வேன் தேவ தயவினால்
+  Title2: Munneri Selven Deva Thayavinal Thadaigalai Thaandiye Munne Selluven
+  Category: ஜெபம்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 818
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[12] Reading: https://jesussongbook.com/tamil/kalaimaangal-neerodai-thedum-enthan/
+  Name: கலைமான்கள் நீரோடை தேடும் எந்தன்
+  Title2: Kalaimangal Neerodai Thedum Enthan Idhayam Iraivanai Naadum
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 553
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[13] Reading: https://jesussongbook.com/tamil/iraajaa-ummaip-paarkkanum/
+  Name: இராஜா உம்மைப் பார்க்கணும் இராப்பகலாய் துதிக்கணும் வருகைக்காய் காத்திருக்கின்றேன்
+  Title2: Raajaa Ummai Paarkkanum Irappagalay Thudhikkanum
+  Category: துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 1064
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6', 'சரணம் 7', 'சரணம் 8']
+
+[14] Reading: https://jesussongbook.com/tamil/ummai-pol-azhagullor-yaarumillai/
+  Name: உம்மை போல் அழகுள்ளோர் யாருமில்லை
+  Title2: Ummai Pol Azhagullor Yaarumillai
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 303
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[15] Reading: https://jesussongbook.com/tamil/kaariya-sithi-kartharaal-vanthidumae/
+  Name: காரிய சித்தி கர்த்தரால் வந்திடுமே
+  Title2: Kaariya Sithi Kartharal Vanthidume Seyyum Kariyam Yesuval Vaaythidume
+  Category: ஆறுதல்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 761
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[16] Reading: https://jesussongbook.com/tamil/kaalanthorum-thayavaaga/
+  Name: காலந்தோறும் தயவாக தேவரீர் அளித்திடும் பலவித நன்மைக்காக
+  Title2: Kaalanthorum Thayavaga Thevareer Alithidum
+  Category: 
+  Writer: பாரம்பரியம் Traditional
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: fhX5gPJhRJw
+  Lyrics characters: 606
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[17] Reading: https://jesussongbook.com/tamil/thoosiyaivittu-ezhumbuvom/
+  Name: தூசியைவிட்டு எழும்புவோம் எழுந்திடுவீர் நீர் வாலிபரே நாமும்
+  Title2: Thoosiyaivittu Ezhumbuvom Ezhunthiduveer Neer Vaalipare Naamum
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 915
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[18] Reading: https://jesussongbook.com/tamil/naan-nirpadhum-nirmulamaagadhadhum/
+  Name: நான் நிற்பதும் நிர்முலமாகததும் உங்க கிருபை உங்க கிருபை தானே
+  Title2: Naan Nirpadhum Nirmulamagadhadhum Unga Kirubai
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 235
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[19] Reading: https://jesussongbook.com/tamil/vilai-madhiyaa-rathathaalae/
+  Name: விலை மதியா ரத்தத்தாலே மீட்கப்பட்டீரே
+  Title2: Vilai Madhiya Rathathale Meedkappatteere
+  Category: 
+  Writer: பாரம்பரியம் Traditional
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: g6sEW0LIYjs
+  Lyrics characters: 581
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[20] Reading: https://jesussongbook.com/tamil/yesu-ennum-naamam-endrum-namadhu-naavil/
+  Name: இயேசு என்னும் நாமம் என்றும் நமது நாவில்
+  Title2: Yesu Ennum Naamam Endrum Namathu Naavil Solla Solla Ellam
+  Category: 
+  Writer: Fr. S. J. Berchmans
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 557
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[21] Reading: https://jesussongbook.com/tamil/yesuvaip-pol-oru-theyvam-illai/
+  Name: இயேசுவைப் போல் ஒரு தெய்வம் இல்லை
+  Title2: Yesuvai Pol Oru Theivam Illai Intha Ulagathil Umma Pola
+  Category: உயிர்த்தெழுதல்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 597
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[22] Reading: https://jesussongbook.com/tamil/potriduvom-pugazhnthiduvom/
+  Name: போற்றிடுவோம் புகழ்ந்திடுவோம் பொற்பரன் இயேசுவையே புவியில் அவர் போல் வேறில்லையே
+  Title2: Potriduvom Pugazhnthiduvom Porparan Yesuvaiye
+  Category: துதி; பரிசுத்த ஆவி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 629
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[23] Reading: https://jesussongbook.com/tamil/poomiyin-kudigalae/
+  Name: பூமியின் குடிகளே எல்லோரும் கர்த்தரை கெம்பீரமாகவே பாடுங்களே
+  Title2: Boomiyin Kudigalae Ellorum Kartharai
+  Category: ஆறுதல்
+  Writer: Fr. S. J. Berchmans
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 567
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6', 'சரணம் 7', 'சரணம் 8']
+
+[24] Reading: https://jesussongbook.com/tamil/magizhcchiyodae-avar-sannidhi-munnae/
+  Name: மகிழ்ச்சியோடே அவர் சந்நிதி முன்னே
+  Title2: Magizhcchiyode Avar Sannidhi Munne Aanantha Sathathode Aaradhanai
+  Category: நன்றி; ஆராதனை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 934
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[25] Reading: https://jesussongbook.com/tamil/ummaip-pola-yaar-undu/
+  Name: உம்மைப் போல யார் உண்டு
+  Title2: Ummai Pola Yaar Undu Ennai Nesikka Enthan Nesa Karthare
+  Category: 
+  Writer: Benny Joshua
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 472
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[26] Reading: https://jesussongbook.com/tamil/njaaniyaay-sutrithirinthaalum/
+  Name: ஞானியாய் சுற்றித்திரிந்தாலும் பேரோடு புகழை சேர்த்தாலும் அரண்மனைகள் கட்டினாலும்
+  Title2: Njaaniyay Sutrithirinthalum Perodu Pugazhai Serthalum
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 1025
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[27] Reading: https://jesussongbook.com/tamil/paalaivanathai-solaivanamaay/
+  Name: பாலைவனத்தை சோலைவனமாய் மாற்றிடுவார் நம் தேவன் எதற்கும் பயம் இல்லை
+  Title2: Paalaivanathai Solaivanamay Maatriduvar Nam Devan
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 568
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[28] Reading: https://jesussongbook.com/tamil/kaividaadhirum-naadhaa/
+  Name: கைவிடாதிரும் நாதா என்ன நிந்தைகள் நேரிடினும்
+  Title2: Kaividadhirum Nadha Enna Ninthaigal
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 272
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[29] Reading: https://jesussongbook.com/tamil/paadalpaadi-magizhvenae-thudhi-allelooyaa/
+  Name: பாடல் பாடி மகிழ்வேனே துதி அல்லேலூயா!
+  Title2: Paadal Paadi Magizhvene Thuthi Allelooya Paavi Ennai Meettare Thuthi
+  Category: துதி; ஆராதனை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 478
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[30] Reading: https://jesussongbook.com/tamil/paavee-kel-un-aandavar/
+  Name: பாவீ, கேள்! உன் ஆண்டவர்
+  Title2: Paavee Kel Un Aandavar Araiyunda Ratchagar
+  Category: 
+  Writer: William Cowper
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: iBdYJo5-eb0
+  Lyrics characters: 609
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6']
+
+[31] Reading: https://jesussongbook.com/tamil/kalvaariyil-egasudhan/
+  Name: கல்வாரியில் ஏகசுதன் தொங்கியே மாண்டனரே அழகற்றோராய் தேவ மைந்தன்
+  Title2: Kalvariyil Egasudhan Thongiye Maandanare
+  Category: சிலுவை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 407
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[32] Reading: https://jesussongbook.com/tamil/nambiyae-vaa-nalvelaiyidhae-un/
+  Name: நம்பியே வா நல்வேளையிதே உன்
+  Title2: Nambiye Vaa Nalvelaiyidhe Un Nesar Yesuvaiye Nambiduvay
+  Category: ஜெபம்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 650
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[33] Reading: https://jesussongbook.com/tamil/nadu-iravinil-kadum-kulirinil/
+  Name: நடு இரவினில் கடும் குளிரினில்
+  Title2: Nadu Iravinil Kadum Kulirinil En Balan Piranthaar Puviyinil
+  Category: கிறிஸ்துமஸ்; சிலுவை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 1604
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6', 'சரணம் 7', 'சரணம் 8', 'சரணம் 9', 'சரணம் 10', 'சரணம் 11', 'சரணம் 12', 'சரணம் 13', 'சரணம் 14', 'சரணம் 15', 'சரணம் 16', 'சரணம் 17', 'சரணம் 18', 'சரணம் 19', 'சரணம் 20', 'சரணம் 21', 'சரணம் 22', 'சரணம் 23', 'சரணம் 24', 'சரணம் 25', 'சரணம் 26', 'சரணம் 27']
+
+[34] Reading: https://jesussongbook.com/tamil/ennai-arasaalum-theyvamae/
+  Name: என்னை அரசாளும் தெய்வமே சிங்காசனத்தில் வீற்றிருப்பவரே துதி கனமும் மகிமை எல்லாம்
+  Title2: Ennai Arasaalum Theyvame Singasanathil Veetriruppavare
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 399
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[35] Reading: https://jesussongbook.com/tamil/ennadh-thiyaagam-en-kalvaari-naayagaa/
+  Name: என்னத் தியாகம் என் கல்வாரி நாயகா
+  Title2: Ennadh Thiyagam En Kalvari Nayaga Ennaiyum Ummai Pol Maatridavo
+  Category: சிலுவை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 677
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[36] Reading: https://jesussongbook.com/tamil/avar-naamam-adhisayam/
+  Name: அவர் நாமம் அதிசயம் ஆலோசனை கர்த்தரே வல்லமையும் நித்தியமும்
+  Title2: Avar Naamam Adhisayam Aalosanai Karthare
+  Category: கிறிஸ்துமஸ்; சிலுவை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 608
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[37] Reading: https://jesussongbook.com/tamil/unga-azhaippu-irunthadhaala/
+  Name: உங்க அழைப்பு இருந்ததால நான் அழிந்து போகவில்லை
+  Title2: Unga Azhaippu Irunthadhala Naan Azhinthu Pogavillai
+  Category: 
+  Writer: Benny Joshua
+  Composer: 
+  Singer: Benny Joshua
+  Year: 2020
+  YouTube: LyMsF0Yq3ac
+  Lyrics characters: 1237
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[38] Reading: https://jesussongbook.com/tamil/pudhiya-naalukkul/
+  Name: புதிய நாளுக்குள் என்னை நடத்தும் புதிய கிருபையால்
+  Title2: Puthiya Nallukul Ennai Nadathum
+  Category: 
+  Writer: Alwin Thomas
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 534
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[39] Reading: https://jesussongbook.com/tamil/samaadhaanam-odhum-esugiristhu/
+  Name: சமாதானம் ஓதும் ஏசுகிறிஸ்து இவர் தாம், இவர் தாம், இவர் தாம்
+  Title2: Samadhanam Odhum Esugiristhu Ivar Thaam
+  Category: 
+  Writer: வேதநாயகம் சாஸ்திரியார்
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: no_wi1H6k78
+  Lyrics characters: 869
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6']
+
+[40] Reading: https://jesussongbook.com/tamil/en-yesuvae-naan-endrum/
+  Name: என் இயேசுவே நான் என்றும்
+  Title2: En Yesuve Naan Endrum Unthan Sontham
+  Category: ஜெபம்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 572
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[41] Reading: https://jesussongbook.com/tamil/devaadhi-devan-rajaathi-rajan-vinnagam-albavar/
+  Name: தேவாதி தேவன் ராஜாதி ராஜன் விண்ணகம் ஆள்பவர்
+  Title2: Devaadhi Devan Rajaathi Rajan Vinnagam Albavar
+  Category: 
+  Writer: S.Heber Joseph
+  Composer: Sam K. Jebaraja
+  Singer: MK. Paul
+  Year: 2026
+  YouTube: CmGcjAxIhU4
+  Lyrics characters: 446
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[42] Reading: https://jesussongbook.com/tamil/yesuyae/
+  Name: இயேசுவே உம்மை போல் யாருமில்லை பதினாயிரங்களில்
+  Title2: Yesuve Ummai Pol Yaarumillai Padhinayirangalil Yesuye
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 386
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6']
+
+[43] Reading: https://jesussongbook.com/tamil/vanthen-aiyaa-um-paadhamadhil-thanthen-ennai-um-anbukkaay/
+  Name: வந்தேன் ஐயா உம் பாதமதில் தந்தேன் என்னை உம் அன்புக்காய்
+  Title2: Vanthen Aiya Um Paadhamadhil Thanthen Ennai Um Anbukkay Karthar
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 661
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[44] Reading: https://jesussongbook.com/tamil/vaaraa-vinai-vanthaalum-soraadhe-manamae/
+  Name: வாரா வினை வந்தாலும், சோராதே, மனமே
+  Title2: Vara Vinai Vanthalum Soradhe Maname Valla Kiristhunakku Nalla Thaaragame
+  Category: 
+  Writer: யோ. ஜான் பால்மர்
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: Kag7suDHl7E
+  Lyrics characters: 448
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[45] Reading: https://jesussongbook.com/tamil/appaavum-neenga-thaan-ammaavum-neenga-thaan/
+  Name: அப்பாவும் நீங்க தான் அம்மாவும் நீங்க தான்
+  Title2: Appavum Neenga Thaan Ammavum Neenga Thaan
+  Category: துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 470
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[46] Reading: https://jesussongbook.com/tamil/yesuvai-en-nesikkiren/
+  Name: இயேசுவை ஏன் நேசிக்கிறேன் ஏன் என்னில் அன்பாயிருக்கிறார்
+  Title2: Yesuvai En Nesikkiren En Ennil Anbayirukkirar
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 708
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[47] Reading: https://jesussongbook.com/tamil/umakkaagavae-palan-kodukka/
+  Name: உமக்காகவே பலன் கொடுக்க விதைக்கப்பட்ட விதைகள் நாங்கள்
+  Title2: Umakkagave Palan Kodukka Vidhaikkappatta Vidhaigal Naangal
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 1181
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[48] Reading: https://jesussongbook.com/tamil/theva-anbidhuvae-thooya-anbidhuvae/
+  Name: தேவ அன்பிதுவே தூய அன்பிதுவே
+  Title2: Deva Anbidhuve Thooya Anbidhuve Thedi Vanthennai Meetta Anbe
+  Category: சிலுவை; நன்றி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 558
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[49] Reading: https://jesussongbook.com/tamil/ippodhum-eppodhum-ellaavatrirkaagavum/
+  Name: இப்போதும் எப்போதும் எல்லாவற்றிற்காகவும் தந்தையாம் கடவுளுக்கு துதிபலி செலுத்திடுவோம்
+  Title2: Ippodhum Eppothum Ellavatrirkagavum Thanthaiyam Kadavulukku Thudhipali Seluthiduvom
+  Category: துதி; நன்றி
+  Writer: Fr. S. J. Berchmans
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 790
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6', 'சரணம் 7']
+
+[50] Reading: https://jesussongbook.com/tamil/thaagam-theerkkum-jeeva-nadhi/
+  Name: தாகம் தீர்க்கும் ஜீவ நதி
+  Title2: Thaagam Theerkkum Jeeva Nadhi Tharaniyil Undo Enadh Thedinen
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 614
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[51] Reading: https://jesussongbook.com/tamil/thaazhthugiren-um-paadhathil/
+  Name: தாழ்த்துகிறேன் உம் பாதத்தில் உம் இஷ்டம் போல் என்னை நடத்திடுமே
+  Title2: Thaazhthugiren Um Paathathil Um Ishtam Pol Ennai Nadathidume
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 265
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[52] Reading: https://jesussongbook.com/tamil/yesuvukkaay-yaavatraiyum/
+  Name: இயேசுவுக்காய் யாவற்றையும் ஒப்புவிக்கிறேன் இப்போ, நேசித்தவர் சமூகத்தில்
+  Title2: Yesuvukkaai Yaavatraiyum Oppuvikkiren Ippo
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 602
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[53] Reading: https://jesussongbook.com/tamil/kadal-kadanthu-sendraalum/
+  Name: கடல் கடந்து சென்றாலும் தீ நடுவே நடந்தாலும்
+  Title2: Kadal Kadanthu Sendraalum Thee Naduve Nadanthalum
+  Category: 
+  Writer: Arul Rajan
+  Composer: Albin Roy
+  Singer: Mano
+  Year: 2004
+  YouTube: VHnwkocm6cY
+  Lyrics characters: 709
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[54] Reading: https://jesussongbook.com/tamil/megangalil-aaravaarathodu/
+  Name: மேகங்களில் ஆரவாரத்தோடு தோன்றப் போகிறவரே வாரும்
+  Title2: Megangalil Aaravarathodu Thondra Pogiravare Vaarum
+  Category: பரலோகம் & வருகை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 772
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6', 'சரணம் 7', 'சரணம் 8', 'சரணம் 9', 'சரணம் 10', 'சரணம் 11']
+
+[55] Reading: https://jesussongbook.com/tamil/ummai-pola-oruvarum-illai/
+  Name: உம்மை போல ஒருவரும் இல்லை
+  Title2: Ummai Pola Oruvarum Illai Intha Ulagil Ennai Nadathida
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 466
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[56] Reading: https://jesussongbook.com/tamil/en-mudivukku-vidivu-neerae/
+  Name: என் முடிவுக்கு விடிவு நீரே
+  Title2: En Mudivukku Vidivu Neere En Vaazhvukku Udhayam Neere
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 991
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[57] Reading: https://jesussongbook.com/tamil/eesan-vanthu-siluvaiyil-maandaan/
+  Name: ஈசன் வந்து சிலுவையில் மாண்டான்
+  Title2: Eesan Vanthu Siluvaiyil Maandan Ezhun Thuyirthanan Naal Oru Moondril
+  Category: சிலுவை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 819
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[58] Reading: https://jesussongbook.com/tamil/jepam-kelum/
+  Name: ஜெபம் கேளும் தகப்பனே ஜெபித்திடவே வரம் தாரும்
+  Title2: Jepam Kelum Thagappanae Jepithidave
+  Category: ஜெபம்; நன்றி
+  Writer: Fr. S. J. Berchmans
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 643
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6', 'சரணம் 7']
+
+[59] Reading: https://jesussongbook.com/tamil/ethanai-kodi-janamirukku/
+  Name: எத்தனை கோடி ஜனமிருக்கு ஏகமாய்ப் பாவத்தில் அமிழ்ந்திருக்கு
+  Title2: Ethanai Kodi Janamirukku Egamayp Paavathil Amizhnthirukku
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 749
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[60] Reading: https://jesussongbook.com/tamil/paraloga-thevanai-thudhiyungal/
+  Name: பரலோக தேவனை துதியுங்கள் பரன் கிருபை என்றுமுள்ளது
+  Title2: Paraloga Devanai Thuthiyungal Paran Kirubai Endrumulladhu
+  Category: துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 796
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5', 'சரணம் 6']
+
+[61] Reading: https://jesussongbook.com/tamil/thudhipaliyai-selutha/
+  Name: துதிபலியை செலுத்த வந்தோம் இயேசையா உம்மை ஆராதிக்க
+  Title2: Thudhipaliyai Selutha Vanthom Yesaiya
+  Category: ஆராதனை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 799
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[62] Reading: https://jesussongbook.com/tamil/innaalil-esunaadhar-uyirthaar-kambeeramaay/
+  Name: இந்நாளில் ஏசுநாதர் உயிர்த்தார், கம்பீரமாய்
+  Title2: Innalil Esunadhar Uyirthar Kambeeramay Igal Alagai Saavum Vendradhiga Veeramay
+  Category: உயிர்த்தெழுதல்
+  Writer: யோ. ஜான் பால்மர்
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 3oH7BtyxT2Q
+  Lyrics characters: 507
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[63] Reading: https://jesussongbook.com/tamil/naan-pogum-paadhai-engu-mudiyumae/
+  Name: நான் போகும் பாதை எங்கு முடியுமே
+  Title2: Naan Pogum Paadhai Engu Mudiyume En Iravugal Endru Vidiyumo
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 598
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[64] Reading: https://jesussongbook.com/tamil/unthan-sonthamaakkineer/
+  Name: உந்தன் சொந்தமாக்கினீர் அடியேனை நோக்குவீர் பாதுகாரும், இயேசுவே
+  Title2: Undhan Sondhamaakineer Adiyenai Nokkuveer
+  Category: 
+  Writer: Mary Fawler Maude
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: gdPFm8HZ4nE
+  Lyrics characters: 546
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[65] Reading: https://jesussongbook.com/tamil/unakkaaga-parinthu-pesum-oruvar/
+  Name: உனக்காக பரிந்து பேசும் ஒருவர்
+  Title2: Unakaga Parinthu Pesum Oruvar Unadhu Pidha Samoogam Veetrirukkindrar
+  Category: ஆறுதல்; பரிசுத்த ஆவி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 759
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[66] Reading: https://jesussongbook.com/tamil/karam-thatti-paaduvom-yesuvaip-paaduvom/
+  Name: கரம் தட்டி பாடுவோம் இயேசுவைப் பாடுவோம்
+  Title2: Karam Thatti Paaduvom Yesuvai Paaduvom
+  Category: ஆராதனை; துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 647
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[67] Reading: https://jesussongbook.com/tamil/ennuyirae-ennuyirae/
+  Name: என்னுயிரே என்னுயிரே என் இதயத்தில் வாழ்பவரே பேச்சினிலும் என் மூச்சினிலும்
+  Title2: Ennuyire Ennuyire En Idhayathil Vaazhpavare
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 648
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[68] Reading: https://jesussongbook.com/tamil/naan-thudhikkum-thevan-yesu/
+  Name: நான் துதிக்கும் தேவன் இயேசு
+  Title2: Naan Thudhikkum Devan Yesu Neere Enthan Kanmalai
+  Category: துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 515
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[69] Reading: https://jesussongbook.com/tamil/jepa-neram-maravaadhae/
+  Name: ஜெப நேரம் மறவாதே தனி
+  Title2: Jepa Neram Maravadhe Thani Jepathaiyum Thavirthu Vidadhe
+  Category: ஜெபம்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 821
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[70] Reading: https://jesussongbook.com/tamil/kaanaavoorin-kalyaanathil-thaan/
+  Name: கானாவூரின் கல்யாணத்தில் தான் தெய்வமகன் தாமே புதுமை செய்தார்
+  Title2: Kaanavoorin Kalyanathil Thaan Theyvamagan Thaame
+  Category: திருமணம்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 572
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[71] Reading: https://jesussongbook.com/tamil/karthar-nallavar-avar-kirupai-endrum-ulladhu/
+  Name: கர்த்தர் நல்லவர் அவர் கிருபை என்றும் உள்ளது
+  Title2: Karthar Nallavar Avar Kirubai Endrum Ulladhu
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 299
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[72] Reading: https://jesussongbook.com/tamil/ummaidhaan-ninaikkindren/
+  Name: உம்மைதான் நினைக்கின்றேன் வசனம் தியானிக்கின்றேன் நீர் எனக்கு துணையாயிருப்பதால்
+  Title2: Ummaidhan Ninaikkindren Vasanam Thiyanikkindren
+  Category: துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 732
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[73] Reading: https://jesussongbook.com/tamil/aaridathinil-eguvom/
+  Name: ஆரிடத்தினில் ஏகுவோம்? ஆரிடத்தில் ஏகுவோம்?-எம் ஆண்டவனே, ஆரிடத்தில் ஏகுவோம்
+  Title2: Aaridathinil Eguvom Aaridathil Eguvom Em Aandavane
+  Category: நன்றி
+  Writer: யோ. ஜான் பால்மர்
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: yXYFmtiRBlg
+  Lyrics characters: 768
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[74] Reading: https://jesussongbook.com/tamil/unthan-mahaa-parisutha-sthalathukkullae/
+  Name: உந்தன் மஹா பரிசுத்த ஸ்தலத்துக்குள்ளே
+  Title2: Unthan Maha Parisutha Sthalathukkulle Ennaiyum Azhaithu Sellum
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 289
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[75] Reading: https://jesussongbook.com/tamil/yesu-piranthaarae-enthan-ullathilae/
+  Name: இயேசு பிறந்தாரே எந்தன் உள்ளத்திலே
+  Title2: Yesu Pirandharae Enthan Ullathilae
+  Category: கிறிஸ்துமஸ்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 407
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[76] Reading: https://jesussongbook.com/tamil/unnadha-thevanukku-aaraadhanai/
+  Name: உன்னத தேவனுக்கு ஆராதனை மகத்துவ ராஜனுக்கு ஆராதனை
+  Title2: Unnatha Devanukku Aaradhanai Magathuva Raajanukku Aaradhanai
+  Category: ஆராதனை; துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 616
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[77] Reading: https://jesussongbook.com/tamil/po-arpamaam-sitrinbamae/
+  Name: போ, அற்பமாம் சிற்றின்பமே போ, கெட்ட லோக இச்சையே
+  Title2: Po Arpamam Sitrinbame Po Ketta Loga Icchaiye
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 537
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[78] Reading: https://jesussongbook.com/tamil/arasanaig-kaanaamaliruppomo-namadhu/
+  Name: அரசனைக் காணாமலிருப்போமோ நமது ஆயுளை வீணாகக் கழிப்போமோ
+  Title2: Arasanai Kaanamaliruppomo Namathu Aayulai Veenaga Kazhippomo
+  Category: 
+  Writer: ஜீ. சே. வேதநாயகம்
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: Jaqv1_WH0n4
+  Lyrics characters: 910
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[79] Reading: https://jesussongbook.com/tamil/jenithaar/
+  Name: ஜெனித்தார்
+  Title2: Jenithar Maasilladha Deva Irajan
+  Category: கிறிஸ்துமஸ்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 563
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[80] Reading: https://jesussongbook.com/tamil/vazhuvaamal-ennai-kaathidum/
+  Name: வழுவாமல் என்னை காத்திடும் அழகான தேவன் நீரே
+  Title2: Vazhuvamal Ennai Kaathidum Azhagaana Devan Neere
+  Category: ஆராதனை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 486
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[81] Reading: https://jesussongbook.com/tamil/ummai-vittaal/
+  Name: உம்மை விட்டால் வேறுவழியில்லை உதவி செய்வோரை தேடிப் போக மனமில்லை
+  Title2: Ummai Vittal Veruvazhiyillai
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 429
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[82] Reading: https://jesussongbook.com/tamil/jeyam-kodukkum/
+  Name: ஜெயம் கொடுக்கும் தேவனுக்கு கோடி கோடி ஸ்தோத்திரம்
+  Title2: Jeyam Kodukkum Devanukku
+  Category: துதி
+  Writer: Fr. S. J. Berchmans
+  Composer: Fr. S. J. Berchmans
+  Singer: Fr. S. J. Berchmans
+  Year: 2010
+  YouTube: b4uqEzQI074
+  Lyrics characters: 585
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[83] Reading: https://jesussongbook.com/tamil/engalukkullae-vaasam/
+  Name: எங்களுக்குள்ளே வாசம் செய்யும் ஆவியானவரே இந்நாளில் உம்சித்தம்
+  Title2: Engalukkulle Vaasam Seyyum Aaviyanavare
+  Category: பரிசுத்த ஆவி; ஜெபம்
+  Writer: Fr. S. J. Berchmans
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 827
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[84] Reading: https://jesussongbook.com/tamil/mannaana-manidhan-ennai/
+  Name: மண்ணான மனிதன் என்னை கண்ணோக்கி பார்த்தீரையா துதிப்பேன் உம்மைப் புகழ்வேன்
+  Title2: Mannana Manithan Ennai Kannokki Paartheeraiya
+  Category: துதி
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 508
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4']
+
+[85] Reading: https://jesussongbook.com/tamil/yesuvae-um-anbilirunthu/
+  Name: இயேசுவே உம் அன்பிலிருந்து என்னை பிரிக்க முடியுமோ
+  Title2: Yesuve Um Anbilirunthu Ennai Pirikka Mudiyumo
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 840
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[86] Reading: https://jesussongbook.com/tamil/vaanagam-vaazhnthidum-engal-thanthaay/
+  Name: வானகம் வாழ்ந்திடும் எங்கள் தந்தாய்
+  Title2: Vaanagam Vaazhndhidum Engal Thandhaai Vaazhka Um Thirunamam
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: b1Qf2iiFXbY
+  Lyrics characters: 700
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[87] Reading: https://jesussongbook.com/tamil/aadharavae-adaikkalamae/
+  Name: ஆதரவே அடைக்கலமே புகலிடமே என் உறைவிடமே உம்மைத்தான் நம்பியிருக்கின்றேன் நான்
+  Title2: Aadharave Adaikalame Pugalidame En Uraividame
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 581
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[88] Reading: https://jesussongbook.com/tamil/engal-thevan/
+  Name: எங்கள் தேவன் வல்லவரே இன்றும் என்றும் காப்பவரே
+  Title2: Engal Devan Vallavare
+  Category: 
+  Writer: Fr. S. J. Berchmans
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 480
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[89] Reading: https://jesussongbook.com/tamil/mannavan-yesu-pirantha-seythi/
+  Name: மன்னவன் இயேசு பிறந்த செய்தி
+  Title2: Mannavan Yesu Pirantha Seythi Kettu Magizhuveer
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 310
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[90] Reading: https://jesussongbook.com/tamil/vallamai-undu-undu/
+  Name: வல்லமை உண்டு உண்டு அற்புத வல்லமை
+  Title2: Vallamai Unndu Unndu Arputha Vallamai Yesuvin Irathathil
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 131
+  Slide labels: ['சரணம் 1', 'சரணம் 2']
+
+[91] Reading: https://jesussongbook.com/tamil/pidhaa-sudhan-aaviyae/
+  Name: பிதா சுதன் ஆவியே ஏகரான ஸ்வாமியே கேளும் நெஞ்சின் வேண்டலை
+  Title2: Pidha Sudhan Aaviye Egarana Svaamiye
+  Category: 
+  Writer: பாரம்பரியம் Traditional
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 5PY3jKDT03E
+  Lyrics characters: 567
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[92] Reading: https://jesussongbook.com/tamil/nigarae-illaa-thevan-neer/
+  Name: நிகரே இல்லா தேவன் நீர்
+  Title2: Nigare Illa Devan Neer Inaiyilladha Inimaiyum Neer
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 607
+  Slide labels: ['சரணம் 1', 'சரணம் 2']
+
+[93] Reading: https://jesussongbook.com/tamil/enthan-sinna-idhayam-adhil/
+  Name: எந்தன் சின்ன இதயம் அதில்
+  Title2: Enthan Chinna Idhayam Adhil Ethanai Kaayangal
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 596
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[94] Reading: https://jesussongbook.com/tamil/aa-karthaave-thaazhmaiyaaga/
+  Name: ஆ கர்த்தாவே, தாழ்மையாக திருப் பாதத்தண்டையே தெண்டனிட ஆவலாக
+  Title2: Aa Karthave Thaazhmaiyaga Thiru Paadhathandaiye
+  Category: 
+  Writer: Johann Rist
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 7mgb6HrjPDw
+  Lyrics characters: 412
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+[95] Reading: https://jesussongbook.com/tamil/aaviyaanavarae-anbu-nesarae/
+  Name: ஆவியானவரே அன்பு நேசரே ஆட்கொண்டு நடத்துமையா
+  Title2: Aaviyanavare Anbu Nesarae Aadkondu Nadathumaiya
+  Category: பரிசுத்த ஆவி
+  Writer: Fr. S. J. Berchmans
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 622
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[96] Reading: https://jesussongbook.com/tamil/thudhikkirom-ummai-vallapidhaavae/
+  Name: துதிக்கிறோம் உம்மை வல்லபிதாவே துத்தியம் செய்வோம் உமை மா அரசே
+  Title2: Thudhikkirom Ummai Vallapidhave Thuthiyam Seyvom Umai Maa Arase
+  Category: துதி
+  Writer: ஞா. சாமுவேல் ஐயர்
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: E8vpCY1sFSg
+  Lyrics characters: 377
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[97] Reading: https://jesussongbook.com/tamil/aanantha-magizhcchi-appaa-samoogathil/
+  Name: ஆனந்த மகிழ்ச்சி அப்பா சமூகத்தில்
+  Title2: Aanantha Magizhchi Appa Samoogathil Eppothum Irukkaiyile
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 717
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2', 'சரணம் 3', 'சரணம் 4', 'சரணம் 5']
+
+[98] Reading: https://jesussongbook.com/tamil/erusalemae-erusalemae/
+  Name: எருசலேமே எருசலேமே கர்த்தர் உன்னை நேசிக்கிறார் எருசலேமே 2எருசலேமே
+  Title2: Erusaleme Erusaleme Karthar Unnai Nesikkirar
+  Category: பரலோகம் & வருகை
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 419
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[99] Reading: https://jesussongbook.com/tamil/pudhu-kirupai-thanthennai-nadathi-sellumae/
+  Name: புது கிருபை தந்தென்னை நடத்தி செல்லுமே
+  Title2: Puthu Kirubai Thanthennai Nadathi Sellume Umakkaga Vaazhnthida
+  Category: 
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 496
+  Slide labels: ['பல்லவி', 'சரணம் 1', 'சரணம் 2']
+
+[100] Reading: https://jesussongbook.com/tamil/aagaayam-panidhoova/
+  Name: ஆகாயம் பனிதூவ மாமன்னன் உலகினில் பிறந்தார் கார்கால குளிரிலே
+  Title2: Aagayam Panidhoova Maamannan Ulaginil Piranthaar
+  Category: கிறிஸ்துமஸ்
+  Writer: 
+  Composer: 
+  Singer: 
+  Year: 
+  YouTube: 
+  Lyrics characters: 555
+  Slide labels: ['சரணம் 1', 'சரணம் 2', 'சரணம் 3']
+
+============================================================
+SPECIAL TEST: UM PAADHAM
+============================================================
+name        : உம் பாதம் பணிந்தேன் எந்நாளும் துதியே உம்மையன்றி
+title2      : Um Paatham Paninthen
+writer      : Sarah Navaroji
+composer    : Sarah Navaroji
+singer      : Sarah Navaroji
+year        : 1990
+cat         : துதி
+
+============================================================
+EXPORT SUMMARY
+============================================================
+Index URLs: 5326
+Selected: 100
+Exported: 100
+Failed: 0
+Fields: 30
+Output: verseview_tamil_test_v8.json
+
+FIELD AVAILABILITY
+------------------------------------------------------------
+id                   0/100
+name               100/100
+cat                 46/100
+font               100/100
+font2                0/100
+timestamp            0/100
+yvideo              18/100
+bkgndfname           0/100
+key                  0/100
+copy                 0/100
+notes                0/100
+lyrics             100/100
+lyrics2              0/100
+title2             100/100
+tags                 0/100
+slideseq             0/100
+rating               0/100
+chordsavailable      0/100
+usagecount           0/100
+subcat               0/100
+slidelabels        100/100
+writer              29/100
+composer             3/100
+singer               4/100
+year                 4/100
+language           100/100
+source_name        100/100
+source_slug        100/100
+source_url         100/100
+source_updated       0/100
+
+LYRICS FORMAT CHECK
+------------------------------------------------------------
+[1] இயேசுவை நம்பிப் பற்றிக் கொண்டே | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[2] என்றென்றும் போற்றி துதித்திடுவ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[3] நான் நினைப்பதற்கும் ஜெபிப்பதற் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[4] எதுவும் பிரிப்பதில்லை இயேசு உம | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[5] மகனே ஓ மகளே உன் இதயத்தைத் தாரா | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[6] யூத ராஜ சிங்கம் பிறந்தாரே உனக் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[7] நான் ஆராதிக்க வேறொரு தெய்வமில் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[8] என்னைப் பெலப்படுத்துகிற கிறிஸ் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[9] விண் மண்ணை ஆளும் கர்த்தரே | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[10] சர்வ வல்லவர் நீரே கனத்திற்கு ப | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[11] முன்னேறி செல்வேன் தேவ தயவினால் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[12] கலைமான்கள் நீரோடை தேடும் எந்தன | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[13] இராஜா உம்மைப் பார்க்கணும் இராப | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[14] உம்மை போல் அழகுள்ளோர் யாருமில் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[15] காரிய சித்தி கர்த்தரால் வந்திட | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[16] காலந்தோறும் தயவாக தேவரீர் அளித | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[17] தூசியைவிட்டு எழும்புவோம் எழுந் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[18] நான் நிற்பதும் நிர்முலமாகததும் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[19] விலை மதியா ரத்தத்தாலே மீட்கப்ப | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[20] இயேசு என்னும் நாமம் என்றும் நம | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[21] இயேசுவைப் போல் ஒரு தெய்வம் இல் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[22] போற்றிடுவோம் புகழ்ந்திடுவோம் ப | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[23] பூமியின் குடிகளே எல்லோரும் கர் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[24] மகிழ்ச்சியோடே அவர் சந்நிதி முன | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[25] உம்மைப் போல யார் உண்டு | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[26] ஞானியாய் சுற்றித்திரிந்தாலும்  | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[27] பாலைவனத்தை சோலைவனமாய் மாற்றிடு | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[28] கைவிடாதிரும் நாதா என்ன நிந்தைக | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[29] பாடல் பாடி மகிழ்வேனே துதி அல்ல | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[30] பாவீ, கேள்! உன் ஆண்டவர் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[31] கல்வாரியில் ஏகசுதன் தொங்கியே ம | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[32] நம்பியே வா நல்வேளையிதே உன் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[33] நடு இரவினில் கடும் குளிரினில் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[34] என்னை அரசாளும் தெய்வமே சிங்காச | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[35] என்னத் தியாகம் என் கல்வாரி நாய | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[36] அவர் நாமம் அதிசயம் ஆலோசனை கர்த | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[37] உங்க அழைப்பு இருந்ததால நான் அழ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[38] புதிய நாளுக்குள் என்னை நடத்தும | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[39] சமாதானம் ஓதும் ஏசுகிறிஸ்து இவர | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[40] என் இயேசுவே நான் என்றும் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[41] தேவாதி தேவன் ராஜாதி ராஜன் விண் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[42] இயேசுவே உம்மை போல் யாருமில்லை  | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[43] வந்தேன் ஐயா உம் பாதமதில் தந்தே | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[44] வாரா வினை வந்தாலும், சோராதே, ம | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[45] அப்பாவும் நீங்க தான் அம்மாவும் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[46] இயேசுவை ஏன் நேசிக்கிறேன் ஏன் எ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[47] உமக்காகவே பலன் கொடுக்க விதைக்க | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[48] தேவ அன்பிதுவே தூய அன்பிதுவே | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[49] இப்போதும் எப்போதும் எல்லாவற்றி | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[50] தாகம் தீர்க்கும் ஜீவ நதி | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[51] தாழ்த்துகிறேன் உம் பாதத்தில் உ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[52] இயேசுவுக்காய் யாவற்றையும் ஒப்ப | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[53] கடல் கடந்து சென்றாலும் தீ நடுவ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[54] மேகங்களில் ஆரவாரத்தோடு தோன்றப் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[55] உம்மை போல ஒருவரும் இல்லை | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[56] என் முடிவுக்கு விடிவு நீரே | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[57] ஈசன் வந்து சிலுவையில் மாண்டான் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[58] ஜெபம் கேளும் தகப்பனே ஜெபித்திட | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[59] எத்தனை கோடி ஜனமிருக்கு ஏகமாய்ப | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[60] பரலோக தேவனை துதியுங்கள் பரன் க | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[61] துதிபலியை செலுத்த வந்தோம் இயேச | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[62] இந்நாளில் ஏசுநாதர் உயிர்த்தார் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[63] நான் போகும் பாதை எங்கு முடியும | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[64] உந்தன் சொந்தமாக்கினீர் அடியேனை | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[65] உனக்காக பரிந்து பேசும் ஒருவர் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[66] கரம் தட்டி பாடுவோம் இயேசுவைப்  | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[67] என்னுயிரே என்னுயிரே என் இதயத்த | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[68] நான் துதிக்கும் தேவன் இயேசு | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[69] ஜெப நேரம் மறவாதே தனி | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[70] கானாவூரின் கல்யாணத்தில் தான் த | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[71] கர்த்தர் நல்லவர் அவர் கிருபை எ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[72] உம்மைதான் நினைக்கின்றேன் வசனம் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[73] ஆரிடத்தினில் ஏகுவோம்? ஆரிடத்தி | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[74] உந்தன் மஹா பரிசுத்த ஸ்தலத்துக் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[75] இயேசு பிறந்தாரே எந்தன் உள்ளத்த | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[76] உன்னத தேவனுக்கு ஆராதனை மகத்துவ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[77] போ, அற்பமாம் சிற்றின்பமே போ, க | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[78] அரசனைக் காணாமலிருப்போமோ நமது ஆ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[79] ஜெனித்தார் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[80] வழுவாமல் என்னை காத்திடும் அழகா | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[81] உம்மை விட்டால் வேறுவழியில்லை உ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[82] ஜெயம் கொடுக்கும் தேவனுக்கு கோட | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[83] எங்களுக்குள்ளே வாசம் செய்யும்  | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[84] மண்ணான மனிதன் என்னை கண்ணோக்கி  | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[85] இயேசுவே உம் அன்பிலிருந்து என்ன | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[86] வானகம் வாழ்ந்திடும் எங்கள் தந் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[87] ஆதரவே அடைக்கலமே புகலிடமே என் உ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[88] எங்கள் தேவன் வல்லவரே இன்றும் எ | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[89] மன்னவன் இயேசு பிறந்த செய்தி | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[90] வல்லமை உண்டு உண்டு அற்புத வல்ல | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[91] பிதா சுதன் ஆவியே ஏகரான ஸ்வாமிய | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[92] நிகரே இல்லா தேவன் நீர் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[93] எந்தன் சின்ன இதயம் அதில் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[94] ஆ கர்த்தாவே, தாழ்மையாக திருப்  | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[95] ஆவியானவரே அன்பு நேசரே ஆட்கொண்ட | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[96] துதிக்கிறோம் உம்மை வல்லபிதாவே  | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[97] ஆனந்த மகிழ்ச்சி அப்பா சமூகத்தி | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[98] எருசலேமே எருசலேமே கர்த்தர் உன் | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[99] புது கிருபை தந்தென்னை நடத்தி ச | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+[100] ஆகாயம் பனிதூவ மாமன்னன் உலகினில | <BR>: True | <slide>: True | Backslash BR: False | Backslash slide: False | Tamil: True
+
+JSON validation: PASSED
+Version 8 export completed.
