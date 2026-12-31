@@ -111,30 +111,31 @@ def get_slug(url):
 def is_navigation_text(text):
     text = clean_text(text).lower()
 
-    blocked = [
+    # Specific UI phrases only (avoid broad single words like "home", "search", "songs")
+    blocked_phrases = [
         "skip to content",
         "skip to main",
         "know the writer",
         "tell us",
         "தெரியுமா",
         "சொல்லுங்கள்",
-        "அ−",
-        "அ+",
-        "தமிழ்",
-        "tanglish",
-        "both",
-        "இரண்டும்",
-        "search",
-        "தேடு",
-        "home",
-        "முகப்பு",
-        "songs",
-        "பாடல்கள்",
         "new year countdown",
-        "countdown with your church"
+        "countdown with your church",
+        "copy for vv",
+        "add to church screen",
+        "show on screen",
+        "திரையில் காட்டு",
+        "நகலெடு"
     ]
+    blocked_exact = {
+        "அ−", "அ+", "தமிழ்", "tanglish", "both", "இரண்டும்",
+        "search", "தேடு", "home", "முகப்பு", "songs", "பாடல்கள்",
+        "save", "சேமி", "more", "மேலும்"
+    }
 
-    return any(x in text for x in blocked)
+    if text in blocked_exact:
+        return True
+    return any(phrase in text for phrase in blocked_phrases)
 
 
 # ============================================================
@@ -243,11 +244,11 @@ def clean_metadata_value(text, field):
     if identify_exact_label(text):
         return ""
 
-    if len(text) > 100:
+    if len(text) > 250:
         return ""
 
     if field == "year":
-        match = re.fullmatch(r"(19\d{2}|20\d{2})", text)
+        match = re.fullmatch(r"(1[5-9]\d{2}|20\d{2})", text)
         return match.group(1) if match else ""
 
     if text.lower() in [
@@ -342,9 +343,7 @@ def extract_metadata_value(soup, field):
                 continue
 
             if is_navigation_text(text):
-                if field == "writer":
-                    return ""
-                continue
+                return ""
 
             value = clean_metadata_value(text, field)
 
@@ -387,9 +386,13 @@ def extract_categories(soup):
                 continue
 
             if sibling.name == "a":
-                text = clean_text(
-                    sibling.get_text(" ", strip=True)
-                )
+                # Keep only the Tamil label (strip nested <small> English sub-labels)
+                parts = []
+                for child in sibling.children:
+                    if isinstance(child, Tag) and child.name == "small":
+                        continue
+                    parts.append(child.get_text(" ", strip=True) if isinstance(child, Tag) else str(child))
+                text = clean_text(" ".join(parts))
 
                 if (
                     text
@@ -417,6 +420,17 @@ def extract_titles(soup):
     if not heading:
         return "", ""
 
+    tl_span = heading.find("span", class_="tl-title")
+    if tl_span is not None:
+        english_title = clean_text(tl_span.get_text(" ", strip=True))
+        ta_parts = []
+        for child in heading.children:
+            if child is tl_span:
+                continue
+            ta_parts.append(child.get_text(" ", strip=True) if isinstance(child, Tag) else str(child))
+        tamil_title = clean_text(" ".join(ta_parts))
+        return tamil_title.strip(" .…"), english_title.strip(" .…")
+
     raw = clean_text(
         heading.get_text(" ", strip=True)
     )
@@ -432,25 +446,12 @@ def extract_titles(soup):
     if len(parts) >= 2:
         tamil_title = parts[0]
         english_title = parts[1]
-
+    elif is_tamil(raw):
+        tamil_title = raw
+        english_title = ""
     else:
-        match = re.search(r"[A-Za-z]", raw)
-
-        if match:
-            tamil_title = clean_text(raw[:match.start()])
-            english_title = clean_text(raw[match.start():])
-        else:
-            tamil_title = raw
-            english_title = ""
-
-    match = re.search(r"[A-Za-z]", tamil_title)
-
-    if match:
-        extra = clean_text(tamil_title[match.start():])
-        tamil_title = clean_text(tamil_title[:match.start()])
-
-        if not english_title:
-            english_title = extra
+        tamil_title = ""
+        english_title = raw
 
     return tamil_title.strip(" .…"), english_title.strip(" .…")
 
@@ -522,6 +523,11 @@ def find_song_urls():
 # ============================================================
 
 def extract_youtube(soup):
+    for tag in soup.find_all(attrs={"data-yt": True}):
+        yt_id = clean_text(tag.get("data-yt", ""))
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", yt_id):
+            return yt_id
+
     source = str(soup)
 
     patterns = [
@@ -550,31 +556,47 @@ def remove_inline_tanglish(text):
     if not is_tamil(text):
         return ""
 
-    match = re.search(r"[A-Za-z]", text)
-
-    if match:
-        text = text[:match.start()]
-
-    return clean_text(text)
+    return text
 
 
 def extract_tamil_lines(tag):
     if not isinstance(tag, Tag):
         return []
 
+    # Prefer explicit Tamil line spans so Tanglish (.tl) and UI labels never leak in
+    ta_spans = tag.find_all("span", class_="ta")
+    if ta_spans:
+        lines = []
+        for sp in ta_spans:
+            text = remove_inline_tanglish(sp.get_text(" ", strip=True))
+            if text:
+                lines.append(text)
+        return lines
+
     result = []
+    skipped_tags = {"small", "button", "script", "style", "svg", "nav"}
 
     for node in tag.find_all(string=True):
         if not isinstance(node, NavigableString):
             continue
 
-        text = clean_text(str(node))
-
-        if not text or not is_tamil(text):
+        skip = False
+        for parent in node.parents:
+            if not isinstance(parent, Tag):
+                break
+            if parent.name in skipped_tags:
+                skip = True
+                break
+            classes = parent.get("class") or []
+            if "tl" in classes or "tl-title" in classes or "sec-label" in classes:
+                skip = True
+                break
+            if parent is tag:
+                break
+        if skip:
             continue
 
-        text = remove_inline_tanglish(text)
-
+        text = remove_inline_tanglish(str(node))
         if text:
             result.append(text)
 
@@ -597,7 +619,7 @@ def clean_section_heading(text):
     text = clean_text(text)
 
     match = re.match(
-        r"^([\u0B80-\u0BFF][\u0B80-\u0BFF\s\d]*)",
+        r"^([\u0B80-\u0BFF][\u0B80-\u0BFF\s\d\-]*)",
         text
     )
 
@@ -606,6 +628,7 @@ def clean_section_heading(text):
 
 def find_lyrics_container(soup):
     selectors = [
+        ".lyrics",
         ".entry-content",
         ".post-content",
         ".wp-block-post-content",
@@ -617,6 +640,8 @@ def find_lyrics_container(soup):
 
     for selector in selectors:
         for element in soup.select(selector):
+            if selector == ".lyrics":
+                return element
             text = element.get_text(" ", strip=True)
 
             count = len(
@@ -690,28 +715,21 @@ def extract_lyrics(soup):
                     if text:
                         lines.append(text)
 
-        unique_lines = []
+        # Preserve intentional repeated worship lines
+        cleaned_lines = [clean_text(line) for line in lines if clean_text(line)]
 
-        for line in lines:
-            line = clean_text(line)
-
-            if (
-                line
-                and (
-                    not unique_lines
-                    or line != unique_lines[-1]
-                )
-            ):
-                unique_lines.append(line)
-
-        if unique_lines:
-            slides.append((label, unique_lines))
+        if cleaned_lines:
+            slides.append((label, cleaned_lines))
             slide_labels.append(label)
 
     if not slides:
         fallback = []
+        # Scope fallback strictly to lyric line paragraphs so credits/breadcrumbs don't leak in
+        line_tags = container.find_all("p", class_="line") or (
+            container.find_all("p") if "lyrics" in (container.get("class") or []) else []
+        )
 
-        for paragraph in container.find_all("p"):
+        for paragraph in line_tags:
             fallback.extend(
                 extract_tamil_lines(paragraph)
             )
@@ -786,6 +804,7 @@ def extract_song(url):
     song = {
         "name": name,
         "font": "Baloo Thambi",
+        "language": "ta",
         "source_name": "Jesus Songbook",
         "source_slug": get_slug(url),
         "source_url": url
@@ -988,14 +1007,16 @@ print("-" * 60)
 for index, song in enumerate(songs, start=1):
 
     lyrics = song.get("lyrics", "")
+    has_bs_br = "\\<BR>" in lyrics
+    has_bs_slide = "\\<slide>" in lyrics
 
     print(
         f"[{index}] "
         f"{song.get('name', '')[:30]} | "
         f"<BR>: {'<BR>' in lyrics} | "
         f"<slide>: {'<slide>' in lyrics} | "
-        f"Backslash BR: {'\\<BR>' in lyrics} | "
-        f"Backslash slide: {'\\<slide>' in lyrics} | "
+        f"Backslash BR: {has_bs_br} | "
+        f"Backslash slide: {has_bs_slide} | "
         f"Tamil: {is_tamil(lyrics)}"
     )
 
@@ -1023,6 +1044,7 @@ for song in check_data["songs"]:
 
     if "slidelabels" in song:
         assert isinstance(song["slidelabels"], list)
+        assert len(song["slidelabels"]) == len(song["lyrics"].split("<slide>"))
 
     for value in song.values():
         assert value is not None
