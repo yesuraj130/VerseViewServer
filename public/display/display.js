@@ -639,6 +639,99 @@ if (buttonToggleFullscreen)
 
 document.body.addEventListener('dblclick', toggleFullscreen);
 
+// Swipe & mouse drag navigation (left = next, right = previous)
+const SWIPE_THRESHOLD_PX = 50;
+const SWIPE_HORIZONTAL_RATIO = 1.2;
+let touchSwipeStart = null;
+let mouseSwipeStart = null;
+let lastTouchEndTime = 0;
+
+function isSwipeIgnoredTarget(target)
+{
+  if (!target || typeof target.closest !== 'function') return false;
+  return Boolean(target.closest('#display-status-widget, button, a, input, select, textarea'));
+}
+
+function handleSwipeComplete(start, endX, endY)
+{
+  if (!start || !socket || !socket.connected) return;
+  if (!lastRenderedDisplayState || lastRenderedDisplayState.status !== 'live' || lastRenderedDisplayState.type === 'none') return;
+
+  const deltaX = endX - start.x;
+  const deltaY = endY - start.y;
+  const absX = Math.abs(deltaX);
+  const absY = Math.abs(deltaY);
+
+  if (absX < SWIPE_THRESHOLD_PX || absX <= absY * SWIPE_HORIZONTAL_RATIO) return;
+
+  if (deltaX < 0)
+  {
+    socket.emit('action:next');
+  }
+  else
+  {
+    socket.emit('action:previous');
+  }
+}
+
+document.body.addEventListener('touchstart', (e) =>
+{
+  if (e.touches.length !== 1 || isSwipeIgnoredTarget(e.target))
+  {
+    touchSwipeStart = null;
+    return;
+  }
+  const touch = e.touches[0];
+  touchSwipeStart = { x: touch.clientX, y: touch.clientY };
+}, { passive: true });
+
+document.body.addEventListener('touchcancel', () =>
+{
+  touchSwipeStart = null;
+}, { passive: true });
+
+document.body.addEventListener('touchend', (e) =>
+{
+  lastTouchEndTime = Date.now();
+  if (!touchSwipeStart || !e.changedTouches || e.changedTouches.length === 0)
+  {
+    touchSwipeStart = null;
+    return;
+  }
+  const start = touchSwipeStart;
+  touchSwipeStart = null;
+  const touch = e.changedTouches[0];
+  handleSwipeComplete(start, touch.clientX, touch.clientY);
+}, { passive: true });
+
+document.body.addEventListener('mousedown', (e) =>
+{
+  if (e.button !== 0 || Date.now() - lastTouchEndTime < 500 || isSwipeIgnoredTarget(e.target))
+  {
+    mouseSwipeStart = null;
+    return;
+  }
+  mouseSwipeStart = { x: e.clientX, y: e.clientY };
+});
+
+window.addEventListener('mouseup', (e) =>
+{
+  if (!mouseSwipeStart || e.button !== 0)
+  {
+    mouseSwipeStart = null;
+    return;
+  }
+  const start = mouseSwipeStart;
+  mouseSwipeStart = null;
+  handleSwipeComplete(start, e.clientX, e.clientY);
+});
+
+window.addEventListener('blur', () =>
+{
+  touchSwipeStart = null;
+  mouseSwipeStart = null;
+});
+
 window.addEventListener('resize', () =>
 {
   if (displayResizeTimeout) clearTimeout(displayResizeTimeout);
