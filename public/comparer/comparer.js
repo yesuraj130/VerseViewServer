@@ -145,44 +145,23 @@
 
     isSqlJsLoading = true;
     try {
-      if (typeof window.initSqlJs === 'function') {
-        SQL = await window.initSqlJs({
-          locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/${file}`
-        });
-      } else {
-        // Dynamically load sql.js script
+      if (typeof window.initSqlJs !== 'function') {
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
-          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js';
+          script.src = '/vendor/sql.js/sql-wasm.js';
           script.onload = resolve;
           script.onerror = reject;
           document.head.appendChild(script);
         });
-        SQL = await window.initSqlJs({
-          locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/${file}`
-        });
       }
+      SQL = await window.initSqlJs({
+        locateFile: file => `/vendor/sql.js/${file}`
+      });
       isSqlJsLoading = false;
       return SQL;
     } catch (err) {
-      console.warn('Primary sql.js load failed, trying jsdelivr fallback:', err);
-      try {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/sql-wasm.js';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.head.appendChild(script);
-        });
-        SQL = await window.initSqlJs({
-          locateFile: file => `https://cdn.jsdelivr.net/npm/sql.js@1.12.0/dist/${file}`
-        });
-        isSqlJsLoading = false;
-        return SQL;
-      } catch (err2) {
-        isSqlJsLoading = false;
-        throw new Error('Could not load SQLite WebAssembly engine: ' + err2.message);
-      }
+      isSqlJsLoading = false;
+      throw new Error('Could not load SQLite WebAssembly engine: ' + err.message);
     }
   }
 

@@ -236,14 +236,14 @@
         await new Promise((resolve, reject) =>
         {
           const script = document.createElement('script');
-          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-wasm.js';
+          script.src = '/vendor/sql.js/sql-wasm.js';
           script.onload = resolve;
           script.onerror = reject;
           document.head.appendChild(script);
         });
       }
       SQL = await window.initSqlJs({
-        locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/${file}`
+        locateFile: file => `/vendor/sql.js/${file}`
       });
       return SQL;
     }

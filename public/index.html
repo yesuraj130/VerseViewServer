@@ -15,13 +15,6 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/hub.css">
-  <link rel="stylesheet" href="/css/cleaner.css">
-  <script src="/socket.io/socket.io.js"></script>
-  <script src="/js/config.js"></script>
-  <script src="/js/dialog-back.js?v=1"></script>
-  <script src="/js/pwa.js"></script>
-  <script src="/js/status-tooltip.js"></script>
-  <script src="/js/text-emphasis.js?v=1"></script>
 </head>
 <body>
   <div class="hub-container">
@@ -246,6 +239,12 @@
     </div>
   </div>
 
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/dialog-back.js?v=1"></script>
+  <script src="/js/pwa.js"></script>
+  <script src="/js/status-tooltip.js"></script>
+  <script src="/js/text-emphasis.js?v=1"></script>
   <script>
     const hubSocket = (typeof io !== 'undefined') ? io({
       transports: ['websocket'],
@@ -676,15 +675,45 @@
       if (hubSocket) hubSocket.emit('action:show');
     });
 
-    // Cleaner Suite Modal Launchers
+    // Cleaner Suite Modal Launchers (lazy-loads cleaner.css & cleaner.js on first click)
+    let cleanerAssetsPromise = null;
+    function loadCleanerSuiteAndOpen(targetTab = 'exact') {
+      if (window.SongCleanerSuite) {
+        window.SongCleanerSuite.open(targetTab);
+        return;
+      }
+      if (!cleanerAssetsPromise) {
+        cleanerAssetsPromise = new Promise((resolve, reject) => {
+          if (!document.querySelector('link[href="/css/cleaner.css"]')) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = '/css/cleaner.css';
+            document.head.appendChild(link);
+          }
+          const script = document.createElement('script');
+          script.src = '/js/cleaner.js';
+          script.onload = resolve;
+          script.onerror = reject;
+          document.body.appendChild(script);
+        });
+      }
+      cleanerAssetsPromise
+        .then(() => {
+          if (window.SongCleanerSuite) window.SongCleanerSuite.open(targetTab);
+        })
+        .catch(() => {
+          cleanerAssetsPromise = null;
+        });
+    }
+
     document.getElementById('btn-open-cleaner-modal')?.addEventListener('click', () => {
-      if (window.SongCleanerSuite) window.SongCleanerSuite.open('exact');
+      loadCleanerSuiteAndOpen('exact');
     });
 
     document.querySelectorAll('.btn-cleaner-quick-opt').forEach(btn => {
       btn.addEventListener('click', (e) => {
         const targetTab = e.currentTarget.dataset.tab || 'exact';
-        if (window.SongCleanerSuite) window.SongCleanerSuite.open(targetTab);
+        loadCleanerSuiteAndOpen(targetTab);
       });
     });
   </script>
@@ -854,6 +883,5 @@
     </div>
   </div>
 
-  <script src="/js/cleaner.js"></script>
 </body>
 </html>

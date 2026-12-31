@@ -3,10 +3,16 @@
    Ultra-smooth GPU-accelerated 3D typography & kinetic word staging
    =========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;700;800&family=Outfit:wght@400;600;700;800;900&display=swap');
+@font-face {
+  font-family: 'Baloo Thambi 2';
+  src: url('/fonts/baloo-thambi.woff2') format('woff2'), local('Baloo Thambi 2'), local('Baloo Thambi');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  --anim-font: 'Baloo Thambi 2', 'Outfit', 'Mukta Malar', 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --anim-font: 'Baloo Thambi 2', 'Mukta Malar', 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --anim-bg: #030712;
   --anim-speed: 0.6s;
   --anim-ease: cubic-bezier(0.16, 1, 0.3, 1);

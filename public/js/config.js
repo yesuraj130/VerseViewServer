@@ -482,8 +482,26 @@ if (typeof window !== 'undefined')
   window.syncWakeLockFromPrefs = syncWakeLockFromPrefs;
   window.initWakeLockAutoManage = initWakeLockAutoManage;
 
-  // Trigger non-blocking settings refresh on startup
-  refreshAppSettings();
+  // Trigger non-blocking settings refresh after initial page load
+  const scheduleSettingsRefresh = () =>
+  {
+    if (typeof window.requestIdleCallback === 'function')
+    {
+      window.requestIdleCallback(() => refreshAppSettings(), { timeout: 2500 });
+    }
+    else
+    {
+      setTimeout(refreshAppSettings, 1000);
+    }
+  };
+  if (document.readyState === 'complete')
+  {
+    scheduleSettingsRefresh();
+  }
+  else
+  {
+    window.addEventListener('load', scheduleSettingsRefresh, { once: true });
+  }
 
   document.addEventListener('DOMContentLoaded', () =>
   {

@@ -102,7 +102,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Network-first with cache fallback for CSS and JS to ensure instant updates
+  // 3. Stale-while-revalidate for CSS and JS: serve cached immediately, refresh in background
   if (
     url.pathname.startsWith('/css/') ||
     url.pathname.startsWith('/presenter/css/') ||
@@ -112,15 +112,24 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/display/display.js')
   ) {
     event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const clone = networkResponse.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+      caches.open(CACHE_NAME).then((cache) => {
+        return cache.match(event.request).then((cachedResponse) => {
+          const networkFetch = fetch(event.request)
+            .then((networkResponse) => {
+              if (networkResponse && networkResponse.status === 200) {
+                cache.put(event.request, networkResponse.clone());
+              }
+              return networkResponse;
+            })
+            .catch(() => cachedResponse);
+
+          if (cachedResponse) {
+            event.waitUntil(networkFetch);
+            return cachedResponse;
           }
-          return networkResponse;
-        })
-        .catch(() => caches.match(event.request))
+          return networkFetch;
+        });
+      })
     );
     return;
   }

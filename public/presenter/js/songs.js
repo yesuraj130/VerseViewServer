@@ -99,6 +99,46 @@ function prepareSongsIndex(songs)
   }
 }
 
+let songsIndexIdleId = null;
+let songsIndexTimerId = null;
+
+function cancelScheduledSongsIndex()
+{
+  if (songsIndexIdleId !== null && typeof window.cancelIdleCallback === 'function')
+  {
+    window.cancelIdleCallback(songsIndexIdleId);
+    songsIndexIdleId = null;
+  }
+  if (songsIndexTimerId !== null)
+  {
+    clearTimeout(songsIndexTimerId);
+    songsIndexTimerId = null;
+  }
+}
+
+function scheduleSongsIndex(songs)
+{
+  cancelScheduledSongsIndex();
+  if (!Array.isArray(songs) || songs.length === 0) return;
+
+  const run = () =>
+  {
+    songsIndexIdleId = null;
+    songsIndexTimerId = null;
+    if (songs !== songsCache) return;
+    prepareSongsIndex(songs);
+  };
+
+  if (typeof window.requestIdleCallback === 'function')
+  {
+    songsIndexIdleId = window.requestIdleCallback(run, { timeout: 2500 });
+  }
+  else
+  {
+    songsIndexTimerId = setTimeout(run, 1000);
+  }
+}
+
 function parseSongsVersionFromResponse(res)
 {
   try
@@ -164,7 +204,6 @@ async function initSongs()
 
     if (songsFetchResultJson && songsFetchResultJson.length > 0)
     {
-      prepareSongsIndex(songsFetchResultJson);
       songsCache = songsFetchResultJson;
       if (selectedSongId === 0 || !songsCache.some(s => Number(s.id) === Number(selectedSongId)))
       {
@@ -187,6 +226,7 @@ async function initSongs()
       }
 
       await loadSongSlides();
+      scheduleSongsIndex(songsCache);
     }
   }
   catch (err)
@@ -223,12 +263,12 @@ async function reloadSongsCache()
 
     if (Array.isArray(songsFetchResultJson))
     {
-      prepareSongsIndex(songsFetchResultJson);
       songsCache = songsFetchResultJson;
       if (!isContentSearchMode)
       {
         loadSongsList(currentSearchQuery, false);
       }
+      scheduleSongsIndex(songsCache);
       return true;
     }
   }
@@ -401,6 +441,7 @@ function loadSongsList(songSearchQuery, resetScroll = false)
 
   if (rawQuery.length > 0)
   {
+    prepareSongsIndex(songsCache);
     const queryLower = rawQuery.toLowerCase();
     const hasWildcard = rawQuery.includes('*');
     const queryNoWildcard = hasWildcard ? queryLower.replace(/\*/g, '') : queryLower;
@@ -1166,6 +1207,16 @@ function initSongSearchEvents()
   };
 
   updateClearButtonVisibility();
+
+  // Lazy-index on search focus if background idle indexing hasn't run yet
+  songSearchInput.addEventListener('focus', () =>
+  {
+    if (songsCache)
+    {
+      cancelScheduledSongsIndex();
+      prepareSongsIndex(songsCache);
+    }
+  });
 
   // 1. Live Client-Side Filtering as user types (Title & Phonetic Title matching)
   songSearchInput.addEventListener('input', () =>

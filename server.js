@@ -4619,9 +4619,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
   {
     if (filePath.endsWith('.html') || filePath.endsWith('.css') || filePath.endsWith('.js') || filePath.endsWith('.json'))
     {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
+      res.setHeader('Cache-Control', 'no-cache');
     }
   }
 }));
@@ -4637,80 +4635,80 @@ app.use('/data', express.static(path.join(__dirname, 'data'), {
 // Explicit redirects for clean paths
 app.get('/presenter', (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'presenter', 'index.html'));
 });
 
 app.get('/display', (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'display', 'index.html'));
 });
 
 // OBS Studio Browser Sources
 app.get(['/obs', '/obs/'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'obs', 'index.html'));
 });
 
 // Experimental 3D Animated Projector Display
 app.get(['/animator', '/animator/'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'animator', 'index.html'));
 });
 
 // Duplicate Songs Remover & Database Quality Suite
 app.get(['/cleaner', '/cleaner/'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'cleaner', 'index.html'));
 });
 
 // Song Database Comparer & Diff Inspector (100% Client-Side)
 app.get(['/comparer', '/comparer/'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'comparer', 'index.html'));
 });
 
 // Bible Database Comparer & Diff Inspector (Read-Only, 100% Client-Side)
 app.get(['/bible-comparer', '/bible-comparer/'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'bible-comparer', 'index.html'));
 });
 
 // Song JSON Importer & Exporter (Client-Side Diff & Per-Song Decisions)
 app.get(['/importer', '/importer/'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'importer', 'index.html'));
 });
 
 // Application Settings & Font Mapper
 app.get(['/settings', '/settings/'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'settings', 'index.html'));
 });
 
 app.get(['/obs/1', '/obs1'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'obs', '1.html'));
 });
 
 app.get(['/obs/2', '/obs2'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'obs', '2.html'));
 });
 
 app.get(['/obs/3', '/obs3'], (req, res) =>
 {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.setHeader('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'obs', '3.html'));
 });
 
