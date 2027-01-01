@@ -307,6 +307,34 @@
   function autoFit(layer, minPx = 28, maxPx = 110) {
     const maxW = window.innerWidth * 0.90;
     const maxH = window.innerHeight * 0.86;
+    const refEl = layer.querySelector ? layer.querySelector('.anim-ref') : null;
+
+    function fitAnimRefSingleLine(maxRefPx) {
+      if (!refEl) return;
+      const capPx = Math.max(10, Math.floor(maxRefPx));
+      refEl.style.maxWidth = 'none';
+      refEl.style.fontSize = capPx + 'px';
+      if (refEl.offsetWidth <= maxW + 1) {
+        refEl.style.maxWidth = '';
+        return;
+      }
+
+      let rLow = 10;
+      let rHigh = capPx;
+      let rBest = rLow;
+      while (rLow <= rHigh) {
+        const rMid = Math.floor((rLow + rHigh) / 2);
+        refEl.style.fontSize = rMid + 'px';
+        if (refEl.offsetWidth <= maxW + 1) {
+          rBest = rMid;
+          rLow = rMid + 1;
+        } else {
+          rHigh = rMid - 1;
+        }
+      }
+      refEl.style.fontSize = rBest + 'px';
+      refEl.style.maxWidth = '';
+    }
 
     let low = minPx;
     let high = maxPx;
@@ -315,6 +343,7 @@
     while (low <= high) {
       const mid = Math.floor((low + high) / 2);
       layer.style.fontSize = mid + 'px';
+      if (refEl) fitAnimRefSingleLine(mid);
 
       const isOverflow = (layer.scrollHeight > maxH) || (layer.scrollWidth > maxW);
       if (!isOverflow) {
@@ -326,6 +355,7 @@
     }
 
     layer.style.fontSize = best + 'px';
+    if (refEl) fitAnimRefSingleLine(best);
   }
 
   // -------------------------------------------------------------------------

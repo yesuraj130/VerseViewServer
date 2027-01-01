@@ -136,6 +136,9 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 /* Floating Status Indicator for Display Screen */

@@ -220,7 +220,30 @@ const CONFIG = {
 
     const tableEl = content.querySelector && content.querySelector('.slide-table');
     const lineEls = content.querySelectorAll ? content.querySelectorAll('.obs-line') : [];
+    const refEl = content.querySelector ? content.querySelector('.obs-bible-top-ref') : null;
     const hasTable = Boolean(tableEl);
+
+    function fitTopRefSingleLine(maxPx) {
+      if (!refEl) return;
+      const capPx = Math.max(10, Math.floor(maxPx));
+      refEl.style.fontSize = capPx + 'px';
+      if (refEl.scrollWidth <= maxW + 1) return;
+
+      let rLow = 10;
+      let rHigh = capPx;
+      let rBest = rLow;
+      while (rLow <= rHigh) {
+        const rMid = Math.floor((rLow + rHigh) / 2);
+        refEl.style.fontSize = rMid + 'px';
+        if (refEl.scrollWidth <= maxW + 1) {
+          rBest = rMid;
+          rLow = rMid + 1;
+        } else {
+          rHigh = rMid - 1;
+        }
+      }
+      refEl.style.fontSize = rBest + 'px';
+    }
 
     // For tables, cap maxFontSize at 76px (matching Display output screen)
     // so table cells don't expand excessively, while allowing full range for normal lyrics
@@ -236,6 +259,7 @@ const CONFIG = {
       content.style.fontSize = s;
       if (tableEl) tableEl.style.fontSize = s;
       lineEls.forEach(el => { el.style.fontSize = s; });
+      if (refEl) fitTopRefSingleLine(sizePx);
     }
 
     // Binary search for pixel-perfect font size

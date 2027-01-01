@@ -208,11 +208,51 @@ function renderSlideIntoPanel(state, panelContent, panelLines, panelRef)
   {
     panelRef.textContent = state.reference;
     panelRef.style.display = 'block';
+    fitSingleLineRef(panelRef, panelContent, panelLines);
   }
   else
   {
     panelRef.style.display = 'none';
+    panelRef.style.fontSize = '';
   }
+}
+
+function fitSingleLineRef(panelRef, panelContent, panelLines)
+{
+  if (!panelRef || panelRef.style.display === 'none') return;
+  panelRef.style.fontSize = '';
+
+  const padHost = getPanelPaddingHost(panelContent);
+  const comp = window.getComputedStyle(padHost);
+  const padX = (parseFloat(comp.paddingLeft) || 0) + (parseFloat(comp.paddingRight) || 0);
+  const maxW = Math.max(80, Math.min(padHost.clientWidth - padX, window.innerWidth * 0.90));
+
+  const cssRefPx = parseFloat(window.getComputedStyle(panelRef).fontSize) || 24;
+  const firstLine = panelLines ? panelLines.querySelector('.display-line') : null;
+  const versePx = firstLine ? (parseFloat(window.getComputedStyle(firstLine).fontSize) || cssRefPx) : cssRefPx;
+  const maxPx = Math.max(8, Math.floor(Math.min(cssRefPx, versePx)));
+
+  panelRef.style.fontSize = maxPx + 'px';
+  if (panelRef.scrollWidth <= maxW + 1) return;
+
+  let low = 8;
+  let high = maxPx;
+  let best = low;
+  while (low <= high)
+  {
+    const mid = Math.floor((low + high) / 2);
+    panelRef.style.fontSize = mid + 'px';
+    if (panelRef.scrollWidth <= maxW + 1)
+    {
+      best = mid;
+      low = mid + 1;
+    }
+    else
+    {
+      high = mid - 1;
+    }
+  }
+  panelRef.style.fontSize = best + 'px';
 }
 
 function renderNeighborPanels(neighbors)

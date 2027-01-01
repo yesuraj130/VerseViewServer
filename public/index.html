@@ -178,7 +178,7 @@
       <!-- Mini Projector Screen Simulator -->
       <div style="background-color: #000; border: 1px solid #334155; border-radius: 8px; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px; text-align: center;" id="hub-preview-screen">
         <div id="hub-preview-lines" style="font-family: var(--font-display); font-size: 24px; font-weight: 700; color: #fff; line-height: 1.4;">Loading current slide...</div>
-        <div id="hub-preview-ref" style="font-size: 13px; color: #94a3b8; margin-top: 12px; text-transform: uppercase;">Ready</div>
+        <div id="hub-preview-ref" style="font-size: 13px; color: #94a3b8; margin-top: 12px; text-transform: uppercase; white-space: nowrap; max-width: 100%; box-sizing: border-box;">Ready</div>
       </div>
     </div>
 
@@ -283,6 +283,7 @@
         hubPreviewScreen.style.opacity = '0.5';
         hubPreviewLines.innerHTML = '<span style="color:#64748b; font-style:italic;">[Text Cleared from Screen]</span>';
         hubPreviewRef.textContent = state.reference || '';
+        fitHubPreviewRef();
         return;
       }
       else
@@ -303,7 +304,42 @@
         hubPreviewLines.innerHTML = lines.map(l => (l && l.trim()) ? ('<div>' + escapeHtml(l) + '</div>') : '<div style="min-height: 1.2em;">&nbsp;</div>').join('');
       }
       hubPreviewRef.textContent = state.reference || state.title || '';
+      fitHubPreviewRef();
     }
+
+    function fitHubPreviewRef()
+    {
+      if (!hubPreviewRef || !hubPreviewScreen || !hubPreviewRef.textContent) return;
+      const comp = window.getComputedStyle(hubPreviewScreen);
+      const padX = (parseFloat(comp.paddingLeft) || 0) + (parseFloat(comp.paddingRight) || 0);
+      const maxW = Math.max(80, hubPreviewScreen.clientWidth - padX);
+      const versePx = parseFloat(window.getComputedStyle(hubPreviewLines).fontSize) || 24;
+      const maxPx = Math.max(8, Math.floor(Math.min(13, versePx)));
+
+      hubPreviewRef.style.fontSize = maxPx + 'px';
+      if (hubPreviewRef.scrollWidth <= maxW + 1) return;
+
+      let low = 8;
+      let high = maxPx;
+      let best = low;
+      while (low <= high)
+      {
+        const mid = Math.floor((low + high) / 2);
+        hubPreviewRef.style.fontSize = mid + 'px';
+        if (hubPreviewRef.scrollWidth <= maxW + 1)
+        {
+          best = mid;
+          low = mid + 1;
+        }
+        else
+        {
+          high = mid - 1;
+        }
+      }
+      hubPreviewRef.style.fontSize = best + 'px';
+    }
+
+    window.addEventListener('resize', fitHubPreviewRef);
 
     function formatTimeAgo(timestamp)
     {

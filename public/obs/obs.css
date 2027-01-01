@@ -156,6 +156,9 @@ body.obs-mode-1 {
   margin-bottom: var(--obs-ref-margin-bottom, 0.25em);
   line-height: var(--obs-line-height, 1.35);
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 1);
+  white-space: nowrap;
+  max-width: 100%;
+  box-sizing: border-box;
   word-break: normal;
   overflow-wrap: normal;
   word-wrap: normal;
