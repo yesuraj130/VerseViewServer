@@ -2485,8 +2485,7 @@ app.get('/api/songs/search', (req, res) =>
 
                   if (startLineIdx !== -1)
                   {
-                    const finalEndIdx = (endLineIdx !== -1 && endLineIdx >= startLineIdx) ? endLineIdx : startLineIdx;
-                    matchedLine = s.lines.slice(startLineIdx, finalEndIdx + 1).join(' ');
+                    matchedLine = s.lines.slice(startLineIdx).join(' ');
                   }
                 }
 
@@ -2495,12 +2494,16 @@ app.get('/api/songs/search', (req, res) =>
                   const qTermLower = qLower.replace(/\*/g, '').trim();
                   if (qTermLower)
                   {
-                    matchedLine = s.lines.find(l => typeof l === 'string' && l.toLowerCase().includes(qTermLower)) || '';
+                    const foundIdx = s.lines.findIndex(l => typeof l === 'string' && l.toLowerCase().includes(qTermLower));
+                    if (foundIdx !== -1)
+                    {
+                      matchedLine = s.lines.slice(foundIdx).join(' ');
+                    }
                   }
                 }
                 if (!matchedLine)
                 {
-                  matchedLine = s.lines[0];
+                  matchedLine = s.lines.join(' ');
                 }
               }
             }
