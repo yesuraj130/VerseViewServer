@@ -183,12 +183,19 @@
         <section class="slides-pane" id="deck-pane-songs">
           <div class="slides-list-header">
             <h2 class="song-list-title" id="active-song-title">Select a Song</h2>
-            <button type="button" class="control-button" id="btn-deck-edit-song" title="Edit current song lyrics" aria-label="Edit current song lyrics" style="display: none;">
-              <svg class="vv-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-              </svg>
-            </button>
+            <div class="slides-header-actions">
+              <div class="deck-font-controls" role="group" aria-label="Presenter font size">
+                <button type="button" class="control-button deck-font-btn" id="btn-deck-font-dec" title="Decrease font size" aria-label="Decrease font size">A&minus;</button>
+                <button type="button" class="control-button deck-font-btn deck-font-reset-btn" id="btn-deck-font-reset" title="Reset font size to 100%" aria-label="Reset font size to 100%">100%</button>
+                <button type="button" class="control-button deck-font-btn" id="btn-deck-font-inc" title="Increase font size" aria-label="Increase font size">A+</button>
+              </div>
+              <button type="button" class="control-button" id="btn-deck-edit-song" title="Edit current song lyrics" aria-label="Edit current song lyrics" style="display: none;">
+                <svg class="vv-icon" viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                </svg>
+              </button>
+            </div>
           </div>
 
           <div class="slides-list" id="slide-deck-songs">

@@ -14,7 +14,13 @@ const maxSongSlidesTextCache = 50; // Caps in-memory song cache to ~50 songs
 let currentSongSlidesFetchId = 0;
 
 // Virtual List Constants and State
-const SONG_ITEM_HEIGHT = 42; // Fixed height in px matching .song-searchresult
+const BASE_SONG_ITEM_HEIGHT = 42; // Default height in px matching .song-searchresult
+let SONG_ITEM_HEIGHT = BASE_SONG_ITEM_HEIGHT; // Scaled height in px matching .song-searchresult
+const PRESENTER_FONT_SCALE_KEY = 'vv_presenter_font_scale';
+const PRESENTER_FONT_SCALE_MIN = 80;
+const PRESENTER_FONT_SCALE_MAX = 160;
+const PRESENTER_FONT_SCALE_STEP = 10;
+let presenterFontScalePercent = 100;
 const SONG_BUFFER_COUNT = 8; // Number of buffer items above and below viewport
 let currentFilteredSongs = [];
 let currentSearchQuery = '';
@@ -36,6 +42,99 @@ let slideDeckContainer = null;
 let activeSongTitle = null;
 let buttonDeckEditSong = null;
 let contentSearchAbortController = null;
+
+function clampPresenterFontScale(percent)
+{
+  const num = Number(percent);
+  if (!Number.isFinite(num)) return 100;
+  const stepped = Math.round(num / PRESENTER_FONT_SCALE_STEP) * PRESENTER_FONT_SCALE_STEP;
+  return Math.max(PRESENTER_FONT_SCALE_MIN, Math.min(PRESENTER_FONT_SCALE_MAX, stepped));
+}
+
+function loadPresenterFontScale()
+{
+  try
+  {
+    const saved = localStorage.getItem(PRESENTER_FONT_SCALE_KEY);
+    if (saved !== null) return clampPresenterFontScale(saved);
+  }
+  catch (e) {}
+  return 100;
+}
+
+function updateDeckFontButtonsUI()
+{
+  const btnDec = document.getElementById('btn-deck-font-dec');
+  const btnReset = document.getElementById('btn-deck-font-reset');
+  const btnInc = document.getElementById('btn-deck-font-inc');
+
+  if (btnDec) btnDec.disabled = presenterFontScalePercent <= PRESENTER_FONT_SCALE_MIN;
+  if (btnInc) btnInc.disabled = presenterFontScalePercent >= PRESENTER_FONT_SCALE_MAX;
+  if (btnReset)
+  {
+    btnReset.textContent = `${presenterFontScalePercent}%`;
+    btnReset.disabled = presenterFontScalePercent === 100;
+  }
+}
+
+function applyPresenterFontScale(percent, persist = true)
+{
+  presenterFontScalePercent = clampPresenterFontScale(percent);
+  const scale = presenterFontScalePercent / 100;
+  SONG_ITEM_HEIGHT = Math.max(34, Math.round(BASE_SONG_ITEM_HEIGHT * scale));
+
+  document.documentElement.style.setProperty('--presenter-font-scale', String(scale));
+  document.documentElement.style.setProperty('--song-item-height', `${SONG_ITEM_HEIGHT}px`);
+
+  if (persist)
+  {
+    try
+    {
+      localStorage.setItem(PRESENTER_FONT_SCALE_KEY, String(presenterFontScalePercent));
+    }
+    catch (e) {}
+  }
+
+  updateDeckFontButtonsUI();
+  if (songListContainer && currentFilteredSongs && currentFilteredSongs.length > 0)
+  {
+    updateVirtualSongList(true);
+  }
+}
+
+function initDeckFontControls()
+{
+  const btnDec = document.getElementById('btn-deck-font-dec');
+  const btnReset = document.getElementById('btn-deck-font-reset');
+  const btnInc = document.getElementById('btn-deck-font-inc');
+
+  if (btnDec)
+  {
+    btnDec.addEventListener('click', () =>
+    {
+      applyPresenterFontScale(presenterFontScalePercent - PRESENTER_FONT_SCALE_STEP, true);
+    });
+  }
+  if (btnReset)
+  {
+    btnReset.addEventListener('click', () =>
+    {
+      applyPresenterFontScale(100, true);
+    });
+  }
+  if (btnInc)
+  {
+    btnInc.addEventListener('click', () =>
+    {
+      applyPresenterFontScale(presenterFontScalePercent + PRESENTER_FONT_SCALE_STEP, true);
+    });
+  }
+
+  updateDeckFontButtonsUI();
+}
+
+// Apply saved presenter font scale immediately on script load
+applyPresenterFontScale(loadPresenterFontScale(), false);
 
 function loadSongLocalStorage()
 {
@@ -175,10 +274,11 @@ async function initSongs()
   // Read Song configuration from LocalStorage
   loadSongLocalStorage();
 
-  // Attach search, virtual list, and editor event listeners once
+  // Attach search, virtual list, font scale, and editor event listeners once
   if (!isSongEventsBound)
   {
     isSongEventsBound = true;
+    initDeckFontControls();
     initSongSearchEvents();
     initSongEditorEvents();
     initVirtualSongListEvents();

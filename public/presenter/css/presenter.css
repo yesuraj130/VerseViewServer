@@ -562,6 +562,45 @@ body.presenter-body
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.slides-header-actions
+{
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.deck-font-controls
+{
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.deck-font-btn
+{
+  height: 24px;
+  min-width: 26px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.deck-font-btn:disabled
+{
+  opacity: 0.4;
+  cursor: default;
+}
+
+.deck-font-reset-btn
+{
+  min-width: 40px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-font-muted);
 }
 
 #btn-deck-edit-song
@@ -642,7 +681,7 @@ body.presenter-body
 .slide-card-content
 {
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--presenter-font-scale, 1));
   line-height: 1.45;
   color: var(--color-font);
   font-weight: 500;
@@ -1070,7 +1109,7 @@ mark.search-match-hl
 
 .song-searchresult
 {
-  height: 42px;
+  height: var(--song-item-height, 42px);
   box-sizing: border-box;
   padding: 4px 8px;
   border-bottom: 1px solid var(--border-subtle);
@@ -1119,7 +1158,7 @@ mark.search-match-hl
 
 .song-searchresult-name
 {
-  font-size: 14px;
+  font-size: calc(14px * var(--presenter-font-scale, 1));
   font-weight: 700;
   line-height: 1.25;
   color: var(--color-font);
@@ -1127,7 +1166,7 @@ mark.search-match-hl
 
 .song-searchresult-previewfirstline
 {
-  font-size: 11px;
+  font-size: calc(11px * var(--presenter-font-scale, 1));
   line-height: 1.2;
   color: var(--color-font-muted);
   margin-top: 0;
@@ -2505,6 +2544,7 @@ mark.search-match-hl
 
 .bible-slide-text
 {
+  font-size: calc(13.5px * var(--presenter-font-scale, 1));
   color: var(--color-font);
   font-weight: 500;
   line-height: 1.45;
