@@ -574,13 +574,24 @@ async function saveSecondaryBibleSetting(secondaryVersionId)
 function renderFadeDurationInput()
 {
   const inputEl = document.getElementById('fade-duration-ms-input');
+  const crossInputEl = document.getElementById('crossfade-duration-ms-input');
   const saveBtn = document.getElementById('btn-save-fade-duration');
   if (!inputEl) return;
 
-  const currentVal = (currentSettings && currentSettings.fadeDurationMs !== undefined && Number.isFinite(Number(currentSettings.fadeDurationMs)))
+  const currentFadeVal = (currentSettings && currentSettings.fadeDurationMs !== undefined && Number.isFinite(Number(currentSettings.fadeDurationMs)))
     ? Math.max(0, Math.min(5000, Math.round(Number(currentSettings.fadeDurationMs))))
     : 250;
-  inputEl.value = String(currentVal);
+  inputEl.value = String(currentFadeVal);
+
+  if (crossInputEl)
+  {
+    const currentCrossVal = (currentSettings && currentSettings.crossfadeDurationMs !== undefined && Number.isFinite(Number(currentSettings.crossfadeDurationMs)))
+      ? Math.max(0, Math.min(5000, Math.round(Number(currentSettings.crossfadeDurationMs))))
+      : currentFadeVal;
+    crossInputEl.value = String(currentCrossVal);
+  }
+
+  const triggerSave = () => saveFadeDurationSetting(inputEl.value, crossInputEl ? crossInputEl.value : currentFadeVal);
 
   if (!inputEl._vvFadeBound)
   {
@@ -590,7 +601,20 @@ function renderFadeDurationInput()
       if (e.key === 'Enter')
       {
         e.preventDefault();
-        saveFadeDurationSetting(inputEl.value);
+        triggerSave();
+      }
+    });
+  }
+
+  if (crossInputEl && !crossInputEl._vvFadeBound)
+  {
+    crossInputEl._vvFadeBound = true;
+    crossInputEl.addEventListener('keydown', (e) =>
+    {
+      if (e.key === 'Enter')
+      {
+        e.preventDefault();
+        triggerSave();
       }
     });
   }
@@ -598,28 +622,32 @@ function renderFadeDurationInput()
   if (saveBtn && !saveBtn._vvFadeBound)
   {
     saveBtn._vvFadeBound = true;
-    saveBtn.addEventListener('click', () =>
-    {
-      saveFadeDurationSetting(inputEl.value);
-    });
+    saveBtn.addEventListener('click', triggerSave);
   }
 }
 
-async function saveFadeDurationSetting(rawValue)
+async function saveFadeDurationSetting(rawFadeValue, rawCrossValue)
 {
-  const parsed = Number(rawValue);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 5000)
+  const parsedFade = Number(rawFadeValue);
+  const parsedCross = Number(rawCrossValue);
+  if (!Number.isFinite(parsedFade) || parsedFade < 0 || parsedFade > 5000)
   {
-    showAlert('Please enter a fade duration between 0 and 5000 ms.', 'error');
+    showAlert('Please enter a Nil ↔ Slide fade duration between 0 and 5000 ms.', 'error');
     return;
   }
-  const cleanMs = Math.round(parsed);
+  if (!Number.isFinite(parsedCross) || parsedCross < 0 || parsedCross > 5000)
+  {
+    showAlert('Please enter a Slide → Slide crossfade duration between 0 and 5000 ms.', 'error');
+    return;
+  }
+  const cleanFadeMs = Math.round(parsedFade);
+  const cleanCrossMs = Math.round(parsedCross);
   try
   {
     const res = await fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fadeDurationMs: cleanMs })
+      body: JSON.stringify({ fadeDurationMs: cleanFadeMs, crossfadeDurationMs: cleanCrossMs })
     });
     if (!res.ok)
     {
@@ -636,8 +664,10 @@ async function saveFadeDurationSetting(rawValue)
       }
     }
     const inputEl = document.getElementById('fade-duration-ms-input');
-    if (inputEl) inputEl.value = String(cleanMs);
-    showAlert(cleanMs === 0 ? 'Display fade set to instant (0 ms).' : `Display fade speed set to ${cleanMs} ms.`);
+    const crossInputEl = document.getElementById('crossfade-duration-ms-input');
+    if (inputEl) inputEl.value = String(cleanFadeMs);
+    if (crossInputEl) crossInputEl.value = String(cleanCrossMs);
+    showAlert(`Fade saved: ${cleanFadeMs} ms (nil ↔ slide), ${cleanCrossMs} ms (slide → slide).`);
   }
   catch (err)
   {

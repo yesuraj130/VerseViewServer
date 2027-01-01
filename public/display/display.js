@@ -27,15 +27,34 @@ let displayCrossfadeOverlay = null;
 let displayCrossfadeTimer = null;
 let displayCrossfadeRaf = null;
 let displayFadeMs = 250;
+let displayCrossfadeMs = 250;
 
-function applyDisplayFadeDuration(rawVal)
+function applyDisplayFadeDuration(config)
 {
-  const parsed = Number(rawVal);
-  if (!Number.isFinite(parsed)) return;
-  displayFadeMs = Math.max(0, Math.min(5000, Math.round(parsed)));
-  if (document.documentElement && document.documentElement.style)
+  if (!config || typeof config !== 'object') return;
+  if (config.fadeDurationMs !== undefined)
   {
-    document.documentElement.style.setProperty('--display-fade-ms', displayFadeMs + 'ms');
+    const parsed = Number(config.fadeDurationMs);
+    if (Number.isFinite(parsed))
+    {
+      displayFadeMs = Math.max(0, Math.min(5000, Math.round(parsed)));
+      if (document.documentElement && document.documentElement.style)
+      {
+        document.documentElement.style.setProperty('--display-fade-ms', displayFadeMs + 'ms');
+      }
+      if (config.crossfadeDurationMs === undefined)
+      {
+        displayCrossfadeMs = displayFadeMs;
+      }
+    }
+  }
+  if (config.crossfadeDurationMs !== undefined)
+  {
+    const parsedCross = Number(config.crossfadeDurationMs);
+    if (Number.isFinite(parsedCross))
+    {
+      displayCrossfadeMs = Math.max(0, Math.min(5000, Math.round(parsedCross)));
+    }
   }
 }
 
@@ -46,9 +65,9 @@ async function fetchDisplayFadeSetting()
     const res = await fetch('/api/settings', { cache: 'no-store' });
     if (!res.ok) return;
     const data = await res.json();
-    if (data && data.config && data.config.fadeDurationMs !== undefined)
+    if (data && data.config)
     {
-      applyDisplayFadeDuration(data.config.fadeDurationMs);
+      applyDisplayFadeDuration(data.config);
     }
   }
   catch (e)
@@ -413,7 +432,7 @@ function renderDisplayState(state)
   resetSwipeTrackPosition();
 
   const shouldCrossfade = Boolean(
-    displayFadeMs > 0 &&
+    displayCrossfadeMs > 0 &&
     prevWasLive &&
     prevSlideKey &&
     transitionKey &&
@@ -454,12 +473,12 @@ function renderDisplayState(state)
       displayCrossfadeRaf = null;
       if (displayCrossfadeOverlay === overlay)
       {
-        overlay.style.transition = `opacity ${displayFadeMs}ms ease`;
+        overlay.style.transition = `opacity ${displayCrossfadeMs}ms ease`;
         overlay.style.opacity = '0';
       }
       if (contentContainer)
       {
-        contentContainer.style.transition = `opacity ${displayFadeMs}ms ease`;
+        contentContainer.style.transition = `opacity ${displayCrossfadeMs}ms ease`;
         contentContainer.style.opacity = '1';
       }
     });
@@ -467,7 +486,7 @@ function renderDisplayState(state)
     displayCrossfadeTimer = setTimeout(() =>
     {
       cleanupDisplayCrossfade();
-    }, displayFadeMs + 30);
+    }, displayCrossfadeMs + 30);
   }
   else
   {
@@ -819,10 +838,7 @@ if (socket)
   {
     if (data && data.config)
     {
-      if (data.config.fadeDurationMs !== undefined)
-      {
-        applyDisplayFadeDuration(data.config.fadeDurationMs);
-      }
+      applyDisplayFadeDuration(data.config);
       if (typeof window.applyAppSettings === 'function')
       {
         window.applyAppSettings(data.config);

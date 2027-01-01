@@ -70,13 +70,27 @@ const CONFIG = {
   let crossfadeRaf = null;
   let resizeTimeout = null;
   let obsFadeMs = 250;
+  let obsCrossfadeMs = 250;
 
-  function applyObsFadeDuration(rawVal) {
-    const parsed = Number(rawVal);
-    if (!Number.isFinite(parsed)) return;
-    obsFadeMs = Math.max(0, Math.min(5000, Math.round(parsed)));
-    if (document.documentElement && document.documentElement.style) {
-      document.documentElement.style.setProperty('--obs-fade-ms', obsFadeMs + 'ms');
+  function applyObsFadeDuration(config) {
+    if (!config || typeof config !== 'object') return;
+    if (config.fadeDurationMs !== undefined) {
+      const parsed = Number(config.fadeDurationMs);
+      if (Number.isFinite(parsed)) {
+        obsFadeMs = Math.max(0, Math.min(5000, Math.round(parsed)));
+        if (document.documentElement && document.documentElement.style) {
+          document.documentElement.style.setProperty('--obs-fade-ms', obsFadeMs + 'ms');
+        }
+        if (config.crossfadeDurationMs === undefined) {
+          obsCrossfadeMs = obsFadeMs;
+        }
+      }
+    }
+    if (config.crossfadeDurationMs !== undefined) {
+      const parsedCross = Number(config.crossfadeDurationMs);
+      if (Number.isFinite(parsedCross)) {
+        obsCrossfadeMs = Math.max(0, Math.min(5000, Math.round(parsedCross)));
+      }
     }
   }
 
@@ -85,8 +99,8 @@ const CONFIG = {
       const res = await fetch('/api/settings', { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
-      if (data && data.config && data.config.fadeDurationMs !== undefined) {
-        applyObsFadeDuration(data.config.fadeDurationMs);
+      if (data && data.config) {
+        applyObsFadeDuration(data.config);
       }
     } catch (e) {
       // Keep default 250ms if settings endpoint is unavailable
@@ -459,7 +473,7 @@ const CONFIG = {
     }
 
     const incomingKey = getObsSlideKey(state);
-    const shouldCrossfade = Boolean(obsFadeMs > 0 && prevVisible && prevKey && incomingKey && incomingKey !== prevKey && viewport);
+    const shouldCrossfade = Boolean(obsCrossfadeMs > 0 && prevVisible && prevKey && incomingKey && incomingKey !== prevKey && viewport);
     let ghostOverlay = null;
     let prevDockHeight = 0;
 
@@ -643,18 +657,18 @@ const CONFIG = {
       crossfadeRaf = requestAnimationFrame(() => {
         crossfadeRaf = null;
         if (crossfadeOverlay === ghostOverlay) {
-          ghostOverlay.style.transition = `opacity ${obsFadeMs}ms ease`;
+          ghostOverlay.style.transition = `opacity ${obsCrossfadeMs}ms ease`;
           ghostOverlay.style.opacity = '0';
         }
         if (contentEl) {
-          contentEl.style.transition = `opacity ${obsFadeMs}ms ease`;
+          contentEl.style.transition = `opacity ${obsCrossfadeMs}ms ease`;
           contentEl.style.opacity = '1';
         }
       });
 
       crossfadeTimer = setTimeout(() => {
         cleanupObsCrossfade();
-      }, obsFadeMs + 30);
+      }, obsCrossfadeMs + 30);
     }
 
     lastVisible = true;
@@ -688,8 +702,8 @@ const CONFIG = {
     });
 
     socket.on('settings:changed', (data) => {
-      if (data && data.config && data.config.fadeDurationMs !== undefined) {
-        applyObsFadeDuration(data.config.fadeDurationMs);
+      if (data && data.config) {
+        applyObsFadeDuration(data.config);
       }
     });
   } else {
