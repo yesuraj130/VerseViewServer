@@ -310,7 +310,7 @@ function getEffectivePresenterTabs(appConfigOverride)
 // ---------------------------------------------------------------------------
 const DEVICE_PREFS_STORAGE_KEY = 'vv_device_prefs';
 const DEFAULT_DEVICE_PREFS = {
-  quickBibleJump: false,
+  quickBibleJump: true,
   wakeLock: false,
   undoClear: false
 };
@@ -326,7 +326,7 @@ function getDevicePrefs()
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object')
     {
-      result.quickBibleJump = Boolean(parsed.quickBibleJump);
+      if (parsed.quickBibleJump !== undefined) result.quickBibleJump = Boolean(parsed.quickBibleJump);
       result.wakeLock = Boolean(parsed.wakeLock);
       result.undoClear = Boolean(parsed.undoClear);
     }

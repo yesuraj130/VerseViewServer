@@ -1429,12 +1429,25 @@ function getAllVersionBookNamesForBook(bookNum)
 {
   const names = [];
   if (!Array.isArray(bibleVersionsCache)) return names;
+  const currentVer = bibleVersionsCache.find(v => v.id === selectedBibleVersionId);
+  const currentLang = currentVer && currentVer.name
+    ? String(currentVer.name).split('(')[0].trim().toLowerCase()
+    : '';
   for (let i = 0; i < bibleVersionsCache.length; i++)
   {
     const v = bibleVersionsCache[i];
-    if (v && Array.isArray(v.books) && v.books[bookNum - 1])
+    if (!v || !Array.isArray(v.books) || !v.books[bookNum - 1]) continue;
+    const vLang = v.name ? String(v.name).split('(')[0].trim().toLowerCase() : '';
+    const isEnglish = /^english\b/i.test(String(v.name || '')) || /^(kjv|niv)/i.test(String(v.id || ''));
+    const isCurrent = currentVer && v.id === currentVer.id;
+    const isCurrentLang = Boolean(currentLang) && vLang === currentLang;
+    if (isCurrent || isCurrentLang || isEnglish)
     {
-      names.push(v.books[bookNum - 1]);
+      const name = v.books[bookNum - 1];
+      if (!names.includes(name))
+      {
+        names.push(name);
+      }
     }
   }
   return names;
@@ -1557,8 +1570,8 @@ function parseQuickBibleReference(inputText)
   if (m)
   {
     bookPart = (m[1] || '').trim();
-    if (m[2]) chNum = Math.max(1, parseInt(m[2], 10) || 1);
-    if (m[3]) verseNum = Math.max(1, parseInt(m[3], 10) || 1);
+    if (m[2] !== undefined) chNum = parseInt(m[2], 10);
+    if (m[3] !== undefined) verseNum = parseInt(m[3], 10);
   }
   else
   {
@@ -1566,22 +1579,12 @@ function parseQuickBibleReference(inputText)
     const mCompact = trimmed.match(/^([1-3]?[^\d:\s]+)\s*(\d+)(?:[\s:.]+(\d+))?$/);
     if (!mCompact) return null;
     bookPart = (mCompact[1] || '').trim();
-    chNum = Math.max(1, parseInt(mCompact[2], 10) || 1);
-    verseNum = mCompact[3] ? Math.max(1, parseInt(mCompact[3], 10) || 1) : 1;
+    chNum = parseInt(mCompact[2], 10);
+    verseNum = mCompact[3] !== undefined ? parseInt(mCompact[3], 10) : 1;
   }
 
   const bookNum = matchBibleBookNumber(bookPart);
   if (!bookNum) return null;
-
-  // Clamp chapter & verse to current version's structure if available
-  const structure = bibleStructureCache.get(selectedBibleVersionId);
-  if (structure && structure[bookNum])
-  {
-    const maxCh = Object.keys(structure[bookNum]).length || 1;
-    chNum = Math.min(Math.max(1, chNum), maxCh);
-    const maxV = Number(structure[bookNum][chNum]) || 1;
-    verseNum = Math.min(Math.max(1, verseNum), maxV);
-  }
 
   const currentVer = Array.isArray(bibleVersionsCache)
     ? bibleVersionsCache.find(v => v.id === selectedBibleVersionId)
@@ -1589,6 +1592,32 @@ function parseQuickBibleReference(inputText)
   const displayBookName = (currentVer && Array.isArray(currentVer.books) && currentVer.books[bookNum - 1])
     ? currentVer.books[bookNum - 1]
     : `Book ${bookNum}`;
+
+  // Validate chapter & verse against current version's structure if available
+  const structure = bibleStructureCache.get(selectedBibleVersionId);
+  const books = structure?.books || (Array.isArray(structure) ? structure : null);
+  if (books && Array.isArray(books[bookNum - 1]))
+  {
+    const chapterVerses = books[bookNum - 1];
+    const maxCh = chapterVerses.length;
+    if (Number.isNaN(chNum) || chNum < 1 || chNum > maxCh)
+    {
+      const chLabel = maxCh === 1 ? 'chapter' : 'chapters';
+      return {
+        invalid: true,
+        error: `${displayBookName}: Chapter ${chNum} does not exist (only ${maxCh} ${chLabel})`
+      };
+    }
+    const maxV = Number(chapterVerses[chNum - 1]) || 0;
+    if (Number.isNaN(verseNum) || verseNum < 1 || (maxV > 0 && verseNum > maxV))
+    {
+      const vLabel = maxV === 1 ? 'verse' : 'verses';
+      return {
+        invalid: true,
+        error: `${displayBookName} ${chNum}: Verse ${verseNum} does not exist (only ${maxV} ${vLabel})`
+      };
+    }
+  }
 
   return {
     bookNum,
@@ -1602,7 +1631,7 @@ function syncBibleQuickJumpVisibility()
 {
   const bar = document.getElementById('bible-quick-jump-bar');
   if (!bar) return;
-  const prefs = (typeof window.getDevicePrefs === 'function') ? window.getDevicePrefs() : { quickBibleJump: false };
+  const prefs = (typeof window.getDevicePrefs === 'function') ? window.getDevicePrefs() : { quickBibleJump: true };
   bar.style.display = prefs.quickBibleJump ? 'block' : 'none';
 }
 
@@ -1631,7 +1660,7 @@ function initBibleQuickJump()
       return;
     }
     const parsed = parseQuickBibleReference(val);
-    if (parsed)
+    if (parsed && !parsed.invalid)
     {
       preview.style.display = 'block';
       preview.classList.remove('is-invalid');
@@ -1641,18 +1670,18 @@ function initBibleQuickJump()
     {
       preview.style.display = 'block';
       preview.classList.add('is-invalid');
-      preview.textContent = 'No matching Bible book found';
+      preview.textContent = (parsed && parsed.error) ? parsed.error : 'No matching Bible book found';
     }
   };
 
   const executeJump = async (goLive = false) =>
   {
     const parsed = parseQuickBibleReference(input.value);
-    if (!parsed)
+    if (!parsed || parsed.invalid)
     {
       if (typeof window.showPresenterToast === 'function')
       {
-        window.showPresenterToast('Could not match Bible reference', 'warn');
+        window.showPresenterToast((parsed && parsed.error) ? parsed.error : 'Could not match Bible reference', 'warn');
       }
       return;
     }
