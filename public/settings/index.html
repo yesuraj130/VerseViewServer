@@ -180,6 +180,21 @@
           </div>
         </section>
 
+        <!-- Card 2.1: Display Fade Speed -->
+        <section class="settings-card" id="section-fade-speed">
+          <div class="settings-card-header settings-card-header-compact">
+            <div>
+              <h3 class="settings-card-title">Display Fade Speed</h3>
+              <p class="settings-card-desc">Crossfade duration in milliseconds for Display, OBS (1–3), and Home preview (0 = instant, default 250 ms, max 5000 ms).</p>
+            </div>
+          </div>
+          <div class="dual-bible-row" style="gap: 10px; align-items: center;">
+            <label class="field-label" for="fade-duration-ms-input">Fade Duration (ms)</label>
+            <input type="number" id="fade-duration-ms-input" class="settings-input" min="0" max="5000" step="1" value="250" style="width: 120px; flex: 0 0 auto;">
+            <button type="button" id="btn-save-fade-duration" class="btn-primary settings-compact-btn">Save</button>
+          </div>
+        </section>
+
         <!-- Card 2A: Bible Versions Font Mapper -->
         <section class="settings-card" id="section-bible-fonts">
           <div class="settings-card-header">

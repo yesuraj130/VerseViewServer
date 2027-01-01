@@ -75,7 +75,7 @@ html, body {
 
 /* Visibility transitions */
 .obs-fade {
-  transition: opacity 0.25s ease;
+  transition: opacity var(--obs-fade-ms, 250ms) ease;
 }
 
 .obs-crossfade-overlay {
@@ -245,7 +245,7 @@ body.obs-mode-2 {
   align-items: center;
   text-align: center;
   overflow: hidden;
-  transition: opacity 0.25s ease;
+  transition: opacity var(--obs-fade-ms, 250ms) ease;
 }
 
 .obs-dock-content {

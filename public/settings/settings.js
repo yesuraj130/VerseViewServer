@@ -571,6 +571,81 @@ async function saveSecondaryBibleSetting(secondaryVersionId)
   }
 }
 
+function renderFadeDurationInput()
+{
+  const inputEl = document.getElementById('fade-duration-ms-input');
+  const saveBtn = document.getElementById('btn-save-fade-duration');
+  if (!inputEl) return;
+
+  const currentVal = (currentSettings && currentSettings.fadeDurationMs !== undefined && Number.isFinite(Number(currentSettings.fadeDurationMs)))
+    ? Math.max(0, Math.min(5000, Math.round(Number(currentSettings.fadeDurationMs))))
+    : 250;
+  inputEl.value = String(currentVal);
+
+  if (!inputEl._vvFadeBound)
+  {
+    inputEl._vvFadeBound = true;
+    inputEl.addEventListener('keydown', (e) =>
+    {
+      if (e.key === 'Enter')
+      {
+        e.preventDefault();
+        saveFadeDurationSetting(inputEl.value);
+      }
+    });
+  }
+
+  if (saveBtn && !saveBtn._vvFadeBound)
+  {
+    saveBtn._vvFadeBound = true;
+    saveBtn.addEventListener('click', () =>
+    {
+      saveFadeDurationSetting(inputEl.value);
+    });
+  }
+}
+
+async function saveFadeDurationSetting(rawValue)
+{
+  const parsed = Number(rawValue);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 5000)
+  {
+    showAlert('Please enter a fade duration between 0 and 5000 ms.', 'error');
+    return;
+  }
+  const cleanMs = Math.round(parsed);
+  try
+  {
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fadeDurationMs: cleanMs })
+    });
+    if (!res.ok)
+    {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(errJson.error || `HTTP ${res.status}`);
+    }
+    const resData = await res.json();
+    if (resData && resData.config)
+    {
+      currentSettings = resData.config;
+      if (typeof localStorage !== 'undefined')
+      {
+        localStorage.setItem('vv_config_settings', JSON.stringify(currentSettings));
+      }
+    }
+    const inputEl = document.getElementById('fade-duration-ms-input');
+    if (inputEl) inputEl.value = String(cleanMs);
+    showAlert(cleanMs === 0 ? 'Display fade set to instant (0 ms).' : `Display fade speed set to ${cleanMs} ms.`);
+  }
+  catch (err)
+  {
+    console.error('Failed to save fade duration setting:', err);
+    showAlert('Error saving fade duration: ' + err.message, 'error');
+  }
+}
+
 function handleResetTabPrefs()
 {
   window.resetClientTabPrefs();
@@ -611,6 +686,7 @@ async function fetchSettings()
     detectedSongFontsList = data.detectedSongFonts || [];
 
     renderSecondaryBibleSelector();
+    renderFadeDurationInput();
     renderBibleVersionsTable();
     renderSongOverridesList();
     renderDetectedFontsChips();

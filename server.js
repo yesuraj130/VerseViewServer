@@ -4257,7 +4257,7 @@ app.post('/api/settings', (req, res) =>
 {
   try
   {
-    const { fontMapping, presentationActions, secondaryBibleVersion } = req.body || {};
+    const { fontMapping, presentationActions, secondaryBibleVersion, fadeDurationMs } = req.body || {};
     const currentConfig = loadConfig();
     const prevSecondaryBible = currentConfig.secondaryBibleVersion || '';
     if (fontMapping && typeof fontMapping === 'object')
@@ -4274,6 +4274,15 @@ app.post('/api/settings', (req, res) =>
     if (typeof secondaryBibleVersion === 'string')
     {
       currentConfig.secondaryBibleVersion = secondaryBibleVersion.trim();
+    }
+    if (fadeDurationMs !== undefined)
+    {
+      const parsedMs = Number(fadeDurationMs);
+      if (!Number.isFinite(parsedMs))
+      {
+        return res.status(400).json({ error: 'Invalid fadeDurationMs value' });
+      }
+      currentConfig.fadeDurationMs = Math.max(0, Math.min(5000, Math.round(parsedMs)));
     }
     const saved = saveConfig(currentConfig);
     if (!saved)

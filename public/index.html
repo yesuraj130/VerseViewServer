@@ -274,7 +274,35 @@
     let hubCrossfadeOverlay = null;
     let hubCrossfadeTimer = null;
     let hubCrossfadeRaf = null;
-    const HUB_FADE_MS = 250;
+    let hubFadeMs = 250;
+
+    function applyHubFadeDuration(rawVal)
+    {
+      const parsed = Number(rawVal);
+      if (!Number.isFinite(parsed)) return;
+      hubFadeMs = Math.max(0, Math.min(5000, Math.round(parsed)));
+      if (hubPreviewScreen) hubPreviewScreen.style.transition = `opacity ${hubFadeMs}ms ease`;
+      if (hubPreviewInner) hubPreviewInner.style.transition = `opacity ${hubFadeMs}ms ease`;
+    }
+
+    async function fetchHubFadeSetting()
+    {
+      try
+      {
+        const res = await fetch('/api/settings', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.config && data.config.fadeDurationMs !== undefined)
+        {
+          applyHubFadeDuration(data.config.fadeDurationMs);
+        }
+      }
+      catch (e)
+      {
+        // Keep default 250ms if settings endpoint is unavailable
+      }
+    }
+    fetchHubFadeSetting();
 
     function getHubSlideKey(state)
     {
@@ -312,7 +340,7 @@
       hubCrossfadeOverlay = null;
       if (hubPreviewInner)
       {
-        hubPreviewInner.style.transition = `opacity ${HUB_FADE_MS}ms ease`;
+        hubPreviewInner.style.transition = `opacity ${hubFadeMs}ms ease`;
       }
     }
 
@@ -346,17 +374,17 @@
         hubCrossfadeRaf = null;
         if (hubCrossfadeOverlay === overlay)
         {
-          overlay.style.transition = `opacity ${HUB_FADE_MS}ms ease`;
+          overlay.style.transition = `opacity ${hubFadeMs}ms ease`;
           overlay.style.opacity = '0';
         }
-        hubPreviewInner.style.transition = `opacity ${HUB_FADE_MS}ms ease`;
+        hubPreviewInner.style.transition = `opacity ${hubFadeMs}ms ease`;
         hubPreviewInner.style.opacity = '1';
       });
 
       hubCrossfadeTimer = setTimeout(() =>
       {
         cleanupHubCrossfade();
-      }, HUB_FADE_MS + 30);
+      }, hubFadeMs + 30);
     }
 
     function updateHubPreview(state)
@@ -423,7 +451,7 @@
         fitHubPreviewRef();
       };
 
-      if (prevWasLive && prevKey && incomingKey && incomingKey !== prevKey)
+      if (hubFadeMs > 0 && prevWasLive && prevKey && incomingKey && incomingKey !== prevKey)
       {
         crossfadeHubInner(renderLive);
       }
@@ -735,6 +763,13 @@
       hubSocket.on('display:update', (state) =>
       {
         updateHubPreview(state);
+      });
+      hubSocket.on('settings:changed', (data) =>
+      {
+        if (data && data.config && data.config.fadeDurationMs !== undefined)
+        {
+          applyHubFadeDuration(data.config.fadeDurationMs);
+        }
       });
       hubSocket.on('stats:update', (stats) =>
       {

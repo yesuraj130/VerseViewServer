@@ -69,7 +69,29 @@ const CONFIG = {
   let crossfadeTimer = null;
   let crossfadeRaf = null;
   let resizeTimeout = null;
-  const OBS_FADE_MS = 250;
+  let obsFadeMs = 250;
+
+  function applyObsFadeDuration(rawVal) {
+    const parsed = Number(rawVal);
+    if (!Number.isFinite(parsed)) return;
+    obsFadeMs = Math.max(0, Math.min(5000, Math.round(parsed)));
+    if (document.documentElement && document.documentElement.style) {
+      document.documentElement.style.setProperty('--obs-fade-ms', obsFadeMs + 'ms');
+    }
+  }
+
+  async function fetchObsFadeSetting() {
+    try {
+      const res = await fetch('/api/settings', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.config && data.config.fadeDurationMs !== undefined) {
+        applyObsFadeDuration(data.config.fadeDurationMs);
+      }
+    } catch (e) {
+      // Keep default 250ms if settings endpoint is unavailable
+    }
+  }
 
   function getObsSlideKey(state) {
     if (!state || state.status === 'clear' || state.status === 'blank' || state.type === 'none') return null;
@@ -437,7 +459,7 @@ const CONFIG = {
     }
 
     const incomingKey = getObsSlideKey(state);
-    const shouldCrossfade = Boolean(prevVisible && prevKey && incomingKey && incomingKey !== prevKey && viewport);
+    const shouldCrossfade = Boolean(obsFadeMs > 0 && prevVisible && prevKey && incomingKey && incomingKey !== prevKey && viewport);
     let ghostOverlay = null;
     let prevDockHeight = 0;
 
@@ -621,18 +643,18 @@ const CONFIG = {
       crossfadeRaf = requestAnimationFrame(() => {
         crossfadeRaf = null;
         if (crossfadeOverlay === ghostOverlay) {
-          ghostOverlay.style.transition = `opacity ${OBS_FADE_MS}ms ease`;
+          ghostOverlay.style.transition = `opacity ${obsFadeMs}ms ease`;
           ghostOverlay.style.opacity = '0';
         }
         if (contentEl) {
-          contentEl.style.transition = `opacity ${OBS_FADE_MS}ms ease`;
+          contentEl.style.transition = `opacity ${obsFadeMs}ms ease`;
           contentEl.style.opacity = '1';
         }
       });
 
       crossfadeTimer = setTimeout(() => {
         cleanupObsCrossfade();
-      }, OBS_FADE_MS + 30);
+      }, obsFadeMs + 30);
     }
 
     lastVisible = true;
@@ -663,6 +685,12 @@ const CONFIG = {
 
     socket.on('display:update', (state) => {
       render(state);
+    });
+
+    socket.on('settings:changed', (data) => {
+      if (data && data.config && data.config.fadeDurationMs !== undefined) {
+        applyObsFadeDuration(data.config.fadeDurationMs);
+      }
     });
   } else {
     setInterval(fetchState, 500);
@@ -697,5 +725,6 @@ const CONFIG = {
 
   // Initial config apply & fallback load if socket is unavailable
   applyConfig();
+  fetchObsFadeSetting();
   if (!socket) fetchState();
 })();

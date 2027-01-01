@@ -26,7 +26,37 @@ let lastDisplaySlideKey = null;
 let displayCrossfadeOverlay = null;
 let displayCrossfadeTimer = null;
 let displayCrossfadeRaf = null;
-const DISPLAY_FADE_MS = 250;
+let displayFadeMs = 250;
+
+function applyDisplayFadeDuration(rawVal)
+{
+  const parsed = Number(rawVal);
+  if (!Number.isFinite(parsed)) return;
+  displayFadeMs = Math.max(0, Math.min(5000, Math.round(parsed)));
+  if (document.documentElement && document.documentElement.style)
+  {
+    document.documentElement.style.setProperty('--display-fade-ms', displayFadeMs + 'ms');
+  }
+}
+
+async function fetchDisplayFadeSetting()
+{
+  try
+  {
+    const res = await fetch('/api/settings', { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.config && data.config.fadeDurationMs !== undefined)
+    {
+      applyDisplayFadeDuration(data.config.fadeDurationMs);
+    }
+  }
+  catch (e)
+  {
+    // Keep default 250ms if settings endpoint is unavailable
+  }
+}
+fetchDisplayFadeSetting();
 
 // Initialize Socket.io with direct WebSocket transport and rapid reconnection
 const socket = (typeof io !== 'undefined') ? io({
@@ -383,6 +413,7 @@ function renderDisplayState(state)
   resetSwipeTrackPosition();
 
   const shouldCrossfade = Boolean(
+    displayFadeMs > 0 &&
     prevWasLive &&
     prevSlideKey &&
     transitionKey &&
@@ -423,12 +454,12 @@ function renderDisplayState(state)
       displayCrossfadeRaf = null;
       if (displayCrossfadeOverlay === overlay)
       {
-        overlay.style.transition = `opacity ${DISPLAY_FADE_MS}ms ease`;
+        overlay.style.transition = `opacity ${displayFadeMs}ms ease`;
         overlay.style.opacity = '0';
       }
       if (contentContainer)
       {
-        contentContainer.style.transition = `opacity ${DISPLAY_FADE_MS}ms ease`;
+        contentContainer.style.transition = `opacity ${displayFadeMs}ms ease`;
         contentContainer.style.opacity = '1';
       }
     });
@@ -436,7 +467,7 @@ function renderDisplayState(state)
     displayCrossfadeTimer = setTimeout(() =>
     {
       cleanupDisplayCrossfade();
-    }, DISPLAY_FADE_MS + 30);
+    }, displayFadeMs + 30);
   }
   else
   {
@@ -786,12 +817,19 @@ if (socket)
 
   socket.on('settings:changed', (data) =>
   {
-    if (data && data.config && typeof window.applyAppSettings === 'function')
+    if (data && data.config)
     {
-      window.applyAppSettings(data.config);
-      if (lastRenderedDisplayState)
+      if (data.config.fadeDurationMs !== undefined)
       {
-        renderDisplayState(lastRenderedDisplayState);
+        applyDisplayFadeDuration(data.config.fadeDurationMs);
+      }
+      if (typeof window.applyAppSettings === 'function')
+      {
+        window.applyAppSettings(data.config);
+        if (lastRenderedDisplayState)
+        {
+          renderDisplayState(lastRenderedDisplayState);
+        }
       }
     }
   });

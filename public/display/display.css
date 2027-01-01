@@ -28,7 +28,7 @@
   overflow: hidden;
   touch-action: pan-y;
   box-sizing: border-box;
-  transition: opacity 0.25s ease-in-out;
+  transition: opacity var(--display-fade-ms, 250ms) ease;
 }
 
 .display-swipe-track
@@ -93,7 +93,7 @@
   align-items: center;
   gap: 1.5vh;
   max-width: 90vw;
-  transition: opacity 0.25s ease;
+  transition: opacity var(--display-fade-ms, 250ms) ease;
 }
 
 .display-crossfade-overlay
