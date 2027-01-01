@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/css/base.css?v=10">
-  <link rel="stylesheet" href="/presenter/css/presenter.css?v=23">
+  <link rel="stylesheet" href="/presenter/css/presenter.css?v=25">
   <style>
     @keyframes vv-spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     .search-spinning-icon { animation: vv-spin 0.75s linear infinite !important; transform-origin: 50% 50%; }
@@ -226,6 +226,13 @@
                 <div class="book-width-controls" aria-label="Adjust book button width">
                   <button type="button" class="book-width-btn" id="btn-book-width-dec" title="Decrease book button width" aria-label="Decrease book button width">&minus;</button>
                   <button type="button" class="book-width-btn" id="btn-book-width-inc" title="Increase book button width" aria-label="Increase book button width">+</button>
+                  <button type="button" class="book-width-btn" id="btn-bible-col-mode-toggle" title="Multi-column view (click for single column)" aria-label="Toggle single or multi column layout" aria-pressed="false">
+                    <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="2" y="2.5" width="3" height="11" rx="0.5"></rect>
+                      <rect x="6.5" y="2.5" width="3" height="11" rx="0.5"></rect>
+                      <rect x="11" y="2.5" width="3" height="11" rx="0.5"></rect>
+                    </svg>
+                  </button>
                 </div>
               </div>
               <div class="books-grid" id="bible-books-list"></div>
@@ -627,7 +634,7 @@
   <script defer src="/presenter/js/bible.js?v=18"></script>
   <script defer src="/presenter/js/recents.js?v=11"></script>
   <script defer src="/presenter/js/queue.js?v=1"></script>
-  <script defer src="/presenter/js/controls.js?v=18"></script>
+  <script defer src="/presenter/js/controls.js?v=19"></script>
   <script defer src="/presenter/js/emphasis.js?v=8"></script>
   <script defer src="/presenter/js/socket.js?v=18"></script>
   <script defer src="/presenter/js/main.js?v=11"></script>

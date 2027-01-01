@@ -622,10 +622,68 @@ function initResizer()
     resizer.addEventListener('pointercancel', endDrag);
   });
 
+  initBibleColumnModeToggle();
   initBibleColumnResizers();
   initBookWidthControls();
   initBibleNumbersWheelScroll();
   initBibleOverlayScrollbars();
+}
+
+// ---------------------------------------------------------------------------
+// 3b. Bible Single / Multi Column Layout Toggle (Book Header Icon Button)
+// ---------------------------------------------------------------------------
+function initBibleColumnModeToggle()
+{
+  const colsContainer = document.getElementById('bible-cols-container');
+  const toggleBtn = document.getElementById('btn-bible-col-mode-toggle');
+  if (!colsContainer || !toggleBtn) return;
+
+  const STORAGE_KEY = 'presenter_bible_single_col';
+  const ICON_MULTI_COL = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="3" height="11" rx="0.5"></rect><rect x="6.5" y="2.5" width="3" height="11" rx="0.5"></rect><rect x="11" y="2.5" width="3" height="11" rx="0.5"></rect></svg>';
+  const ICON_SINGLE_COL = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1"></rect><line x1="5" y1="6" x2="11" y2="6"></line><line x1="5" y1="8.5" x2="11" y2="8.5"></line><line x1="5" y1="11" x2="11" y2="11"></line></svg>';
+
+  let isSingleCol = false;
+  try
+  {
+    isSingleCol = localStorage.getItem(STORAGE_KEY) === '1';
+  }
+  catch (e) {}
+
+  function applyColumnMode(notifyResize)
+  {
+    colsContainer.classList.toggle('bible-single-col-mode', isSingleCol);
+    toggleBtn.classList.toggle('active', isSingleCol);
+    toggleBtn.setAttribute('aria-pressed', isSingleCol ? 'true' : 'false');
+    toggleBtn.title = isSingleCol
+      ? 'Single column view (click for multi-column)'
+      : 'Multi-column view (click for single column)';
+    toggleBtn.innerHTML = isSingleCol ? ICON_SINGLE_COL : ICON_MULTI_COL;
+
+    if (notifyResize)
+    {
+      window.dispatchEvent(new Event('resize'));
+    }
+  }
+
+  toggleBtn.addEventListener('click', () =>
+  {
+    isSingleCol = !isSingleCol;
+    try
+    {
+      if (isSingleCol)
+      {
+        localStorage.setItem(STORAGE_KEY, '1');
+      }
+      else
+      {
+        localStorage.removeItem(STORAGE_KEY);
+      }
+    }
+    catch (e) {}
+    applyColumnMode(true);
+  });
+
+  applyColumnMode(false);
 }
 
 // ---------------------------------------------------------------------------
@@ -689,7 +747,7 @@ function initBibleColumnResizers()
     const h = colsContainer.clientHeight;
     if (h <= 0) return;
 
-    if (window.innerWidth <= 768)
+    if (window.innerWidth <= 768 || colsContainer.classList.contains('bible-single-col-mode'))
     {
       isStackedNumbers = false;
     }
@@ -950,6 +1008,7 @@ function initBookWidthControls()
 // ---------------------------------------------------------------------------
 function initBibleNumbersWheelScroll()
 {
+  const colsContainer = document.getElementById('bible-cols-container');
   const lists = [
     document.getElementById('bible-chapters-list'),
     document.getElementById('bible-verses-list')
@@ -957,6 +1016,12 @@ function initBibleNumbersWheelScroll()
 
   function updateNumberRowHeight(listEl)
   {
+    if (colsContainer && colsContainer.classList.contains('bible-single-col-mode'))
+    {
+      listEl.style.removeProperty('--number-row-height');
+      return;
+    }
+
     const clientHeight = listEl.clientHeight;
     if (clientHeight <= 0) return;
 
@@ -983,6 +1048,7 @@ function initBibleNumbersWheelScroll()
     listEl.addEventListener('wheel', (e) =>
     {
       if (e.ctrlKey) return;
+      if (colsContainer && colsContainer.classList.contains('bible-single-col-mode')) return;
 
       const hasHorizontalOverflow = listEl.scrollWidth > listEl.clientWidth + 1;
       const fitsVertically = listEl.scrollHeight <= listEl.clientHeight + 1;

@@ -1353,6 +1353,13 @@ mark.search-match-hl
   cursor: default;
 }
 
+.book-width-btn.active
+{
+  background: var(--color-blue);
+  border-color: var(--color-blue-light);
+  color: #ffffff;
+}
+
 .books-grid,
 .numbers-grid
 {
@@ -1505,6 +1512,40 @@ mark.search-match-hl
   grid-auto-columns: 36px;
   justify-content: start;
   overflow-x: auto;
+}
+
+.bible-columns-container.bible-single-col-mode #btn-book-width-dec,
+.bible-columns-container.bible-single-col-mode #btn-book-width-inc
+{
+  display: none;
+}
+
+.bible-columns-container.bible-single-col-mode .books-grid
+{
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bible-columns-container.bible-single-col-mode .books-grid .book-button
+{
+  grid-column: auto;
+  grid-row: auto;
+}
+
+.bible-columns-container.bible-single-col-mode .numbers-grid
+{
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  grid-auto-rows: 28px;
+  grid-auto-columns: auto;
+  justify-content: stretch;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.bible-columns-container.bible-single-col-mode .number-button
+{
+  height: 28px;
 }
 
 .book-button,
@@ -1806,6 +1847,18 @@ mark.search-match-hl
   {
     height: 100%;
     font-size: 12px;
+  }
+
+  .bible-columns-container.bible-single-col-mode .numbers-grid
+  {
+    grid-template-rows: none;
+    grid-auto-rows: 36px;
+    grid-auto-columns: auto;
+  }
+
+  .bible-columns-container.bible-single-col-mode .number-button
+  {
+    height: 36px;
   }
 }
 
