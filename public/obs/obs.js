@@ -63,7 +63,57 @@ const CONFIG = {
 
   // Track latest authoritative state
   let lastState = null;
+  let lastVisible = false;
+  let lastSlideKey = null;
+  let crossfadeOverlay = null;
+  let crossfadeTimer = null;
+  let crossfadeRaf = null;
   let resizeTimeout = null;
+  const OBS_FADE_MS = 250;
+
+  function getObsSlideKey(state) {
+    if (!state || state.status === 'clear' || state.status === 'blank' || state.type === 'none') return null;
+    if (state.type === 'song' && state.songId) {
+      return `song:${Number(state.songId)}:${Math.max(1, Number(state.slideIndex) || 1)}`;
+    }
+    if (state.type === 'bible' && state.verseInfo) {
+      const v = state.verseInfo;
+      const ver = String(v.versionId || v.version || 'tamil').replace(/\.db$/i, '').trim().toLowerCase();
+      return `bible:${ver}:${Number(v.bookNum) || 1}:${Number(v.chNum) || 1}:${Number(v.verseNum) || 1}`;
+    }
+    const contentFallback = Array.isArray(state.lines) ? state.lines.join('\n') : (state.rawSlide || '');
+    return `${state.type || 'slide'}|${state.title || ''}|${state.reference || ''}|${contentFallback}`;
+  }
+
+  function stripObsCloneIds(root) {
+    if (!root) return;
+    if (root.removeAttribute) root.removeAttribute('id');
+    if (root.querySelectorAll) {
+      root.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    }
+  }
+
+  function cleanupObsCrossfade() {
+    if (crossfadeRaf) {
+      cancelAnimationFrame(crossfadeRaf);
+      crossfadeRaf = null;
+    }
+    if (crossfadeTimer) {
+      clearTimeout(crossfadeTimer);
+      crossfadeTimer = null;
+    }
+    if (crossfadeOverlay && crossfadeOverlay.parentNode) {
+      crossfadeOverlay.parentNode.removeChild(crossfadeOverlay);
+    }
+    crossfadeOverlay = null;
+    if (contentEl) {
+      contentEl.style.transition = '';
+      contentEl.style.opacity = '';
+    }
+    if (mode === 2 && cardEl) {
+      cardEl.style.minHeight = '';
+    }
+  }
 
   // Apply JavaScript configuration into CSS variables dynamically
   function applyConfig() {
@@ -367,8 +417,12 @@ const CONFIG = {
     if (!state) return;
     lastState = state;
 
-    // 1. Handle Clear / Blank / None States
+    const prevVisible = lastVisible;
+    const prevKey = lastSlideKey;
+
+    // 1. Handle Clear / Blank / None States (fade out existing content)
     if (state.status === 'clear' || state.status === 'blank' || state.type === 'none') {
+      cleanupObsCrossfade();
       if (viewport) {
         viewport.classList.remove('obs-visible');
         viewport.classList.add('obs-hidden');
@@ -377,10 +431,36 @@ const CONFIG = {
         cardEl.classList.remove('obs-visible');
         cardEl.classList.add('obs-hidden');
       }
+      lastVisible = false;
+      lastSlideKey = null;
       return;
     }
 
-    // 2. Make visible
+    const incomingKey = getObsSlideKey(state);
+    const shouldCrossfade = Boolean(prevVisible && prevKey && incomingKey && incomingKey !== prevKey && viewport);
+    let ghostOverlay = null;
+    let prevDockHeight = 0;
+
+    if (shouldCrossfade) {
+      cleanupObsCrossfade();
+      if (mode === 2 && cardEl) {
+        prevDockHeight = cardEl.offsetHeight || 0;
+      }
+      const ghostContent = contentEl.cloneNode(true);
+      stripObsCloneIds(ghostContent);
+      ghostContent.style.transition = 'none';
+      ghostContent.style.opacity = '1';
+
+      ghostOverlay = document.createElement('div');
+      ghostOverlay.className = 'obs-crossfade-overlay';
+      ghostOverlay.style.opacity = '1';
+      ghostOverlay.style.transition = 'none';
+      ghostOverlay.appendChild(ghostContent);
+    } else {
+      cleanupObsCrossfade();
+    }
+
+    // 2. Make visible (triggers fade-in when transitioning from nil -> slide)
     if (viewport) {
       viewport.classList.remove('obs-hidden');
       viewport.classList.add('obs-visible');
@@ -388,6 +468,11 @@ const CONFIG = {
     if (cardEl && cardEl !== viewport) {
       cardEl.classList.remove('obs-hidden');
       cardEl.classList.add('obs-visible');
+    }
+
+    if (shouldCrossfade) {
+      contentEl.style.transition = 'none';
+      contentEl.style.opacity = '0';
     }
 
     const lines = extractLines(state);
@@ -523,6 +608,35 @@ const CONFIG = {
       // Auto fit font size between minFontSize and maxFontSize for lower third
       autoFitLowerThird(cardEl, contentEl, state.type === 'song');
     }
+
+    if (shouldCrossfade && ghostOverlay) {
+      if (mode === 2 && cardEl && prevDockHeight > 0) {
+        cardEl.style.minHeight = prevDockHeight + 'px';
+      }
+      viewport.appendChild(ghostOverlay);
+      crossfadeOverlay = ghostOverlay;
+
+      // Trigger simultaneous fade out (old) and fade in (new)
+      void contentEl.offsetWidth;
+      crossfadeRaf = requestAnimationFrame(() => {
+        crossfadeRaf = null;
+        if (crossfadeOverlay === ghostOverlay) {
+          ghostOverlay.style.transition = `opacity ${OBS_FADE_MS}ms ease`;
+          ghostOverlay.style.opacity = '0';
+        }
+        if (contentEl) {
+          contentEl.style.transition = `opacity ${OBS_FADE_MS}ms ease`;
+          contentEl.style.opacity = '1';
+        }
+      });
+
+      crossfadeTimer = setTimeout(() => {
+        cleanupObsCrossfade();
+      }, OBS_FADE_MS + 30);
+    }
+
+    lastVisible = true;
+    lastSlideKey = incomingKey;
   }
 
   // Fetch REST API state fallback

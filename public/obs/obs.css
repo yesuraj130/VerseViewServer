@@ -75,7 +75,34 @@ html, body {
 
 /* Visibility transitions */
 .obs-fade {
-  transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.25s ease;
+}
+
+.obs-crossfade-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 2;
+}
+
+body.obs-mode-1 .obs-crossfade-overlay {
+  justify-content: center;
+  padding: calc(var(--obs-fs-padding-top, 1.5vh) + var(--sat, 0px)) calc(var(--obs-fs-padding-right, 2vw) + var(--sar, 0px)) calc(var(--obs-fs-padding-bottom, 1.5vh) + var(--sab, 0px)) calc(var(--obs-fs-padding-left, 2vw) + var(--sal, 0px));
+}
+
+body.obs-mode-2 .obs-crossfade-overlay {
+  justify-content: center;
+  padding: var(--obs-dock-pad-top, 8px) var(--obs-dock-pad-right, 16px) var(--obs-dock-pad-bottom, 8px) var(--obs-dock-pad-left, 16px);
+}
+
+body.obs-mode-3 .obs-crossfade-overlay {
+  justify-content: flex-start;
+  padding: calc(var(--obs-fs-padding-top, 1.5vh) + var(--sat, 0px)) calc(var(--obs-fs-padding-right, 2vw) + var(--sar, 0px)) calc(var(--obs-fs-padding-bottom, 1.5vh) + var(--sab, 0px)) calc(var(--obs-fs-padding-left, 2vw) + var(--sal, 0px));
 }
 
 .obs-hidden {
@@ -126,6 +153,7 @@ body.obs-mode-1 {
 }
 
 .obs-container-1 {
+  position: relative;
   width: 100vw;
   height: 100vh;
   box-sizing: border-box;
@@ -196,6 +224,7 @@ body.obs-mode-2 {
 
 /* The semi-transparent background wraps strictly around the active text area */
 .obs-dock-card {
+  position: relative;
   width: 100%;
   max-width: 100%;
   margin: 0;
@@ -216,7 +245,7 @@ body.obs-mode-2 {
   align-items: center;
   text-align: center;
   overflow: hidden;
-  transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity 0.25s ease;
 }
 
 .obs-dock-content {
@@ -278,6 +307,7 @@ body.obs-mode-3 {
 }
 
 .obs-container-3 {
+  position: relative;
   width: 100vw;
   height: 100vh;
   box-sizing: border-box;

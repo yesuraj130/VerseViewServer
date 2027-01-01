@@ -21,6 +21,12 @@ let isSwipeSettling = false;
 let deferredServerState = null;
 let pendingOptimisticKey = null;
 let pendingOptimisticEmphasisJson = null;
+let lastDisplayWasLive = false;
+let lastDisplaySlideKey = null;
+let displayCrossfadeOverlay = null;
+let displayCrossfadeTimer = null;
+let displayCrossfadeRaf = null;
+const DISPLAY_FADE_MS = 250;
 
 // Initialize Socket.io with direct WebSocket transport and rapid reconnection
 const socket = (typeof io !== 'undefined') ? io({
@@ -49,6 +55,49 @@ function getSlideIdentityKey(state)
     return `bible:${ver}:${Number(v.bookNum) || 1}:${Number(v.chNum) || 1}:${Number(v.verseNum) || 1}`;
   }
   return null;
+}
+
+function getTransitionSlideKey(state)
+{
+  if (!state || state.status !== 'live' || state.type === 'none') return null;
+  const idKey = getSlideIdentityKey(state);
+  if (idKey) return idKey;
+  const contentFallback = Array.isArray(state.lines) ? state.lines.join('\n') : (state.rawSlide || '');
+  return `${state.type || 'slide'}|${state.title || ''}|${state.reference || ''}|${contentFallback}`;
+}
+
+function stripCloneIds(root)
+{
+  if (!root) return;
+  if (root.removeAttribute) root.removeAttribute('id');
+  if (root.querySelectorAll)
+  {
+    root.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  }
+}
+
+function cleanupDisplayCrossfade()
+{
+  if (displayCrossfadeRaf)
+  {
+    cancelAnimationFrame(displayCrossfadeRaf);
+    displayCrossfadeRaf = null;
+  }
+  if (displayCrossfadeTimer)
+  {
+    clearTimeout(displayCrossfadeTimer);
+    displayCrossfadeTimer = null;
+  }
+  if (displayCrossfadeOverlay && displayCrossfadeOverlay.parentNode)
+  {
+    displayCrossfadeOverlay.parentNode.removeChild(displayCrossfadeOverlay);
+  }
+  displayCrossfadeOverlay = null;
+  if (contentContainer)
+  {
+    contentContainer.style.transition = '';
+    contentContainer.style.opacity = '';
+  }
 }
 
 function getPanelPaddingHost(panelContent)
@@ -286,21 +335,37 @@ function renderDisplayState(state)
 
   lastRenderedDisplayState = state;
 
-  // Handle Blank & Clear Statuses
+  const prevWasLive = lastDisplayWasLive;
+  const prevSlideKey = lastDisplaySlideKey;
+  const isNowHidden = (state.status === 'blank' || state.status === 'clear' || state.type === 'none');
+  const transitionKey = isNowHidden ? null : getTransitionSlideKey(state);
+
+  // Handle Blank, Clear & None Statuses (fade out existing content)
   if (state.status === 'blank')
   {
+    cleanupDisplayCrossfade();
     viewport.classList.add('blank-mode');
     viewport.classList.remove('clear-mode');
+    lastDisplayWasLive = false;
+    lastDisplaySlideKey = null;
+    pendingOptimisticKey = null;
+    pendingOptimisticEmphasisJson = null;
+    resetSwipeTrackPosition();
+    renderNeighborPanels(state.neighbors);
+    return;
   }
-  else if (state.status === 'clear')
+  else if (state.status === 'clear' || state.type === 'none')
   {
+    cleanupDisplayCrossfade();
     viewport.classList.remove('blank-mode');
     viewport.classList.add('clear-mode');
-  }
-  else
-  {
-    viewport.classList.remove('blank-mode');
-    viewport.classList.remove('clear-mode');
+    lastDisplayWasLive = false;
+    lastDisplaySlideKey = null;
+    pendingOptimisticKey = null;
+    pendingOptimisticEmphasisJson = null;
+    resetSwipeTrackPosition();
+    renderNeighborPanels(state.neighbors);
+    return;
   }
 
   const incomingKey = getSlideIdentityKey(state);
@@ -317,10 +382,75 @@ function renderDisplayState(state)
 
   resetSwipeTrackPosition();
 
-  if (!matchesOptimistic)
+  const shouldCrossfade = Boolean(
+    prevWasLive &&
+    prevSlideKey &&
+    transitionKey &&
+    transitionKey !== prevSlideKey &&
+    !matchesOptimistic &&
+    contentContainer &&
+    contentContainer.parentElement
+  );
+
+  if (shouldCrossfade)
   {
+    cleanupDisplayCrossfade();
+    const panelHost = contentContainer.parentElement;
+    const ghostContent = contentContainer.cloneNode(true);
+    stripCloneIds(ghostContent);
+    ghostContent.style.transition = 'none';
+    ghostContent.style.opacity = '1';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'display-crossfade-overlay';
+    overlay.style.opacity = '1';
+    overlay.style.transition = 'none';
+    overlay.appendChild(ghostContent);
+
+    viewport.classList.remove('blank-mode');
+    viewport.classList.remove('clear-mode');
+
+    contentContainer.style.transition = 'none';
+    contentContainer.style.opacity = '0';
     renderSlideIntoPanel(state, contentContainer, linesContainer, displayRef);
+    panelHost.appendChild(overlay);
+    displayCrossfadeOverlay = overlay;
+
+    // Trigger simultaneous fade out (old) and fade in (new)
+    void contentContainer.offsetWidth;
+    displayCrossfadeRaf = requestAnimationFrame(() =>
+    {
+      displayCrossfadeRaf = null;
+      if (displayCrossfadeOverlay === overlay)
+      {
+        overlay.style.transition = `opacity ${DISPLAY_FADE_MS}ms ease`;
+        overlay.style.opacity = '0';
+      }
+      if (contentContainer)
+      {
+        contentContainer.style.transition = `opacity ${DISPLAY_FADE_MS}ms ease`;
+        contentContainer.style.opacity = '1';
+      }
+    });
+
+    displayCrossfadeTimer = setTimeout(() =>
+    {
+      cleanupDisplayCrossfade();
+    }, DISPLAY_FADE_MS + 30);
   }
+  else
+  {
+    cleanupDisplayCrossfade();
+    if (!matchesOptimistic)
+    {
+      renderSlideIntoPanel(state, contentContainer, linesContainer, displayRef);
+    }
+    viewport.classList.remove('blank-mode');
+    viewport.classList.remove('clear-mode');
+  }
+
+  lastDisplayWasLive = true;
+  lastDisplaySlideKey = transitionKey;
   renderNeighborPanels(state.neighbors);
 }
 
@@ -919,8 +1049,11 @@ function finishSwipeGesture(state, endX)
   runTrackSettle(targetTransform, () =>
   {
     // Promote the completed slide into center immediately with no flicker
+    cleanupDisplayCrossfade();
     renderSlideIntoPanel(targetSlide, contentContainer, linesContainer, displayRef);
     lastRenderedDisplayState = targetSlide;
+    lastDisplayWasLive = true;
+    lastDisplaySlideKey = getTransitionSlideKey(targetSlide);
     clearPanel(prevLinesContainer, prevDisplayRef);
     clearPanel(nextLinesContainer, nextDisplayRef);
     currentNeighbors = { prev: null, next: null };

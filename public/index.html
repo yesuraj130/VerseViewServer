@@ -176,9 +176,11 @@
       </div>
 
       <!-- Mini Projector Screen Simulator -->
-      <div style="background-color: #000; border: 1px solid #334155; border-radius: 8px; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px; text-align: center;" id="hub-preview-screen">
-        <div id="hub-preview-lines" style="font-family: var(--font-display); font-size: 24px; font-weight: 700; color: #fff; line-height: 1.4;">Loading current slide...</div>
-        <div id="hub-preview-ref" style="font-size: 13px; color: #94a3b8; margin-top: 12px; text-transform: uppercase; white-space: nowrap; max-width: 100%; box-sizing: border-box;">Ready</div>
+      <div style="background-color: #000; border: 1px solid #334155; border-radius: 8px; min-height: 180px; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px; text-align: center; position: relative; overflow: hidden; transition: opacity 250ms ease;" id="hub-preview-screen">
+        <div id="hub-preview-inner" style="width: 100%; display: flex; flex-direction: column; align-items: center; opacity: 0; transition: opacity 250ms ease;">
+          <div id="hub-preview-lines" style="font-family: var(--font-display); font-size: 24px; font-weight: 700; color: #fff; line-height: 1.4;">Loading current slide...</div>
+          <div id="hub-preview-ref" style="font-size: 13px; color: #94a3b8; margin-top: 12px; text-transform: uppercase; white-space: nowrap; max-width: 100%; box-sizing: border-box;">Ready</div>
+        </div>
       </div>
     </div>
 
@@ -258,6 +260,7 @@
     window.hubSocket = hubSocket;
     window.socket = hubSocket;
     const hubLiveBadge = document.getElementById('hub-live-badge');
+    const hubPreviewInner = document.getElementById('hub-preview-inner');
     const hubPreviewLines = document.getElementById('hub-preview-lines');
     const hubPreviewRef = document.getElementById('hub-preview-ref');
     const hubPreviewScreen = document.getElementById('hub-preview-screen');
@@ -266,45 +269,173 @@
 
     let currentClientsData = { presenters: [], displays: [], total: 0 };
     let currentModalTab = 'presenter'; // 'presenter' | 'display' | 'all'
+    let lastHubWasLive = false;
+    let lastHubSlideKey = null;
+    let hubCrossfadeOverlay = null;
+    let hubCrossfadeTimer = null;
+    let hubCrossfadeRaf = null;
+    const HUB_FADE_MS = 250;
+
+    function getHubSlideKey(state)
+    {
+      if (!state || state.status !== 'live' || state.type === 'none') return null;
+      if (state.type === 'song' && state.songId)
+      {
+        return `song:${Number(state.songId)}:${Math.max(1, Number(state.slideIndex) || 1)}`;
+      }
+      if (state.type === 'bible' && state.verseInfo)
+      {
+        const v = state.verseInfo;
+        const ver = String(v.versionId || v.version || 'tamil').replace(/\.db$/i, '').trim().toLowerCase();
+        return `bible:${ver}:${Number(v.bookNum) || 1}:${Number(v.chNum) || 1}:${Number(v.verseNum) || 1}`;
+      }
+      const contentFallback = Array.isArray(state.lines) ? state.lines.join('\n') : (state.rawSlide || '');
+      return `${state.type || 'slide'}|${state.title || ''}|${state.reference || ''}|${contentFallback}`;
+    }
+
+    function cleanupHubCrossfade()
+    {
+      if (hubCrossfadeRaf)
+      {
+        cancelAnimationFrame(hubCrossfadeRaf);
+        hubCrossfadeRaf = null;
+      }
+      if (hubCrossfadeTimer)
+      {
+        clearTimeout(hubCrossfadeTimer);
+        hubCrossfadeTimer = null;
+      }
+      if (hubCrossfadeOverlay && hubCrossfadeOverlay.parentNode)
+      {
+        hubCrossfadeOverlay.parentNode.removeChild(hubCrossfadeOverlay);
+      }
+      hubCrossfadeOverlay = null;
+      if (hubPreviewInner)
+      {
+        hubPreviewInner.style.transition = `opacity ${HUB_FADE_MS}ms ease`;
+      }
+    }
+
+    function crossfadeHubInner(renderFn)
+    {
+      if (!hubPreviewInner || !hubPreviewScreen)
+      {
+        renderFn();
+        return;
+      }
+      cleanupHubCrossfade();
+      const ghost = hubPreviewInner.cloneNode(true);
+      ghost.removeAttribute('id');
+      ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+      ghost.style.transition = 'none';
+      ghost.style.opacity = '1';
+
+      const overlay = document.createElement('div');
+      overlay.style.cssText = 'position: absolute; inset: 0; padding: 24px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; box-sizing: border-box; pointer-events: none; opacity: 1; transition: none; z-index: 2;';
+      overlay.appendChild(ghost);
+
+      hubPreviewInner.style.transition = 'none';
+      hubPreviewInner.style.opacity = '0';
+      renderFn();
+      hubPreviewScreen.appendChild(overlay);
+      hubCrossfadeOverlay = overlay;
+
+      void hubPreviewInner.offsetWidth;
+      hubCrossfadeRaf = requestAnimationFrame(() =>
+      {
+        hubCrossfadeRaf = null;
+        if (hubCrossfadeOverlay === overlay)
+        {
+          overlay.style.transition = `opacity ${HUB_FADE_MS}ms ease`;
+          overlay.style.opacity = '0';
+        }
+        hubPreviewInner.style.transition = `opacity ${HUB_FADE_MS}ms ease`;
+        hubPreviewInner.style.opacity = '1';
+      });
+
+      hubCrossfadeTimer = setTimeout(() =>
+      {
+        cleanupHubCrossfade();
+      }, HUB_FADE_MS + 30);
+    }
 
     function updateHubPreview(state)
     {
       if (!state) return;
+      const prevWasLive = lastHubWasLive;
+      const prevKey = lastHubSlideKey;
+
       if (state.status === 'blank')
       {
+        cleanupHubCrossfade();
         hubLiveBadge.className = 'live-badge badge-blank';
         hubLiveBadge.textContent = 'BLANKED';
         hubPreviewScreen.style.opacity = '0.2';
+        if (hubPreviewInner) hubPreviewInner.style.opacity = '0';
+        lastHubWasLive = false;
+        lastHubSlideKey = null;
+        return;
       }
-      else if (state.status === 'clear')
+      else if (state.status === 'clear' || state.type === 'none')
       {
         hubLiveBadge.className = 'live-badge badge-clear';
         hubLiveBadge.textContent = 'CLEARED';
         hubPreviewScreen.style.opacity = '0.5';
-        hubPreviewLines.innerHTML = '<span style="color:#64748b; font-style:italic;">[Text Cleared from Screen]</span>';
-        hubPreviewRef.textContent = state.reference || '';
-        fitHubPreviewRef();
+        const renderClear = () =>
+        {
+          hubPreviewLines.innerHTML = '<span style="color:#64748b; font-style:italic;">[Text Cleared from Screen]</span>';
+          hubPreviewRef.textContent = state.reference || '';
+          fitHubPreviewRef();
+        };
+        if (prevWasLive)
+        {
+          crossfadeHubInner(renderClear);
+        }
+        else
+        {
+          cleanupHubCrossfade();
+          renderClear();
+          if (hubPreviewInner) hubPreviewInner.style.opacity = '1';
+        }
+        lastHubWasLive = false;
+        lastHubSlideKey = null;
         return;
       }
+
+      hubLiveBadge.className = 'live-badge badge-live';
+      hubLiveBadge.textContent = 'LIVE';
+      hubPreviewScreen.style.opacity = '1';
+
+      const incomingKey = getHubSlideKey(state);
+      const renderLive = () =>
+      {
+        const lines = Array.isArray(state.lines) ? state.lines : (state.rawSlide ? state.rawSlide.split('<BR>') : []);
+        if (typeof window.TextEmphasis !== 'undefined' && window.TextEmphasis.hasEmphasis(state.emphasis))
+        {
+          const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
+          hubPreviewLines.innerHTML = htmlLines.map(l => l ? ('<div>' + l + '</div>') : '<div style="min-height: 1.2em;">&nbsp;</div>').join('');
+        }
+        else
+        {
+          hubPreviewLines.innerHTML = lines.map(l => (l && l.trim()) ? ('<div>' + escapeHtml(l) + '</div>') : '<div style="min-height: 1.2em;">&nbsp;</div>').join('');
+        }
+        hubPreviewRef.textContent = state.reference || state.title || '';
+        fitHubPreviewRef();
+      };
+
+      if (prevWasLive && prevKey && incomingKey && incomingKey !== prevKey)
+      {
+        crossfadeHubInner(renderLive);
+      }
       else
       {
-        hubLiveBadge.className = 'live-badge badge-live';
-        hubLiveBadge.textContent = 'LIVE';
-        hubPreviewScreen.style.opacity = '1';
+        cleanupHubCrossfade();
+        renderLive();
+        if (hubPreviewInner) hubPreviewInner.style.opacity = '1';
       }
 
-      const lines = Array.isArray(state.lines) ? state.lines : (state.rawSlide ? state.rawSlide.split('<BR>') : []);
-      if (typeof window.TextEmphasis !== 'undefined' && window.TextEmphasis.hasEmphasis(state.emphasis))
-      {
-        const htmlLines = window.TextEmphasis.renderEmphasizedLines(lines, state.emphasis);
-        hubPreviewLines.innerHTML = htmlLines.map(l => l ? ('<div>' + l + '</div>') : '<div style="min-height: 1.2em;">&nbsp;</div>').join('');
-      }
-      else
-      {
-        hubPreviewLines.innerHTML = lines.map(l => (l && l.trim()) ? ('<div>' + escapeHtml(l) + '</div>') : '<div style="min-height: 1.2em;">&nbsp;</div>').join('');
-      }
-      hubPreviewRef.textContent = state.reference || state.title || '';
-      fitHubPreviewRef();
+      lastHubWasLive = true;
+      lastHubSlideKey = incomingKey;
     }
 
     function fitHubPreviewRef()

@@ -93,7 +93,22 @@
   align-items: center;
   gap: 1.5vh;
   max-width: 90vw;
-  transition: opacity 0.2s ease-in-out;
+  transition: opacity 0.25s ease;
+}
+
+.display-crossfade-overlay
+{
+  position: absolute;
+  inset: 0;
+  padding: calc(5vh + var(--sat, 0px)) calc(6vw + var(--sar, 0px)) calc(5vh + var(--sab, 0px)) calc(6vw + var(--sal, 0px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .display-line
