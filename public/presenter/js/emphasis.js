@@ -260,9 +260,11 @@
     const src = card._vvEmphasisSource;
     if (isTableTarget(src)) return;
 
-    const contentEl = (deckType === 'bible-search')
+    const contentEl = (deckType === 'bible-search' || deckType === 'recent-bible')
       ? card.querySelector('.bible-slide-text')
-      : card.querySelector('.slide-card-content');
+      : (deckType === 'recent-song')
+        ? card.querySelector('.slide-card-snippet-content')
+        : card.querySelector('.slide-card-content');
     if (!contentEl) return;
 
     const emph = getEffectiveEmphasisForTarget(src);
@@ -274,7 +276,7 @@
       }
 
       const previewLines = TE.renderPresenterPreviewLines(src.lines || [], emph);
-      if (deckType === 'song')
+      if (deckType === 'song' || deckType === 'recent-song')
       {
         contentEl.innerHTML = previewLines.map((line) => (
           line ? `<div>${line}</div>` : `<div class="slide-line-gap">&nbsp;</div>`
@@ -286,7 +288,7 @@
         const verseHtml = previewLines.filter(Boolean).join(' ');
         contentEl.innerHTML = `<span class="verse-number">${TE.escapeHtml(String(vNum))}</span>${verseHtml}`;
       }
-      else if (deckType === 'bible-search')
+      else if (deckType === 'bible-search' || deckType === 'recent-bible')
       {
         contentEl.innerHTML = previewLines.filter(Boolean).join(' ');
       }
@@ -309,7 +311,8 @@
       { id: 'slide-deck-songs', type: 'song' },
       { id: 'slide-deck-bible', type: 'bible-chapter' },
       { id: 'bible-search-tab-results-list', type: 'bible-search' },
-      { id: 'slide-deck-queue', type: 'auto' }
+      { id: 'slide-deck-queue', type: 'auto' },
+      { id: 'recents-timeline-list', type: 'recent-auto' }
     ];
 
     for (let i = 0; i < decks.length; i++)
@@ -326,6 +329,12 @@
           deckType = (card._vvEmphasisSource && card._vvEmphasisSource.type === 'bible')
             ? 'bible-chapter'
             : 'song';
+        }
+        else if (deckType === 'recent-auto')
+        {
+          deckType = (card._vvEmphasisSource && card._vvEmphasisSource.type === 'bible')
+            ? 'recent-bible'
+            : 'recent-song';
         }
         applyEmphasisPreviewToCard(card, deckType);
       }

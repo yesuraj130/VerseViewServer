@@ -933,12 +933,97 @@ function recordRecentProjection(state)
 
 let lastBroadcastState = currentState;
 
+function resolveDisplayNeighbors(state)
+{
+  const neighbors = { prev: null, next: null };
+  if (!state || state.status !== 'live' || state.type === 'none') return neighbors;
+
+  try
+  {
+    if (state.type === 'song' && state.songId)
+    {
+      const currentIdx = Math.max(1, Number(state.slideIndex) || 1);
+      const indexedSong = songSearchIndex.get(Number(state.songId));
+      const totalSlides = (indexedSong && indexedSong.slideCount) ? indexedSong.slideCount : (Number(state.totalSlides) || 1);
+
+      if (currentIdx > 1)
+      {
+        neighbors.prev = resolveLiveState({
+          type: 'song',
+          songId: state.songId,
+          slideIndex: currentIdx - 1
+        });
+      }
+      if (currentIdx < totalSlides)
+      {
+        neighbors.next = resolveLiveState({
+          type: 'song',
+          songId: state.songId,
+          slideIndex: currentIdx + 1
+        });
+      }
+    }
+    else if (state.type === 'bible' && state.verseInfo)
+    {
+      const vInfo = state.verseInfo;
+      const currentVerse = Number(vInfo.verseNum) || 1;
+      let maxVerse = getChapterMaxVerseFromMemory(vInfo.version, vInfo.bookNum, vInfo.chNum);
+      if (!maxVerse)
+      {
+        const db = getBibleDb(vInfo.version);
+        if (db)
+        {
+          const row = db.prepare('SELECT MAX(verseNum) as maxVerse FROM words WHERE bookNum = ? AND chNum = ?').get(vInfo.bookNum, vInfo.chNum);
+          if (row && row.maxVerse) maxVerse = Number(row.maxVerse);
+        }
+      }
+      if (!maxVerse) maxVerse = currentVerse;
+
+      if (currentVerse > 1)
+      {
+        neighbors.prev = resolveLiveState({
+          type: 'bible',
+          verseInfo: {
+            ...vInfo,
+            verseNum: currentVerse - 1
+          }
+        });
+      }
+      if (currentVerse < maxVerse)
+      {
+        neighbors.next = resolveLiveState({
+          type: 'bible',
+          verseInfo: {
+            ...vInfo,
+            verseNum: currentVerse + 1
+          }
+        });
+      }
+    }
+  }
+  catch (err)
+  {
+    console.warn('Error resolving display neighbors:', err);
+  }
+
+  return neighbors;
+}
+
+function getBroadcastPayload(state)
+{
+  if (!state || typeof state !== 'object') return state;
+  return {
+    ...state,
+    neighbors: resolveDisplayNeighbors(state)
+  };
+}
+
 function broadcastState(options = {})
 {
   const prevState = lastBroadcastState;
   lastBroadcastState = currentState;
 
-  io.emit('display:update', currentState);
+  io.emit('display:update', getBroadcastPayload(currentState));
   if (!options || !options.skipRecent)
   {
     recordRecentProjection(currentState);
@@ -1395,7 +1480,7 @@ io.on('connection', (socket) =>
   broadcastStats();
 
   // Immediately push current authoritative state, sync metadata, session emphasis map, and service queues upon connection
-  socket.emit('display:update', currentState);
+  socket.emit('display:update', getBroadcastPayload(currentState));
   socket.emit('sync:meta', getSyncMeta());
   socket.emit('emphasis:map', getSessionEmphasisSnapshot());
   socket.emit('queues:update', getQueuesSnapshot());
@@ -1420,7 +1505,7 @@ io.on('connection', (socket) =>
 
   socket.on('get:state', () =>
   {
-    socket.emit('display:update', currentState);
+    socket.emit('display:update', getBroadcastPayload(currentState));
     socket.emit('sync:meta', getSyncMeta());
     socket.emit('emphasis:map', getSessionEmphasisSnapshot());
     socket.emit('queues:update', getQueuesSnapshot());
@@ -1764,7 +1849,7 @@ app.get('/api/config', (req, res) =>
 // API: Current Live State
 app.get('/api/state', (req, res) =>
 {
-  res.json(currentState);
+  res.json(getBroadcastPayload(currentState));
 });
 
 // API: Current Session Emphasis Map (In-Memory)

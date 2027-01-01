@@ -25,9 +25,25 @@
 </head>
 <body class="display-body">
   <div class="display-viewport clear-mode" id="display-viewport">
-    <div class="display-content" id="display-content">
-      <div id="lines-container"></div>
-      <div class="display-footer-ref" id="display-ref" style="display: none;"></div>
+    <div class="display-swipe-track" id="display-swipe-track">
+      <div class="display-slide-panel display-panel-prev" id="display-panel-prev" aria-hidden="true">
+        <div class="display-content" id="display-content-prev">
+          <div id="lines-container-prev"></div>
+          <div class="display-footer-ref" id="display-ref-prev" style="display: none;"></div>
+        </div>
+      </div>
+      <div class="display-slide-panel display-panel-current" id="display-panel-current">
+        <div class="display-content" id="display-content">
+          <div id="lines-container"></div>
+          <div class="display-footer-ref" id="display-ref" style="display: none;"></div>
+        </div>
+      </div>
+      <div class="display-slide-panel display-panel-next" id="display-panel-next" aria-hidden="true">
+        <div class="display-content" id="display-content-next">
+          <div id="lines-container-next"></div>
+          <div class="display-footer-ref" id="display-ref-next" style="display: none;"></div>
+        </div>
+      </div>
     </div>
   </div>
 

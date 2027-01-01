@@ -571,6 +571,44 @@ function renderRecentsTimeline()
   const cards = container.querySelectorAll('.slide-card');
   cards.forEach((card) =>
   {
+    const cardId = Number(card.getAttribute('data-recent-id'));
+    const cardItem = findRecentItemById(cardId);
+    if (cardItem)
+    {
+      if (cardItem.item_type === 'song' && cardItem.song_id)
+      {
+        const slideIdx = Math.max(1, Number(cardItem.slide_index) || 1);
+        const snippetLines = (cardItem.snippet || '').split(/\r?\n|<br\s*\/?>/i).map(l => l.trim()).filter(Boolean);
+        card._vvEmphasisSource = {
+          type: 'song',
+          songId: Number(cardItem.song_id),
+          slideIndex: slideIdx,
+          title: `${cardItem.title || 'Song'} • Slide ${slideIdx}`,
+          lines: snippetLines,
+          font: cardItem.font || '',
+          needsFullFetch: true
+        };
+      }
+      else if (cardItem.item_type === 'bible' && cardItem.book_num && cardItem.chapter_num && cardItem.verse_num)
+      {
+        const ref = (cardItem.title || cardItem.reference || `${cardItem.book_name || 'Scripture'} ${cardItem.chapter_num}:${cardItem.verse_num}`)
+          .replace(/\s*\([^)]*\)\s*$/, '').trim();
+        card._vvEmphasisSource = {
+          type: 'bible',
+          title: ref,
+          verseInfo: {
+            version: cardItem.bible_version || 'tamil',
+            versionId: cardItem.bible_version || 'tamil',
+            bookNum: Number(cardItem.book_num),
+            chNum: Number(cardItem.chapter_num),
+            verseNum: Number(cardItem.verse_num)
+          },
+          lines: cardItem.snippet ? [cardItem.snippet] : [],
+          needsFullFetch: true
+        };
+      }
+    }
+
     card.addEventListener('click', () =>
     {
       const id = Number(card.getAttribute('data-recent-id'));
@@ -596,6 +634,11 @@ function renderRecentsTimeline()
       }
     });
   });
+
+  if (typeof window.refreshDeckEmphasisPreviews === 'function')
+  {
+    window.refreshDeckEmphasisPreviews();
+  }
 }
 
 function findRecentItemById(id)

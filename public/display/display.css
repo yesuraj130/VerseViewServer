@@ -23,6 +23,34 @@
 {
   width: 100%;
   height: 100%;
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+  box-sizing: border-box;
+  transition: opacity 0.25s ease-in-out;
+}
+
+.display-swipe-track
+{
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+.display-swipe-track.animating
+{
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.display-slide-panel
+{
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
   padding: calc(5vh + var(--sat, 0px)) calc(6vw + var(--sar, 0px)) calc(5vh + var(--sab, 0px)) calc(6vw + var(--sal, 0px));
   display: flex;
   flex-direction: column;
@@ -30,7 +58,21 @@
   align-items: center;
   text-align: center;
   box-sizing: border-box;
-  transition: opacity 0.25s ease-in-out;
+}
+
+.display-panel-prev
+{
+  left: -100%;
+}
+
+.display-panel-current
+{
+  left: 0;
+}
+
+.display-panel-next
+{
+  left: 100%;
 }
 
 .display-viewport.blank-mode

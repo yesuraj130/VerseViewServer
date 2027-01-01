@@ -1,14 +1,26 @@
 
 const viewport = document.getElementById('display-viewport');
+const swipeTrack = document.getElementById('display-swipe-track');
 const contentContainer = document.getElementById('display-content');
 const linesContainer = document.getElementById('lines-container');
 const displayRef = document.getElementById('display-ref');
+const prevContentContainer = document.getElementById('display-content-prev');
+const prevLinesContainer = document.getElementById('lines-container-prev');
+const prevDisplayRef = document.getElementById('display-ref-prev');
+const nextContentContainer = document.getElementById('display-content-next');
+const nextLinesContainer = document.getElementById('lines-container-next');
+const nextDisplayRef = document.getElementById('display-ref-next');
 const socketDot = document.getElementById('display-socket-dot');
 const statusText = document.getElementById('display-status-text');
 const statusWidget = document.getElementById('display-status-widget');
 const buttonToggleFullscreen = document.getElementById('btn-toggle-fs');
 let lastRenderedDisplayState = null;
+let currentNeighbors = { prev: null, next: null };
 let displayResizeTimeout = null;
+let isSwipeSettling = false;
+let deferredServerState = null;
+let pendingOptimisticKey = null;
+let pendingOptimisticEmphasisJson = null;
 
 // Initialize Socket.io with direct WebSocket transport and rapid reconnection
 const socket = (typeof io !== 'undefined') ? io({
@@ -23,32 +35,50 @@ const socket = (typeof io !== 'undefined') ? io({
 window.socket = socket;
 window.displaySocket = socket;
 
-function renderDisplayState(state)
+function getSlideIdentityKey(state)
 {
-  if (!state) return;
-  lastRenderedDisplayState = state;
+  if (!state || state.status !== 'live' || state.type === 'none') return null;
+  if (state.type === 'song' && state.songId)
+  {
+    return `song:${Number(state.songId)}:${Math.max(1, Number(state.slideIndex) || 1)}`;
+  }
+  if (state.type === 'bible' && state.verseInfo)
+  {
+    const v = state.verseInfo;
+    const ver = String(v.versionId || v.version || 'tamil').replace(/\.db$/i, '').trim().toLowerCase();
+    return `bible:${ver}:${Number(v.bookNum) || 1}:${Number(v.chNum) || 1}:${Number(v.verseNum) || 1}`;
+  }
+  return null;
+}
 
-  // Handle Blank & Clear Statuses
-  if (state.status === 'blank')
+function getPanelPaddingHost(panelContent)
+{
+  return (panelContent && panelContent.parentElement) ? panelContent.parentElement : viewport;
+}
+
+function clearPanel(panelLines, panelRef)
+{
+  if (panelLines) panelLines.innerHTML = '';
+  if (panelRef)
   {
-    viewport.classList.add('blank-mode');
-    viewport.classList.remove('clear-mode');
+    panelRef.textContent = '';
+    panelRef.style.display = 'none';
   }
-  else if (state.status === 'clear')
+}
+
+function renderSlideIntoPanel(state, panelContent, panelLines, panelRef)
+{
+  if (!panelLines || !panelRef) return;
+  if (!state || state.status !== 'live' || state.type === 'none')
   {
-    viewport.classList.remove('blank-mode');
-    viewport.classList.add('clear-mode');
-  }
-  else
-  {
-    viewport.classList.remove('blank-mode');
-    viewport.classList.remove('clear-mode');
+    clearPanel(panelLines, panelRef);
+    return;
   }
 
   // Render text lines
   const rawLines = Array.isArray(state.lines) ? state.lines : (state.rawSlide ? state.rawSlide.split('<BR>') : []);
   const lines = rawLines;
-  linesContainer.innerHTML = '';
+  panelLines.innerHTML = '';
 
   // Apply font family using central font mapper
   let targetFont = '';
@@ -68,11 +98,11 @@ function renderDisplayState(state)
 
   if (targetFont)
   {
-    linesContainer.style.fontFamily = `"${targetFont}", 'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display)`;
+    panelLines.style.fontFamily = `"${targetFont}", 'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display)`;
   }
   else
   {
-    linesContainer.style.fontFamily = `'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display)`;
+    panelLines.style.fontFamily = `'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display)`;
   }
 
   const rawSlide = state.rawSlide || (Array.isArray(state.lines) ? state.lines.join('<BR>') : '');
@@ -80,19 +110,19 @@ function renderDisplayState(state)
 
   if (hasSlideTable)
   {
-    const tableStats = window.SlideTable.renderSlide(rawSlide, linesContainer, {
+    const tableStats = window.SlideTable.renderSlide(rawSlide, panelLines, {
       lineClassName: 'display-line',
       gapClassName: 'display-line-gap'
     });
-    adjustTableTypography(tableStats);
+    adjustTableTypography(tableStats, panelContent, panelLines, panelRef);
   }
   else if (lines.length === 0)
   {
     const emptyLine = document.createElement('div');
     emptyLine.className = 'display-line';
     emptyLine.innerHTML = '&nbsp;';
-    linesContainer.appendChild(emptyLine);
-    adjustTypography(lines);
+    panelLines.appendChild(emptyLine);
+    adjustTypography(lines, '', false, panelContent, panelLines, panelRef);
   }
   else
   {
@@ -106,14 +136,14 @@ function renderDisplayState(state)
         html: lineHtml || '',
         plain: emphasized.plainLines[idx] || ''
       }));
-      const combinedItems = combineDisplayLines(rawItems);
+      const combinedItems = combineDisplayLines(rawItems, panelContent, panelLines);
 
       if (combinedItems.length === 0)
       {
         const emptyLine = document.createElement('div');
         emptyLine.className = 'display-line';
         emptyLine.innerHTML = '&nbsp;';
-        linesContainer.appendChild(emptyLine);
+        panelLines.appendChild(emptyLine);
       }
       else
       {
@@ -130,12 +160,12 @@ function renderDisplayState(state)
             lineEl.innerHTML = '&nbsp;';
             lineEl.classList.add('display-line-gap');
           }
-          linesContainer.appendChild(lineEl);
+          panelLines.appendChild(lineEl);
         });
       }
       const plainLines = combinedItems.map(item => (item.isGap ? '' : item.plain));
-      const secText = appendSecondaryBibleIfPresent(state);
-      adjustTypography(plainLines.length > 0 ? plainLines : lines, secText, state.type === 'song');
+      const secText = appendSecondaryBibleIfPresent(state, panelLines);
+      adjustTypography(plainLines.length > 0 ? plainLines : lines, secText, state.type === 'song', panelContent, panelLines, panelRef);
     }
     else
     {
@@ -149,7 +179,7 @@ function renderDisplayState(state)
           plain: trimmed ? line : ''
         };
       });
-      const combinedItems = combineDisplayLines(rawItems);
+      const combinedItems = combineDisplayLines(rawItems, panelContent, panelLines);
 
       combinedItems.forEach((item) =>
       {
@@ -164,28 +194,97 @@ function renderDisplayState(state)
           lineEl.innerHTML = '&nbsp;';
           lineEl.classList.add('display-line-gap');
         }
-        linesContainer.appendChild(lineEl);
+        panelLines.appendChild(lineEl);
       });
       // Adjust font scaling based on line count and max characters
       const plainLines = combinedItems.map(item => (item.isGap ? '' : item.plain));
-      const secText = appendSecondaryBibleIfPresent(state);
-      adjustTypography(plainLines, secText, state.type === 'song');
+      const secText = appendSecondaryBibleIfPresent(state, panelLines);
+      adjustTypography(plainLines, secText, state.type === 'song', panelContent, panelLines, panelRef);
     }
   }
 
   // Render Footer Reference
   if (state.reference)
   {
-    displayRef.textContent = state.reference;
-    displayRef.style.display = 'block';
+    panelRef.textContent = state.reference;
+    panelRef.style.display = 'block';
   }
   else
   {
-    displayRef.style.display = 'none';
+    panelRef.style.display = 'none';
   }
 }
 
-function appendSecondaryBibleIfPresent(state)
+function renderNeighborPanels(neighbors)
+{
+  const safe = (neighbors && typeof neighbors === 'object') ? neighbors : { prev: null, next: null };
+  currentNeighbors = {
+    prev: safe.prev || null,
+    next: safe.next || null
+  };
+  renderSlideIntoPanel(currentNeighbors.prev, prevContentContainer, prevLinesContainer, prevDisplayRef);
+  renderSlideIntoPanel(currentNeighbors.next, nextContentContainer, nextLinesContainer, nextDisplayRef);
+}
+
+function resetSwipeTrackPosition()
+{
+  if (!swipeTrack) return;
+  swipeTrack.classList.remove('animating');
+  swipeTrack.style.transform = 'translate3d(0, 0, 0)';
+}
+
+function renderDisplayState(state)
+{
+  if (!state) return;
+
+  // Defer live updates while a swipe animation is settling to avoid flicker
+  if (isSwipeSettling)
+  {
+    deferredServerState = state;
+    return;
+  }
+
+  lastRenderedDisplayState = state;
+
+  // Handle Blank & Clear Statuses
+  if (state.status === 'blank')
+  {
+    viewport.classList.add('blank-mode');
+    viewport.classList.remove('clear-mode');
+  }
+  else if (state.status === 'clear')
+  {
+    viewport.classList.remove('blank-mode');
+    viewport.classList.add('clear-mode');
+  }
+  else
+  {
+    viewport.classList.remove('blank-mode');
+    viewport.classList.remove('clear-mode');
+  }
+
+  const incomingKey = getSlideIdentityKey(state);
+  const incomingEmphasisJson = JSON.stringify(state.emphasis || null);
+  const matchesOptimistic = Boolean(
+    pendingOptimisticKey &&
+    incomingKey &&
+    incomingKey === pendingOptimisticKey &&
+    incomingEmphasisJson === pendingOptimisticEmphasisJson
+  );
+
+  pendingOptimisticKey = null;
+  pendingOptimisticEmphasisJson = null;
+
+  resetSwipeTrackPosition();
+
+  if (!matchesOptimistic)
+  {
+    renderSlideIntoPanel(state, contentContainer, linesContainer, displayRef);
+  }
+  renderNeighborPanels(state.neighbors);
+}
+
+function appendSecondaryBibleIfPresent(state, panelLines = linesContainer)
 {
   if (!state || state.type !== 'bible' || !state.secondaryBible || !state.secondaryBible.text)
   {
@@ -202,21 +301,22 @@ function appendSecondaryBibleIfPresent(state)
     : (sec.font || 'Baloo Thambi 2');
   secEl.style.fontFamily = `"${secFont}", 'Baloo Thambi 2', 'Baloo Thambi', 'Mukta Malar', 'Noto Sans Tamil', var(--font-display)`;
   secEl.textContent = secText;
-  linesContainer.appendChild(secEl);
+  panelLines.appendChild(secEl);
   return secText;
 }
 
-function adjustTableTypography(stats)
+function adjustTableTypography(stats, panelContent = contentContainer, panelLines = linesContainer, panelRef = displayRef)
 {
-  const tableEl = linesContainer.querySelector('.slide-table');
-  const lineEls = linesContainer.querySelectorAll('.display-line');
+  const tableEl = panelLines.querySelector('.slide-table');
+  const lineEls = panelLines.querySelectorAll('.display-line');
   if (!tableEl && lineEls.length === 0) return;
 
-  // Measure available vertical space inside viewport
-  const comp = window.getComputedStyle(viewport);
+  // Measure available vertical space inside panel
+  const padHost = getPanelPaddingHost(panelContent);
+  const comp = window.getComputedStyle(padHost);
   const padY = (parseFloat(comp.paddingTop) || 20) + (parseFloat(comp.paddingBottom) || 20);
-  const refH = (displayRef && displayRef.style.display !== 'none') ? (displayRef.offsetHeight || 36) : 0;
-  const maxH = Math.max(80, viewport.clientHeight - padY - refH - 16);
+  const refH = (panelRef && panelRef.style.display !== 'none') ? (panelRef.offsetHeight || 36) : 0;
+  const maxH = Math.max(80, padHost.clientHeight - padY - refH - 16);
 
   let low = 14;
   let high = 76;
@@ -226,17 +326,17 @@ function adjustTableTypography(stats)
   while (low <= high)
   {
     const mid = Math.floor((low + high) / 2);
-    linesContainer.style.fontSize = mid + 'px';
+    panelLines.style.fontSize = mid + 'px';
     if (tableEl) tableEl.style.fontSize = mid + 'px';
     lineEls.forEach((el) => { el.style.fontSize = mid + 'px'; });
 
     // Vertical overflow: total content height exceeds available height
-    const isOverflowH = (contentContainer ? contentContainer.scrollHeight : linesContainer.scrollHeight) > maxH;
+    const isOverflowH = (panelContent ? panelContent.scrollHeight : panelLines.scrollHeight) > maxH;
 
     // Horizontal overflow: content cells exceed table's allocated width
     const isOverflowW = tableEl
       ? (tableEl.scrollWidth > tableEl.clientWidth + 2)
-      : (linesContainer.scrollWidth > linesContainer.clientWidth + 2);
+      : (panelLines.scrollWidth > panelLines.clientWidth + 2);
 
     if (!isOverflowH && !isOverflowW)
     {
@@ -250,12 +350,12 @@ function adjustTableTypography(stats)
   }
 
   // Apply maximum fitted font size
-  linesContainer.style.fontSize = best + 'px';
+  panelLines.style.fontSize = best + 'px';
   if (tableEl) tableEl.style.fontSize = best + 'px';
   lineEls.forEach((el) => { el.style.fontSize = best + 'px'; });
 }
 
-function combineDisplayLines(items)
+function combineDisplayLines(items, panelContent = contentContainer, panelLines = linesContainer)
 {
   if (
     !Array.isArray(items) ||
@@ -267,11 +367,12 @@ function combineDisplayLines(items)
     return items;
   }
 
-  const vpComp = window.getComputedStyle(viewport);
+  const padHost = getPanelPaddingHost(panelContent);
+  const vpComp = window.getComputedStyle(padHost);
   const padX = (parseFloat(vpComp.paddingLeft) || 0) + (parseFloat(vpComp.paddingRight) || 0);
   const padY = (parseFloat(vpComp.paddingTop) || 0) + (parseFloat(vpComp.paddingBottom) || 0);
-  const availW = Math.max(120, Math.min(viewport.clientWidth - padX, window.innerWidth * 0.90));
-  const availH = Math.max(120, viewport.clientHeight - padY);
+  const availW = Math.max(120, Math.min(padHost.clientWidth - padX, window.innerWidth * 0.90));
+  const availH = Math.max(120, padHost.clientHeight - padY);
 
   const vwFontSize = Math.min(76, Math.max(28, window.innerWidth * 0.052));
   const vhFontSize = Math.min(76, Math.max(28, availH * 0.075));
@@ -280,13 +381,13 @@ function combineDisplayLines(items)
   return window.TextEmphasis.combineShortLinesForViewport(items, {
     maxWidth: availW * 0.94,
     fontSize: refFontSize,
-    fontFamily: linesContainer.style.fontFamily,
+    fontFamily: panelLines.style.fontFamily,
     fontWeight: '700',
     letterSpacing: '-0.01em'
   });
 }
 
-function adjustTypography(lines, secondaryText = '', isSong = false)
+function adjustTypography(lines, secondaryText = '', isSong = false, panelContent = contentContainer, panelLines = linesContainer, panelRef = displayRef)
 {
   const lineCount = lines.length;
   let maxLineLength = 0;
@@ -295,16 +396,17 @@ function adjustTypography(lines, secondaryText = '', isSong = false)
     if (l.length > maxLineLength) maxLineLength = l.length;
   }
 
-  const lineEls = linesContainer.querySelectorAll('.display-line');
-  const secEl = linesContainer.querySelector('.display-secondary-bible');
+  const lineEls = panelLines.querySelectorAll('.display-line');
+  const secEl = panelLines.querySelector('.display-secondary-bible');
 
   if (secEl && secondaryText)
   {
-    // Fit both primary and secondary Bible verses comfortably inside the display viewport
-    const comp = window.getComputedStyle(viewport);
+    // Fit both primary and secondary Bible verses comfortably inside the panel
+    const padHost = getPanelPaddingHost(panelContent);
+    const comp = window.getComputedStyle(padHost);
     const padY = (parseFloat(comp.paddingTop) || 20) + (parseFloat(comp.paddingBottom) || 20);
-    const refH = (displayRef && displayRef.style.display !== 'none') ? (displayRef.offsetHeight || 40) : 40;
-    const maxH = Math.max(120, viewport.clientHeight - padY - refH - 24);
+    const refH = (panelRef && panelRef.style.display !== 'none') ? (panelRef.offsetHeight || 40) : 40;
+    const maxH = Math.max(120, padHost.clientHeight - padY - refH - 24);
 
     let low = 18;
     let high = 64;
@@ -316,7 +418,7 @@ function adjustTypography(lines, secondaryText = '', isSong = false)
       lineEls.forEach((el) => { el.style.fontSize = mid + 'px'; });
       secEl.style.fontSize = secPx + 'px';
 
-      const isOverflowH = (contentContainer ? contentContainer.scrollHeight : linesContainer.scrollHeight) > maxH;
+      const isOverflowH = (panelContent ? panelContent.scrollHeight : panelLines.scrollHeight) > maxH;
       if (!isOverflowH)
       {
         best = mid;
@@ -355,9 +457,10 @@ function adjustTypography(lines, secondaryText = '', isSong = false)
     typeof window.TextEmphasis.shrinkOrphanWrappedLines === 'function'
   )
   {
-    const vpComp = window.getComputedStyle(viewport);
+    const padHost = getPanelPaddingHost(panelContent);
+    const vpComp = window.getComputedStyle(padHost);
     const padX = (parseFloat(vpComp.paddingLeft) || 0) + (parseFloat(vpComp.paddingRight) || 0);
-    const availW = Math.max(120, Math.min(viewport.clientWidth - padX, window.innerWidth * 0.90));
+    const availW = Math.max(120, Math.min(padHost.clientWidth - padX, window.innerWidth * 0.90));
     window.TextEmphasis.shrinkOrphanWrappedLines(lineEls, {
       maxWidth: availW,
       orphanMaxRatio: 0.15,
@@ -639,11 +742,13 @@ if (buttonToggleFullscreen)
 
 document.body.addEventListener('dblclick', toggleFullscreen);
 
-// Swipe & mouse drag navigation (left = next, right = previous)
-const SWIPE_THRESHOLD_PX = 50;
-const SWIPE_HORIZONTAL_RATIO = 1.2;
-let touchSwipeStart = null;
-let mouseSwipeStart = null;
+// Interactive 1:1 swipe & mouse drag carousel (left = next, right = previous)
+const SWIPE_AXIS_LOCK_PX = 8;
+const SWIPE_HORIZONTAL_RATIO = 1.1;
+const SWIPE_VELOCITY_THRESHOLD = 0.45;
+const SWIPE_RUBBER_BAND_FACTOR = 0.25;
+let touchSwipeState = null;
+let mouseSwipeState = null;
 let lastTouchEndTime = 0;
 
 function isSwipeIgnoredTarget(target)
@@ -652,84 +757,245 @@ function isSwipeIgnoredTarget(target)
   return Boolean(target.closest('#display-status-widget, button, a, input, select, textarea'));
 }
 
-function handleSwipeComplete(start, endX, endY)
+function canStartSwipe()
 {
-  if (!start || !socket || !socket.connected) return;
-  if (!lastRenderedDisplayState || lastRenderedDisplayState.status !== 'live' || lastRenderedDisplayState.type === 'none') return;
+  if (isSwipeSettling || !swipeTrack) return false;
+  if (!socket || !socket.connected) return false;
+  return Boolean(lastRenderedDisplayState && lastRenderedDisplayState.status === 'live' && lastRenderedDisplayState.type !== 'none');
+}
 
-  const deltaX = endX - start.x;
-  const deltaY = endY - start.y;
+function updateSwipeTrackDrag(state, currentX, currentY)
+{
+  if (!state || !swipeTrack) return;
+  const deltaX = currentX - state.startX;
+  const deltaY = currentY - state.startY;
   const absX = Math.abs(deltaX);
   const absY = Math.abs(deltaY);
 
-  if (absX < SWIPE_THRESHOLD_PX || absX <= absY * SWIPE_HORIZONTAL_RATIO) return;
+  if (!state.lockedAxis)
+  {
+    if (absX < SWIPE_AXIS_LOCK_PX && absY < SWIPE_AXIS_LOCK_PX) return;
+    if (absY > absX * SWIPE_HORIZONTAL_RATIO)
+    {
+      state.lockedAxis = 'y';
+      return;
+    }
+    state.lockedAxis = 'x';
+  }
 
-  if (deltaX < 0)
+  if (state.lockedAxis !== 'x') return;
+
+  const canGoNext = Boolean(currentNeighbors.next);
+  const canGoPrev = Boolean(currentNeighbors.prev);
+  const isBlocked = (deltaX < 0 && !canGoNext) || (deltaX > 0 && !canGoPrev);
+  const visualOffset = isBlocked ? (deltaX * SWIPE_RUBBER_BAND_FACTOR) : deltaX;
+
+  state.lastX = currentX;
+  swipeTrack.classList.remove('animating');
+  swipeTrack.style.transform = `translate3d(${visualOffset}px, 0, 0)`;
+}
+
+function runTrackSettle(targetTransform, onDone)
+{
+  if (!swipeTrack)
   {
-    socket.emit('action:next');
+    onDone();
+    return;
   }
-  else
+
+  let finished = false;
+  let fallbackTimer = null;
+
+  const finish = () =>
   {
-    socket.emit('action:previous');
+    if (finished) return;
+    finished = true;
+    if (fallbackTimer) clearTimeout(fallbackTimer);
+    swipeTrack.removeEventListener('transitionend', onTransitionEnd);
+    onDone();
+  };
+
+  const onTransitionEnd = (e) =>
+  {
+    if (e.target === swipeTrack && e.propertyName === 'transform')
+    {
+      finish();
+    }
+  };
+
+  swipeTrack.addEventListener('transitionend', onTransitionEnd);
+  swipeTrack.classList.add('animating');
+  // Force style flush so transition always triggers cleanly from dragged offset
+  void swipeTrack.offsetWidth;
+  swipeTrack.style.transform = targetTransform;
+  fallbackTimer = setTimeout(finish, 280);
+}
+
+function finishSwipeGesture(state, endX)
+{
+  if (!state || state.lockedAxis !== 'x' || !swipeTrack) return;
+
+  const deltaX = endX - state.startX;
+  const elapsed = Math.max(1, Date.now() - state.startTime);
+  const velocity = Math.abs(deltaX) / elapsed;
+  const width = viewport.clientWidth || window.innerWidth || 360;
+  const threshold = Math.min(120, Math.max(48, width * 0.18));
+
+  const wantsNext = deltaX < 0 && Boolean(currentNeighbors.next);
+  const wantsPrev = deltaX > 0 && Boolean(currentNeighbors.prev);
+  const shouldCommit = (wantsNext || wantsPrev) && (
+    Math.abs(deltaX) >= threshold ||
+    (Math.abs(deltaX) >= 32 && velocity >= SWIPE_VELOCITY_THRESHOLD)
+  );
+
+  if (!shouldCommit)
+  {
+    isSwipeSettling = true;
+    runTrackSettle('translate3d(0, 0, 0)', () =>
+    {
+      resetSwipeTrackPosition();
+      isSwipeSettling = false;
+      if (deferredServerState)
+      {
+        const nextState = deferredServerState;
+        deferredServerState = null;
+        renderDisplayState(nextState);
+      }
+    });
+    return;
   }
+
+  const direction = wantsNext ? 'next' : 'prev';
+  const targetSlide = direction === 'next' ? currentNeighbors.next : currentNeighbors.prev;
+  const targetTransform = direction === 'next' ? 'translate3d(-100%, 0, 0)' : 'translate3d(100%, 0, 0)';
+
+  isSwipeSettling = true;
+  deferredServerState = null;
+  pendingOptimisticKey = getSlideIdentityKey(targetSlide);
+  pendingOptimisticEmphasisJson = JSON.stringify((targetSlide && targetSlide.emphasis) || null);
+
+  socket.emit(direction === 'next' ? 'action:next' : 'action:previous');
+
+  runTrackSettle(targetTransform, () =>
+  {
+    // Promote the completed slide into center immediately with no flicker
+    renderSlideIntoPanel(targetSlide, contentContainer, linesContainer, displayRef);
+    lastRenderedDisplayState = targetSlide;
+    clearPanel(prevLinesContainer, prevDisplayRef);
+    clearPanel(nextLinesContainer, nextDisplayRef);
+    currentNeighbors = { prev: null, next: null };
+    resetSwipeTrackPosition();
+    isSwipeSettling = false;
+
+    if (deferredServerState)
+    {
+      const nextState = deferredServerState;
+      deferredServerState = null;
+      renderDisplayState(nextState);
+    }
+  });
 }
 
 document.body.addEventListener('touchstart', (e) =>
 {
-  if (e.touches.length !== 1 || isSwipeIgnoredTarget(e.target))
+  if (e.touches.length !== 1 || !canStartSwipe() || isSwipeIgnoredTarget(e.target))
   {
-    touchSwipeStart = null;
+    touchSwipeState = null;
     return;
   }
   const touch = e.touches[0];
-  touchSwipeStart = { x: touch.clientX, y: touch.clientY };
+  touchSwipeState = {
+    startX: touch.clientX,
+    startY: touch.clientY,
+    lastX: touch.clientX,
+    startTime: Date.now(),
+    lockedAxis: null
+  };
 }, { passive: true });
+
+document.body.addEventListener('touchmove', (e) =>
+{
+  if (!touchSwipeState || e.touches.length !== 1) return;
+  const touch = e.touches[0];
+  updateSwipeTrackDrag(touchSwipeState, touch.clientX, touch.clientY);
+  if (touchSwipeState.lockedAxis === 'x' && e.cancelable)
+  {
+    e.preventDefault();
+  }
+}, { passive: false });
 
 document.body.addEventListener('touchcancel', () =>
 {
-  touchSwipeStart = null;
+  if (touchSwipeState && touchSwipeState.lockedAxis === 'x')
+  {
+    const state = touchSwipeState;
+    touchSwipeState = null;
+    finishSwipeGesture({ ...state, startX: state.lastX }, state.lastX);
+    return;
+  }
+  touchSwipeState = null;
 }, { passive: true });
 
 document.body.addEventListener('touchend', (e) =>
 {
   lastTouchEndTime = Date.now();
-  if (!touchSwipeStart || !e.changedTouches || e.changedTouches.length === 0)
+  if (!touchSwipeState || !e.changedTouches || e.changedTouches.length === 0)
   {
-    touchSwipeStart = null;
+    touchSwipeState = null;
     return;
   }
-  const start = touchSwipeStart;
-  touchSwipeStart = null;
+  const state = touchSwipeState;
+  touchSwipeState = null;
   const touch = e.changedTouches[0];
-  handleSwipeComplete(start, touch.clientX, touch.clientY);
+  finishSwipeGesture(state, touch.clientX);
 }, { passive: true });
 
 document.body.addEventListener('mousedown', (e) =>
 {
-  if (e.button !== 0 || Date.now() - lastTouchEndTime < 500 || isSwipeIgnoredTarget(e.target))
+  if (e.button !== 0 || Date.now() - lastTouchEndTime < 500 || !canStartSwipe() || isSwipeIgnoredTarget(e.target))
   {
-    mouseSwipeStart = null;
+    mouseSwipeState = null;
     return;
   }
-  mouseSwipeStart = { x: e.clientX, y: e.clientY };
+  mouseSwipeState = {
+    startX: e.clientX,
+    startY: e.clientY,
+    lastX: e.clientX,
+    startTime: Date.now(),
+    lockedAxis: null
+  };
+});
+
+window.addEventListener('mousemove', (e) =>
+{
+  if (!mouseSwipeState) return;
+  updateSwipeTrackDrag(mouseSwipeState, e.clientX, e.clientY);
 });
 
 window.addEventListener('mouseup', (e) =>
 {
-  if (!mouseSwipeStart || e.button !== 0)
+  if (!mouseSwipeState || e.button !== 0)
   {
-    mouseSwipeStart = null;
+    mouseSwipeState = null;
     return;
   }
-  const start = mouseSwipeStart;
-  mouseSwipeStart = null;
-  handleSwipeComplete(start, e.clientX, e.clientY);
+  const state = mouseSwipeState;
+  mouseSwipeState = null;
+  finishSwipeGesture(state, e.clientX);
 });
 
 window.addEventListener('blur', () =>
 {
-  touchSwipeStart = null;
-  mouseSwipeStart = null;
+  if (touchSwipeState && touchSwipeState.lockedAxis === 'x')
+  {
+    resetSwipeTrackPosition();
+  }
+  if (mouseSwipeState && mouseSwipeState.lockedAxis === 'x')
+  {
+    resetSwipeTrackPosition();
+  }
+  touchSwipeState = null;
+  mouseSwipeState = null;
 });
 
 window.addEventListener('resize', () =>
