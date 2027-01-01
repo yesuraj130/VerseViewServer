@@ -2136,7 +2136,8 @@ app.get('/api/songs', (req, res) =>
   {
     const q = req.query.q ? String(req.query.q).trim() : '';
     const cat = req.query.cat ? String(req.query.cat).trim() : '';
-    const limit = req.query.limit ? Math.min(Number(req.query.limit) || 5000, 10000) : 5000;
+    const hasExplicitLimit = req.query.limit !== undefined && req.query.limit !== '';
+    const limit = hasExplicitLimit ? Math.min(Number(req.query.limit) || 5000, 10000) : 5000;
 
     // Instant in-memory delivery if unfiltered with smart ETag validation
     if (!q && (!cat || cat === 'All') && cachedSongsListJson)
@@ -2148,7 +2149,7 @@ app.get('/api/songs', (req, res) =>
       }
       res.setHeader('ETag', etagVal);
       res.setHeader('Cache-Control', 'no-cache');
-      if (limit < cachedSongsListJson.length)
+      if (hasExplicitLimit && limit < cachedSongsListJson.length)
       {
         return res.json(cachedSongsListJson.slice(0, limit));
       }

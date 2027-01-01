@@ -709,33 +709,250 @@
 
     const buildLyricsDiff = (label, oldText, newText) =>
     {
+      const SLIDE_MARK = '--- [SLIDE] ---';
       const oldLines = old ? splitSlidesToLines(oldText) : [];
       const newLines = splitSlidesToLines(newText);
-      const maxLen = Math.max(oldLines.length, newLines.length);
-      let leftHtml = '';
-      let rightHtml = '';
 
-      for (let i = 0; i < maxLen; i++)
+      // New song (no existing match): show clean incoming lyrics without diff noise
+      if (!old)
       {
-        const lOld = oldLines[i] !== undefined ? oldLines[i] : '';
-        const lNew = newLines[i] !== undefined ? newLines[i] : '';
-        const isDiff = old ? (lOld.trim() !== lNew.trim()) : false;
-        leftHtml += `<div class="imp-lyrics-line ${isDiff ? 'line-diff-old' : ''}">${lOld ? escapeHtml(lOld) : '&nbsp;'}</div>`;
-        rightHtml += `<div class="imp-lyrics-line ${isDiff ? 'line-diff-new' : ''}">${lNew ? escapeHtml(lNew) : '&nbsp;'}</div>`;
+        const body = newLines.length > 0
+          ? newLines.map(ln =>
+            `<div class="imp-git-inline-line">${ln ? escapeHtml(ln) : '<span class="git-blank">(blank line)</span>'}</div>`
+          ).join('')
+          : '<div class="imp-lyrics-line" style="color:#64748b; padding:12px;">(empty)</div>';
+        return `
+          <div style="margin-top: 14px;">
+            <h4 class="imp-diff-section-title">${escapeHtml(label)}</h4>
+            <div class="imp-git-diff">
+              <div class="imp-git-head">Incoming JSON ${inc.id ? `(#${escapeHtml(inc.id)})` : ''} <span style="color:#64748b;">• New song</span></div>
+              <div class="imp-git-inline">${body}</div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Generic LCS helper returning op list: { type: 'eq'|'del'|'ins', val }
+      const computeLcsOps = (a, b) =>
+      {
+        const m = a.length;
+        const n = b.length;
+        if (m * n > 120000)
+        {
+          const ops = [];
+          const maxLen = Math.max(m, n);
+          for (let i = 0; i < maxLen; i++)
+          {
+            if (i < m && i < n && a[i] === b[i]) ops.push({ type: 'eq', val: a[i] });
+            else
+            {
+              if (i < m) ops.push({ type: 'del', val: a[i] });
+              if (i < n) ops.push({ type: 'ins', val: b[i] });
+            }
+          }
+          return ops;
+        }
+        const dp = new Uint16Array((m + 1) * (n + 1));
+        const stride = n + 1;
+        for (let i = m - 1; i >= 0; i--)
+        {
+          for (let j = n - 1; j >= 0; j--)
+          {
+            if (a[i] === b[j]) dp[i * stride + j] = dp[(i + 1) * stride + (j + 1)] + 1;
+            else dp[i * stride + j] = Math.max(dp[(i + 1) * stride + j], dp[i * stride + (j + 1)]);
+          }
+        }
+        const ops = [];
+        let i = 0;
+        let j = 0;
+        while (i < m && j < n)
+        {
+          if (a[i] === b[j])
+          {
+            ops.push({ type: 'eq', val: a[i] });
+            i++;
+            j++;
+          }
+          else if (dp[(i + 1) * stride + j] >= dp[i * stride + (j + 1)])
+          {
+            ops.push({ type: 'del', val: a[i] });
+            i++;
+          }
+          else
+          {
+            ops.push({ type: 'ins', val: b[j] });
+            j++;
+          }
+        }
+        while (i < m) ops.push({ type: 'del', val: a[i++] });
+        while (j < n) ops.push({ type: 'ins', val: b[j++] });
+        return ops;
+      };
+
+      // Tokenize a group of lines into words, slide markers, and line breaks
+      const tokenizeLines = (lines) =>
+      {
+        const tokens = [];
+        for (let i = 0; i < lines.length; i++)
+        {
+          const trimmed = lines[i].trim();
+          if (trimmed === SLIDE_MARK)
+          {
+            tokens.push('\u0002SLIDE\u0002');
+          }
+          else if (trimmed.length > 0)
+          {
+            const words = trimmed.split(/\s+/);
+            for (const w of words) tokens.push(w);
+          }
+          if (i < lines.length - 1) tokens.push('\u0001BR\u0001');
+        }
+        return tokens;
+      };
+
+      // Render a hunk inline on the same line (like Bible Comparer unified view)
+      const renderInlineHunk = (tokOps) =>
+      {
+        const linesOut = [];
+        let cur = '';
+        let curChanged = false;
+        let curHasText = false;
+        let curKind = ''; // 'del' | 'ins' | 'chg'
+
+        const markKind = (k) =>
+        {
+          curChanged = true;
+          if (!curKind) curKind = k;
+          else if (curKind !== k) curKind = 'chg';
+        };
+
+        const flushLine = () =>
+        {
+          const cls = curChanged ? `imp-git-inline-line inline-${curKind}` : 'imp-git-inline-line';
+          linesOut.push(`<div class="${cls}">${cur || '<span class="git-blank">&nbsp;</span>'}</div>`);
+          cur = '';
+          curChanged = false;
+          curHasText = false;
+          curKind = '';
+        };
+
+        for (let i = 0; i < tokOps.length; i++)
+        {
+          const op = tokOps[i];
+          if (op.val === '\u0001BR\u0001')
+          {
+            if (op.type === 'eq')
+            {
+              flushLine();
+            }
+            else if (op.type === 'ins')
+            {
+              markKind('ins');
+              cur += '<span class="git-break-mark git-tok-ins" title="Added line break">↵</span>';
+              flushLine();
+            }
+            else
+            {
+              markKind('del');
+              if (!curHasText)
+              {
+                cur += '<span class="git-blank git-tok-del">(blank line)</span>';
+                flushLine();
+              }
+              else
+              {
+                cur += ' <span class="git-break-mark git-tok-del" title="Removed line break">↵</span> ';
+              }
+            }
+          }
+          else if (op.val === '\u0002SLIDE\u0002')
+          {
+            curHasText = true;
+            const sep = cur && !cur.endsWith(' ') ? ' ' : '';
+            if (op.type === 'eq') cur += sep + escapeHtml(SLIDE_MARK);
+            else if (op.type === 'del') { markKind('del'); cur += sep + `<span class="git-tok-del">${SLIDE_MARK}</span>`; }
+            else { markKind('ins'); cur += sep + `<span class="git-tok-ins">${SLIDE_MARK}</span>`; }
+          }
+          else
+          {
+            curHasText = true;
+            const sep = cur && !cur.endsWith(' ') ? ' ' : '';
+            const safe = escapeHtml(op.val);
+            if (op.type === 'eq') cur += sep + safe;
+            else if (op.type === 'del') { markKind('del'); cur += sep + `<span class="git-tok-del">${safe}</span>`; }
+            else { markKind('ins'); cur += sep + `<span class="git-tok-ins">${safe}</span>`; }
+          }
+        }
+        if (cur || linesOut.length === 0)
+        {
+          flushLine();
+        }
+        return linesOut.join('');
+      };
+
+      const oldNorm = oldLines.map(l => l.trim());
+      const newNorm = newLines.map(l => l.trim());
+      const lineOps = computeLcsOps(oldNorm, newNorm);
+
+      let diffRows = '';
+      let removedCount = 0;
+      let addedCount = 0;
+      let k = 0;
+      while (k < lineOps.length)
+      {
+        if (lineOps[k].type === 'eq')
+        {
+          const ln = lineOps[k].val;
+          diffRows += `<div class="imp-git-inline-line">${ln ? escapeHtml(ln) : '<span class="git-blank">&nbsp;</span>'}</div>`;
+          k++;
+          continue;
+        }
+        const delLines = [];
+        const insLines = [];
+        while (k < lineOps.length && lineOps[k].type !== 'eq')
+        {
+          if (lineOps[k].type === 'del') delLines.push(lineOps[k].val);
+          else insLines.push(lineOps[k].val);
+          k++;
+        }
+        removedCount += delLines.length;
+        addedCount += insLines.length;
+
+        if (delLines.length > 0 && insLines.length > 0)
+        {
+          const tokOps = computeLcsOps(tokenizeLines(delLines), tokenizeLines(insLines));
+          diffRows += renderInlineHunk(tokOps);
+        }
+        else if (delLines.length > 0)
+        {
+          for (const ln of delLines)
+          {
+            diffRows += `<div class="imp-git-inline-line inline-del">${ln ? `<span class="git-tok-del">${escapeHtml(ln)}</span>` : '<span class="git-blank git-tok-del">(blank line)</span>'}</div>`;
+          }
+        }
+        else
+        {
+          for (const ln of insLines)
+          {
+            diffRows += `<div class="imp-git-inline-line inline-ins">${ln ? `<span class="git-tok-ins">${escapeHtml(ln)}</span>` : '<span class="git-blank git-tok-ins">(blank line)</span>'}</div>`;
+          }
+        }
+      }
+
+      if (!diffRows)
+      {
+        diffRows = '<div class="imp-lyrics-line" style="color:#64748b; padding:12px;">(empty)</div>';
       }
 
       return `
         <div style="margin-top: 14px;">
           <h4 class="imp-diff-section-title">${escapeHtml(label)}</h4>
-          <div class="imp-lyrics-grid">
-            <div class="imp-lyrics-pane">
-              <div class="imp-lyrics-pane-head">${old ? `Current DB (#${escapeHtml(old.id)})` : 'Current DB (No Match)'}</div>
-              ${old ? leftHtml : '<div class="imp-lyrics-line" style="color:#64748b; padding:12px;">Song does not exist in current database.</div>'}
+          <div class="imp-git-diff">
+            <div class="imp-git-head">
+              <span><span class="git-head-del">− DB (#${escapeHtml(old.id)})</span> &nbsp; <span class="git-head-ins">+ Incoming JSON ${inc.id ? `(#${escapeHtml(inc.id)})` : ''}</span></span>
+              <span class="git-head-stats">${removedCount === 0 && addedCount === 0 ? 'No differences' : `<span class="git-head-del">−${removedCount}</span> <span class="git-head-ins">+${addedCount}</span>`}</span>
             </div>
-            <div class="imp-lyrics-pane">
-              <div class="imp-lyrics-pane-head">Incoming JSON ${inc.id ? `(#${escapeHtml(inc.id)})` : ''}</div>
-              ${rightHtml || '<div class="imp-lyrics-line" style="color:#64748b; padding:12px;">(empty)</div>'}
-            </div>
+            <div class="imp-git-inline">${diffRows}</div>
           </div>
         </div>
       `;
