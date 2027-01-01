@@ -523,7 +523,8 @@ function compileQueryPattern(rawQuery)
     wordItems: wordItems,
     hasWildcard: hasWildcard,
     qKeys: wordItems.map(w => w.key),
-    length: wordItems.length
+    length: wordItems.length,
+    cleanQueryLower: rawQuery.toLowerCase().replace(/\*/g, '').trim()
   };
 }
 
@@ -779,7 +780,7 @@ function matchFlatTokenRange(fullKeys, stripKeys, start, end, pattern, rawQueryL
   {
     if (rawQueryLower && originalText)
     {
-      const cleanQ = rawQueryLower.replace(/\*/g, '').trim();
+      const cleanQ = pattern.cleanQueryLower !== undefined ? pattern.cleanQueryLower : rawQueryLower.replace(/\*/g, '').trim();
       if (cleanQ && originalText.toLowerCase().includes(cleanQ))
       {
         return { matched: true, isTextMatch: true, relativeStart: 0, matchLength: 1 };
@@ -849,7 +850,7 @@ function matchFlatTokenRange(fullKeys, stripKeys, start, end, pattern, rawQueryL
 
     if (rawQueryLower && originalText)
     {
-      const cleanQ = rawQueryLower.replace(/\*/g, '').trim();
+      const cleanQ = pattern.cleanQueryLower !== undefined ? pattern.cleanQueryLower : rawQueryLower.replace(/\*/g, '').trim();
       if (cleanQ && originalText.toLowerCase().includes(cleanQ))
       {
         return { matched: true, isTextMatch: true, relativeStart: 0, matchLength: 1 };

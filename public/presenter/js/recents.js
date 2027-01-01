@@ -11,6 +11,10 @@ let recentsLastKnownId = 0;
 let recentsNeedsSongRefresh = false;
 let recentsTodayDateStr = new Date().toISOString().slice(0, 10);
 const recentsCollapsedDates = new Set();
+const recentDayNameFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
+const recentMonthDayFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const recentFullDateFormatter = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+const recentTimeFormatter = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
 function syncLastKnownRecentIdFromDays()
 {
@@ -101,12 +105,12 @@ function formatRecentDateHeader(dateStr, isToday)
 
     if (diffDays === 1)
     {
-      const dayName = d.toLocaleDateString(undefined, { weekday: 'long' });
-      const monthDay = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      const dayName = recentDayNameFormatter.format(d);
+      const monthDay = recentMonthDayFormatter.format(d);
       return `Yesterday — ${dayName}, ${monthDay}`;
     }
 
-    return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    return recentFullDateFormatter.format(d);
   }
   catch (e)
   {
@@ -140,7 +144,7 @@ function formatRecentTime(timeStr, createdAt)
       const d = new Date(createdAt);
       if (!isNaN(d.getTime()))
       {
-        return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        return recentTimeFormatter.format(d);
       }
     }
     catch (e) {}

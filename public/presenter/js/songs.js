@@ -28,6 +28,7 @@ let isContentSearchMode = false;
 let virtualScrollAnimationId = null;
 let virtualLastRenderRange = { start: -1, end: -1 };
 let songSearchDebounceTimer = null;
+const songNameCollator = new Intl.Collator();
 
 // Song DOM References
 let songListContainer = null;
@@ -662,7 +663,7 @@ function loadSongsList(songSearchQuery, resetScroll = false)
     scoredSongs.sort((a, b) =>
     {
       if (a.tier !== b.tier) return a.tier - b.tier;
-      return a.nameLower.localeCompare(b.nameLower);
+      return songNameCollator.compare(a.nameLower, b.nameLower);
     });
 
     currentFilteredSongs = scoredSongs.map(item => item.song);

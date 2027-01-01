@@ -8,6 +8,9 @@
   'use strict';
 
   // State
+  const cachedGraphemeSegmenter = (typeof Intl !== 'undefined' && Intl.Segmenter)
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
   let dbA = { file: null, name: 'Database A (Reference)', songs: new Map(), list: [], size: 0 };
   let dbB = { file: null, name: 'Database B (Modified)', songs: new Map(), list: [], size: 0 };
   let comparisonResults = null;
@@ -1063,9 +1066,8 @@
    */
   function splitGraphemes(str) {
     if (!str) return [];
-    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-      const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-      return Array.from(segmenter.segment(str), s => s.segment);
+    if (cachedGraphemeSegmenter) {
+      return Array.from(cachedGraphemeSegmenter.segment(str), s => s.segment);
     }
     return Array.from(str);
   }

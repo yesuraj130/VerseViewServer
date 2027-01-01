@@ -2066,6 +2066,8 @@ function computeSongRevision(song)
 let cachedSongsListJson = null;
 let songsLibraryVersion = Date.now();
 
+const songSearchNameCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
+
 function refreshSongsListCache(changeMeta = null)
 {
   const list = [];
@@ -2083,7 +2085,7 @@ function refreshSongsListCache(changeMeta = null)
       isConverted: Boolean(s.isConverted)
     });
   }
-  list.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  list.sort((a, b) => songSearchNameCollator.compare(a.name, b.name));
   cachedSongsListJson = list;
   songsLibraryVersion = Math.max(Date.now(), songsLibraryVersion + 1);
   if (io)
@@ -2225,8 +2227,6 @@ app.get('/api/songs', (req, res) =>
     res.status(500).json({ error: err.message });
   }
 });
-
-const songSearchNameCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
 
 // API: Full Song Content & Lyrics Search with Pre-Computed Phonetic In-Memory Index
 app.get('/api/songs/search', (req, res) =>
@@ -2706,6 +2706,8 @@ app.post('/api/songs/import/apply', (req, res) =>
 
   const stmtCheckId = smDb.prepare('SELECT id FROM sm WHERE id = ?');
   const stmtFindMaxId = smDb.prepare('SELECT MAX(id) as maxId FROM sm');
+  const insertStmtCache = new Map();
+  const updateStmtCache = new Map();
 
   let inserted = 0;
   let overwritten = 0;
@@ -2778,9 +2780,15 @@ app.post('/api/songs/import/apply', (req, res) =>
           vals.push(new Date().toLocaleString('en-US', { hour12: false }));
         }
 
-        const placeholders = cols.map(() => '?').join(', ');
         const colSql = cols.map(c => `"${c}"`).join(', ');
-        smDb.prepare(`INSERT INTO sm (${colSql}) VALUES (${placeholders})`).run(...vals);
+        let insertStmt = insertStmtCache.get(colSql);
+        if (!insertStmt)
+        {
+          const placeholders = cols.map(() => '?').join(', ');
+          insertStmt = smDb.prepare(`INSERT INTO sm (${colSql}) VALUES (${placeholders})`);
+          insertStmtCache.set(colSql, insertStmt);
+        }
+        insertStmt.run(...vals);
         inserted++;
       }
       else if (actionType === 'overwrite')
@@ -2823,7 +2831,14 @@ app.post('/api/songs/import/apply', (req, res) =>
         }
 
         vals.push(targetId);
-        smDb.prepare(`UPDATE sm SET ${setClauses.join(', ')} WHERE id = ?`).run(...vals);
+        const setClauseSql = setClauses.join(', ');
+        let updateStmt = updateStmtCache.get(setClauseSql);
+        if (!updateStmt)
+        {
+          updateStmt = smDb.prepare(`UPDATE sm SET ${setClauseSql} WHERE id = ?`);
+          updateStmtCache.set(setClauseSql, updateStmt);
+        }
+        updateStmt.run(...vals);
         overwritten++;
       }
       else

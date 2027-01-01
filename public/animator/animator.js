@@ -331,11 +331,17 @@
   // -------------------------------------------------------------------------
   // 6. 3D ENTRANCE & EXIT ANIMATION ORCHESTRATION
   // -------------------------------------------------------------------------
+  let cachedGraphemeSegmenter = null;
+  if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    try {
+      cachedGraphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+    } catch (e) {}
+  }
+
   function splitIntoGraphemes(text) {
-    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+    if (cachedGraphemeSegmenter) {
       try {
-        const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-        return [...segmenter.segment(text)].map(s => s.segment);
+        return [...cachedGraphemeSegmenter.segment(text)].map(s => s.segment);
       } catch (e) {}
     }
     return Array.from(text);
