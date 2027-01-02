@@ -463,7 +463,7 @@ const CONFIG = {
         viewport.classList.remove('obs-visible');
         viewport.classList.add('obs-hidden');
       }
-      if (cardEl && cardEl !== viewport) {
+      if (cardEl && cardEl !== viewport && cardEl !== contentEl) {
         cardEl.classList.remove('obs-visible');
         cardEl.classList.add('obs-hidden');
       }
@@ -501,7 +501,7 @@ const CONFIG = {
       viewport.classList.remove('obs-hidden');
       viewport.classList.add('obs-visible');
     }
-    if (cardEl && cardEl !== viewport) {
+    if (cardEl && cardEl !== viewport && cardEl !== contentEl) {
       cardEl.classList.remove('obs-hidden');
       cardEl.classList.add('obs-visible');
     }

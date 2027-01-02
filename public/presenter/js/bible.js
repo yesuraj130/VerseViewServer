@@ -1212,6 +1212,7 @@ function renderBibleVersesSlides(bibleChapterVersesText)
   {
     const verseSlide = document.createElement('div');
     verseSlide.className = 'slide-card';
+    verseSlide.tabIndex = 0;
 
     const isThisVerseLive = isCurrentChapterLive && Number(liveVerse.verseNum) === Number(verseText.verseNum);
     if (isThisVerseLive)
@@ -1241,11 +1242,21 @@ function renderBibleVersesSlides(bibleChapterVersesText)
       lines: verseText.word ? [verseText.word] : []
     };
 
-    verseSlide.addEventListener('click', () =>
+    const presentThisVerse = () =>
     {
       selectBibleVerse(verseText.verseNum, false);
       scrollToIndexInList(bibleVersesList, verseText.verseNum - 1);
       presentBibleVerse(verseText);
+    };
+
+    verseSlide.addEventListener('click', presentThisVerse);
+    verseSlide.addEventListener('keydown', (e) =>
+    {
+      if (e.key === 'Enter')
+      {
+        e.preventDefault();
+        presentThisVerse();
+      }
     });
 
     slideDeckBible.appendChild(verseSlide);
@@ -1690,25 +1701,23 @@ function initBibleQuickJump()
 
     if (goLive)
     {
-      const versionObj = Array.isArray(bibleVersionsCache)
-        ? bibleVersionsCache.find(v => v.id === selectedBibleVersionId)
-        : null;
-      const chapterKey = `${selectedBibleVersionId}:${parsed.bookNum}:${parsed.chNum}`;
-      const chData = bibleChapterTextCache.get(chapterKey);
-      const verses = chData && Array.isArray(chData.verses) ? chData.verses : [];
-      const targetVerse = verses.find(v => Number(v.verseNum) === Number(parsed.verseNum));
-      presentBibleVerse(
-        selectedBibleVersionId,
-        parsed.bookNum,
-        parsed.chNum,
-        parsed.verseNum,
-        targetVerse ? targetVerse.word : '',
-        versionObj ? versionObj.name : selectedBibleVersionId
-      );
+      presentBibleVerse({
+        versionId: selectedBibleVersionId,
+        bookNum: parsed.bookNum,
+        chNum: parsed.chNum,
+        verseNum: parsed.verseNum
+      });
+      input.value = '';
+      updatePreview();
     }
-
-    input.value = '';
-    updatePreview();
+    else
+    {
+      const targetSlide = slideDeckBible && slideDeckBible.children[parsed.verseNum - 1];
+      if (targetSlide)
+      {
+        targetSlide.focus({ preventScroll: true });
+      }
+    }
   };
 
   input.addEventListener('input', updatePreview);
